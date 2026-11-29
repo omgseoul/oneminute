@@ -206,6 +206,42 @@ public class CalendarWidgetsTest {
         WidgetTasks.process(context,(name,body)->{assertEquals("complete_mission",name);assertEquals(id(1),body.getString("p_mission_id"));return new JSONObject().put("ok",true);});
         assertEquals(0,factory().getCount());
     }
+    @Test @Config(sdk=35,qualifiers="xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void dropdownHeaderKeepsFullTitleAndArrowsAtLargerFontScales() throws Exception {
+        Context original=context;
+        android.content.SharedPreferences p=CalendarRefresh.preferences(context);
+        p.edit().putString("widget_properties",new JSONArray().put(new JSONObject().put("property_id","a").put("property_name","서울네스트 아주 긴 지점명")).toString()).commit();
+        java.io.File folder=new java.io.File("build/widget-previews");assertTrue(folder.mkdirs()||folder.isDirectory());
+        for(float scale:new float[]{1f,1.3f,1.5f})for(int width:new int[]{220,250,320})for(String scope:new String[]{"business","personal"})for(int roles:new int[]{1,3}){
+            android.content.res.Configuration config=new android.content.res.Configuration(original.getResources().getConfiguration());
+            config.fontScale=scale;context=original.createConfigurationContext(config);
+            p.edit().putString(TaskWidgetFilters.key(p,42,"scope"),scope).putInt(TaskWidgetFilters.key(p,42,"roles"),roles)
+                    .putString(TaskWidgetFilters.key(p,42,"property"),width==320?"a":"").commit();
+            View root=apply(remote(true,180));measure(root,width,180);
+            TextView heading=root.findViewById(R.id.widget_task_heading);
+            assertEquals("To do",heading.getText().toString());
+            assertTrue("full title fits at width="+width+" scale="+scale,heading.getPaint().measureText("To do")<=heading.getWidth()-heading.getCompoundPaddingLeft()-heading.getCompoundPaddingRight());
+            ViewGroup header=group(root,R.id.widget_task_header);
+            int right=0;
+            for(int n=0;n<header.getChildCount();n++){
+                View v=header.getChildAt(n);if(v.getVisibility()==View.GONE)continue;
+                assertTrue("controls do not overlap",v.getLeft()>=right);right=v.getRight();
+                assertTrue("header stays inside widget",right<=header.getWidth());
+            }
+            assertEquals("compose stays at right edge",header.getWidth(),root.findViewById(R.id.widget_action).getRight());
+            for(int field:new int[]{R.id.widget_task_scope,R.id.widget_task_property,R.id.widget_task_roles}){
+                TextView picker=root.findViewById(field);if(picker.getVisibility()==View.GONE)continue;
+                assertNotNull("dropdown has a visible button background",picker.getBackground());
+                assertNotNull("arrow remains separate from truncated label",picker.getCompoundDrawablesRelative()[2]);
+                if(field!=R.id.widget_task_property)assertTrue("scope/role label fits",picker.getPaint().measureText(picker.getText().toString())<=picker.getWidth()-picker.getCompoundPaddingLeft()-picker.getCompoundPaddingRight());
+            }
+            if(width==250&&roles==3){
+                android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(root.getWidth(),root.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);root.draw(new android.graphics.Canvas(image));
+                try(java.io.FileOutputStream out=new java.io.FileOutputStream(new java.io.File(folder,"dropdown-"+scope+"-font-"+scale+".png"))){image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);}
+            }
+        }
+        context=original;
+    }
     private void bindPreviewRows(View root){
         TaskWidgetService.Factory f=factory();ListView list=root.findViewById(R.id.widget_task_list);
         list.setAdapter(new BaseAdapter(){public int getCount(){return f.getCount();}public Object getItem(int p){return p;}public long getItemId(int p){return f.getItemId(p);}public View getView(int p,View convert,ViewGroup parent){return f.getViewAt(p).apply(context,parent);}});

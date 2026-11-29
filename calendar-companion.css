@@ -102,3 +102,6 @@
 #companionAddTask svg{display:block;width:19px;height:19px}
 
 #calendarDateAdd svg{display:block;width:24px;height:24px}
+
+/* Native insets already reserve the system bars in Calendar 1.5.2 and later. */
+.native-safe-area .calendar-companion main.calendar-shell{padding:10px 12px 22px!important}

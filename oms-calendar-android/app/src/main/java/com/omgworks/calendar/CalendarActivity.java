@@ -13,6 +13,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
+import android.view.View;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.widget.Switch;
 import android.widget.Button;
 import android.widget.Toast;
@@ -59,8 +64,24 @@ public final class CalendarActivity extends Activity {
                 }
             }
         });
-        setContentView(web);
+        FrameLayout root = new FrameLayout(this);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        root.setBackgroundColor(0xfff4f7fc);
+        ViewCompat.setOnApplyWindowInsetsListener(root, CalendarActivity::applySafeArea);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightStatusBars(true);
+        WindowCompat.getInsetsController(getWindow(), root).setAppearanceLightNavigationBars(true);
+        root.post(() -> ViewCompat.requestApplyInsets(root));
         launch(getIntent());
+    }
+
+    static WindowInsetsCompat applySafeArea(View root, WindowInsetsCompat insets) {
+        androidx.core.graphics.Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+        root.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+        // The WebView receives an already-safe viewport, including its fixed headers and dialogs.
+        return WindowInsetsCompat.CONSUMED;
     }
 
     static Intent taskIntent(android.content.Context context, String id, boolean create) {
@@ -118,6 +139,7 @@ public final class CalendarActivity extends Activity {
     }
 
     private final class Bridge {
+        @JavascriptInterface public boolean usesNativeSafeArea() { return true; }
         @JavascriptInterface public String getAppInfo() {
             try { android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return new org.json.JSONObject().put("version_code",android.os.Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode).put("version_name",p.versionName).toString(); }catch(Exception e){return "{}";}
         }

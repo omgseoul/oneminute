@@ -9,9 +9,9 @@ for(const width of [320,360,412]){
  const script=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(Boolean).at(-1).split('(async()=>{session=')[0];
  await page.addScriptTag({content:script+`;session={ownerId:'owner',propertyId:'a',sessionKind:'owner',accessToken:'test'};config={employees:[]};isOwner=true;propertyControl=omgPropertySelector.mountStatic({properties:[{property_id:'a',property_name:'서울네스트 아주긴 지점명',is_own:true},{property_id:'b',property_name:'원미닛'}],host:document.getElementById('missionPropertyPicker'),permission:'missions',alwaysShow:true,defaultSelection:'all',onChange:async ids=>{selectedPropertyIds=ids;await loadMissions();}});selectedPropertyIds=propertyControl.selectedIds();initTaskFilters();missions=fixture;render();window.testEval=s=>eval(s);`});
  assert.equal(await page.locator('.mission').count(),2);
- await page.selectOption('#taskScope','personal');await page.waitForFunction(()=>document.querySelector('.mission h3')?.textContent==='내 개인 항목');
+ await page.locator('#taskScopePickerHost button').click();await page.locator('#taskScopePickerHost input[value=personal]').check();await page.waitForFunction(()=>document.querySelector('.mission h3')?.textContent==='내 개인 항목');
  assert(await page.locator('#missionPropertyPicker button').isDisabled());assert(await page.locator('#taskRoleFilter').isHidden());assert.equal(await page.locator('.mission').count(),1);
- await page.selectOption('#taskScope','business');await page.waitForFunction(()=>document.querySelectorAll('.mission').length===2);
+ await page.locator('#taskScopePickerHost button').click();await page.locator('#taskScopePickerHost input[value=business]').check();await page.waitForFunction(()=>document.querySelectorAll('.mission').length===2);
  assert(!(await page.locator('#missionPropertyPicker button').isDisabled()));
  await page.locator('#taskRoleFilter button').click();await page.locator('#taskRoleFilter input[data-value=staff]').uncheck();assert.equal(await page.locator('.mission').count(),1);assert.equal(await page.locator('.mission h3').textContent(),'관리자 사업');
  await page.locator('#taskRoleFilter input[data-value=admin]').uncheck();assert.equal(await page.locator('.mission').count(),0);

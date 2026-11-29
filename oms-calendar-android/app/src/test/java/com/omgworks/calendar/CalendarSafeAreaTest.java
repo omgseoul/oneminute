@@ -15,17 +15,22 @@ import org.robolectric.annotation.Config;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 28)
+@Config(sdk = 35)
 public class CalendarSafeAreaTest {
     private WindowInsetsCompat insets(Insets bars, Insets cutout, Insets keyboard) {
         return new WindowInsetsCompat.Builder()
                 .setInsets(WindowInsetsCompat.Type.systemBars(), bars)
                 .setInsets(WindowInsetsCompat.Type.displayCutout(), cutout)
-                .setInsets(WindowInsetsCompat.Type.ime(), keyboard).build();
+                .setInsets(WindowInsetsCompat.Type.ime(), keyboard)
+                .setVisible(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.ime(), true).build();
     }
     private void assertViewport(ViewGroup root, WebView web, int width, int height,
             WindowInsetsCompat insets, int left, int top, int right, int bottom) {
+        assertEquals("fixture safe top", top, insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime()).top);
         assertTrue(CalendarActivity.applySafeArea(root, insets).isConsumed());
+        assertEquals("native top padding", top, root.getPaddingTop());
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         root.layout(0, 0, width, height);

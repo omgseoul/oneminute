@@ -46,6 +46,8 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.message,'2');assert.equal(ready.mission,'0');
  await page.evaluate(()=>pending.splice(0).forEach(p=>p.reject(Error('offline'))));await page.waitForTimeout(50);assert.equal(await page.locator('#messageCounter').textContent(),'2');assert.equal(await page.locator('#todayMissionCount').textContent(),'0');
  await page.evaluate(()=>sessionStorage.setItem('fixture-account','other'));await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.mission,'—');assert(ready.today.includes('불러오는 중'));assert.notEqual(ready.display,'grid');
+ // The ready snapshot precedes the entry transition's animation frame.
+ await page.locator('#messageMenu').waitFor({state:'visible'});
  for(const width of [320,360,412]){
   await page.setViewportSize({width,height:850});
   for(const [staff,bot] of [[3,1],[99,99],[120,150],[0,1],[2,0],[0,0]]){

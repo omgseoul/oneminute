@@ -56,8 +56,10 @@ const read=f=>fs.readFileSync(f,'utf8');
    assert.equal(await page.locator('#botMessageCounter').isVisible(),bot>0);
    const rects=await page.evaluate(()=>{
     const rect=id=>document.querySelector(id).getBoundingClientRect().toJSON();
-    return {card:rect('#messageMenu'),copy:rect('#messageMenu .copy'),badges:rect('#messageMenu .message-counters'),bot:rect('#botMessageCounter'),staff:rect('#messageCounter')};
+    return {guestIcon:rect('#guestMessageMenu .quick-visual'),staffIcon:rect('#messageMenu .quick-visual'),guestCopy:rect('#guestMessageMenu .copy'),card:rect('#messageMenu'),copy:rect('#messageMenu .copy'),badges:rect('#messageMenu .message-counters'),bot:rect('#botMessageCounter'),staff:rect('#messageCounter')};
    });
+   assert(Math.abs(rects.staffIcon.y-rects.guestIcon.y)<1,'message icons align vertically');
+   assert(Math.abs(rects.copy.y-rects.guestCopy.y)<1,'message labels align vertically');
    assert(rects.badges.right<=rects.card.right&&rects.badges.left>=rects.card.left,'badges stay in tile');
    if(staff||bot)assert(rects.badges.bottom<=rects.copy.top,'badges do not cover label');
    if(staff&&bot)assert(rects.bot.right<rects.staff.left,'blue bot is left of red staff');

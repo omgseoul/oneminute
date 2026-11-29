@@ -175,6 +175,11 @@ public final class CalendarWidgets {
         if (month && !selected.withDayOfMonth(1).equals(displayMonth)) selected = displayMonth.equals(today.withDayOfMonth(1)) ? today : displayMonth;
 
         RemoteViews views = layout(context, R.layout.widget_calendar);
+        if (!tasks) {
+            float density = context.getResources().getDisplayMetrics().density;
+            views.setViewPadding(R.id.widget_panel, Math.round(6 * density), Math.round(4 * density),
+                    Math.round(6 * density), Math.round(4 * density));
+        }
         // Launchers reapply RemoteViews to existing layouts during resize and refresh.
         // Always replace dynamic children, including when switching to an empty state.
         views.removeAllViews(R.id.widget_grid);
@@ -306,8 +311,9 @@ public final class CalendarWidgets {
         LocalDate first = month ? sunday(displayMonth) : sunday(today);
         LocalDate end = month ? sunday(displayMonth.plusMonths(1).minusDays(1)).plusWeeks(1) : first.plusWeeks(2);
         int rows = (int) java.time.temporal.ChronoUnit.WEEKS.between(first, end);
-        // Header 24, weekday strip 20, footer 18, and vertical padding 8 dp.
-        int lines = Math.max(0, Math.min(month ? 2 : 6, ((height - 70) / rows - 13) / 15));
+        // Header 24, weekday strip 22, footer 18, and vertical padding 8 dp.
+        // Reserve the full date badge and chip heights so enlarged text never clips.
+        int lines = Math.max(0, Math.min(month ? 2 : 6, ((height - 72) / rows - 20) / 18));
         events.sort(Comparator.comparing(e -> CalendarRefresh.time(e, "start_at", Instant.MAX)));
         for (LocalDate start = first; start.isBefore(end); start = start.plusWeeks(1)) {
             RemoteViews row = layout(context, R.layout.widget_date_row);

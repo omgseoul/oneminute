@@ -16,7 +16,7 @@
     return false;
   }
   window.OMSWidgetNavigation={
-    privateOnly:mode==='todo',back,changed(){bridge?.refreshWidgets?.();},
+    privateOnly:false,back,changed(){bridge?.refreshWidgets?.();},
     ready(session,items,open){
       bridge?.setSession(session.accessToken,session.sessionKind,session.ownerId||session.employeeId||'',session.propertyId||'',session.timezone||'Asia/Seoul');
       if(consumed)return;consumed=true;

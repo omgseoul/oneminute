@@ -61,7 +61,7 @@ final class WidgetTasks {
                 boolean owner = "owner".equals(p.getString("role", ""));
                 JSONObject body = new JSONObject().put("p_access_token", token);
                 String name;
-                if (owner) {
+                if (owner && TaskWidgetFilters.privateItem(item)) {
                     name = "calendar_private_items_action";
                     body.put("p_action", "complete").put("p_item", new JSONObject().put("id", id)
                             .put("note", "위젯에서 완료했습니다.").put("photo", ""));

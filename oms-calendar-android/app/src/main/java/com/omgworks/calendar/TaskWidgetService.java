@@ -12,19 +12,21 @@ import org.json.JSONObject;
 
 /** A real collection: the launcher scrolls all tasks without opening the app. */
 public final class TaskWidgetService extends RemoteViewsService {
-    @Override public RemoteViewsFactory onGetViewFactory(Intent intent) { return new Factory(this); }
+    @Override public RemoteViewsFactory onGetViewFactory(Intent intent) { return new Factory(this,intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,-1)); }
     static final class Factory implements RemoteViewsFactory {
         private final Context context;
+        private final int widget;
         private List<JSONObject> items = new ArrayList<>();
         private ZonedDateTime now;
         private String epoch;
-        Factory(Context context) { this.context = context; }
+        Factory(Context context) { this(context,-1); }
+        Factory(Context context,int widget) { this.context = context;this.widget=widget; }
         @Override public void onCreate() { onDataSetChanged(); }
         @Override public void onDataSetChanged() {
             now = ZonedDateTime.now(ZoneId.of(CalendarRefresh.preferences(context).getString("zone", "Asia/Seoul")));
             epoch = WidgetTasks.epoch(context);
             items = CalendarRefresh.preferences(context).contains("token")
-                    ? CalendarWidgets.sortedTasks(CalendarRefresh.preferences(context), now) : new ArrayList<>();
+                    ? widget<0?CalendarWidgets.sortedTasks(CalendarRefresh.preferences(context), now):CalendarWidgets.filteredTasks(CalendarRefresh.preferences(context), now,widget) : new ArrayList<>();
         }
         @Override public void onDestroy() { items.clear(); }
         @Override public int getCount() { return items.size(); }

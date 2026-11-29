@@ -33,7 +33,7 @@ const owner={sessionKind:'owner',accessToken:'synthetic',propertyId:'own',timezo
   const texts=[...w.document.querySelectorAll('.today-overview-item')].map(n=>n.textContent);assert.equal(texts.length,expected.length);assert(!texts.some(x=>x.includes('테슷')||x.includes('줄넘기')));
   assert.equal(home.calls.filter(x=>['list_shared_missions','list_missions'].includes(x.name)).length,1);
   assert(!home.calls.some(x=>x.name==='list_overdue_calendar_tasks'));
-  if(session===owner){assert.deepEqual(home.calls.find(x=>x.name==='list_shared_missions').args.p_property_ids,['own','remote']);assert.equal(w.document.querySelector('.oms-mission-property').title,'omg house');}
+  if(session===owner){assert.deepEqual(Array.from(home.calls.find(x=>x.name==='list_shared_missions').args.p_property_ids),['own','remote']);assert.equal(w.document.querySelector('.oms-mission-property').title,'omg house');}
   assert(![...w.document.querySelectorAll('.today-overview-item.late')].some(n=>n.textContent.includes('오늘 아침 마감')));
   home.dom.window.close();
   const cal=env('calendar.html',session);cal.w.omgWorkConfig={load:async()=>({property:{property_id:'own'}})};cal.w.omgPropertySelector={mount:async()=>({selectedIds:()=>['own','remote']})};cal.w.eval(read('calendar.js'));await new Promise(r=>setTimeout(r,30));

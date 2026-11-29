@@ -44,6 +44,8 @@ jobs:
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
           node tests/mission-widget.cjs
+          node tests/todo-scope.cjs
+          node tests/todo-scope-db.cjs
           node tests/android-signing-authorization.mjs
       - name: Restore persistent release signing
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

@@ -30,6 +30,9 @@ jobs:
           node tests/property-lodging-onboarding.cjs
           node tests/settings-room-types.cjs
           node tests/mission-empty.cjs
+          node tests/todo-scope.cjs
+          node tests/todo-scope-db.cjs
+          node tests/todo-filters-ui.cjs
           node tests/online/database.cjs
           node tests/online/edge.mjs
           node tests/online/web-checkin-edge.mjs

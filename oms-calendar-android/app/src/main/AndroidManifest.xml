@@ -6,6 +6,7 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <application android:allowBackup="false" android:label="OMS Calendar" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">
     <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.updates" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
+    <activity android:name=".TaskWidgetFilterActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
     <activity android:name=".CalendarActivity" android:exported="true" android:launchMode="singleTask" android:enableOnBackInvokedCallback="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
@@ -22,7 +23,7 @@
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/calendar_fortnight_widget"/>
     </receiver>
-    <receiver android:name=".CalendarWidgets$Tasks" android:exported="false" android:label="OMS To do">
+    <receiver android:name=".CalendarWidgets$Tasks" android:exported="false" android:label="To do">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/todo_widget"/>
     </receiver>

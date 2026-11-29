@@ -1,9 +1,9 @@
 {
-  "version_code": 12,
-  "version_name": "1.4.3",
-  "apk_url": "https://omgworks24.com/downloads/OMS-Calendar-1.4.3.apk",
+  "version_code": 13,
+  "version_name": "1.5.0",
+  "apk_url": "https://omgworks24.com/downloads/OMS-Calendar-1.5.0.apk",
   "certificate_sha256": "178af6048f210dda0fad77fcbca7aabe99af797f43657104aa7d377b798104eb",
-  "sha256": "8c3572dec2fd7bcc204469b7eb7d2d74799c6c99f5a2cff092394a7c2628e6c8",
-  "published_at": "2026-11-29T03:05:39.032862+00:00",
+  "sha256": "e7cf7033a8e7f3c2ee820a7d9bf256918ce887f47e5b7956d1cca3e625bb1f76",
+  "published_at": "2026-11-29T08:50:23.172747+00:00",
   "bootstrap_required": false
 }

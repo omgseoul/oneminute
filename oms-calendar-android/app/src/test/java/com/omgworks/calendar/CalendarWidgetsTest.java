@@ -142,6 +142,34 @@ public class CalendarWidgetsTest {
         november23 = ((ViewGroup)group(root,R.id.widget_grid).getChildAt(4)).getChildAt(1);
         assertEquals(0,group(november23,R.id.widget_cell_events).getChildCount());
     }
+    @Test public void largerCalendarLabelsAndChipsFitCompactAndSixWeekLayouts() throws Exception {
+        android.content.SharedPreferences prefs = CalendarRefresh.preferences(context);
+        for (String month : new String[]{"2026-11-01", "2026-05-01"}) {
+            JSONArray events = new JSONArray();
+            for (int i = 0; i < 8; i++) events.put(new JSONObject().put("title", "사업자등록 " + i)
+                    .put("start_at", month + "T01:00:00Z").put("end_at", month + "T02:00:00Z"));
+            prefs.edit().putString("widget_month_42", month).putString("widget_events", events.toString()).commit();
+            for (int height : new int[]{240, 300, 360}) {
+                View root = apply(remote(false, height)); measure(root, 320, height);
+                ViewGroup grid = group(root, R.id.widget_grid);
+                for (int r = 0; r < grid.getChildCount(); r++) {
+                    ViewGroup row = (ViewGroup) grid.getChildAt(r);
+                    for (int c = 0; c < row.getChildCount(); c++) {
+                        View day = row.getChildAt(c);
+                        TextView label = r == 0 ? (TextView) day : day.findViewById(R.id.widget_number);
+                        assertTrue("date/weekday text fits", label.getHeight() >= Math.ceil(label.getPaint().getFontSpacing()));
+                        if (r == 0) continue;
+                        ViewGroup chips = group(day, R.id.widget_cell_events);
+                        assertTrue("items stay inside date cell", chips.getBottom() <= day.getHeight());
+                        for (int n = 0; n < chips.getChildCount(); n++) {
+                            TextView chip = (TextView) chips.getChildAt(n);
+                            assertTrue("event text fits", chip.getHeight() >= Math.ceil(chip.getPaint().getFontSpacing()));
+                        }
+                    }
+                }
+            }
+        }
+    }
     private void bindPreviewRows(View root){
         TaskWidgetService.Factory f=factory();ListView list=root.findViewById(R.id.widget_task_list);
         list.setAdapter(new BaseAdapter(){public int getCount(){return f.getCount();}public Object getItem(int p){return p;}public long getItemId(int p){return f.getItemId(p);}public View getView(int p,View convert,ViewGroup parent){return f.getViewAt(p).apply(context,parent);}});
@@ -149,6 +177,9 @@ public class CalendarWidgetsTest {
     @Test @Config(sdk=35,qualifiers="xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void renderActualWidgetPreviews() throws Exception {
         tasks(task(1,"연남동 사업자 확인","2026-11-30T14:59:59Z","important"),task(2,"비자 마무리","","normal"),task(3,"프렌즈아고다 계좌","","normal"),task(4,"Vrbo 계좌등록","","important"),task(5,"연남 사업자 업종 추가","","normal"),task(6,"요금제 홈페이지설정","","normal"),task(7,"스크롤 아래 항목","","normal"));
+        CalendarRefresh.preferences(context).edit().putString("widget_events",new JSONArray()
+                .put(new JSONObject().put("title","사업자등록").put("start_at","2026-11-23T01:00:00Z").put("end_at","2026-11-23T02:00:00Z"))
+                .put(new JSONObject().put("title","11시 서울역").put("start_at","2026-11-24T02:00:00Z").put("end_at","2026-11-24T03:00:00Z")).toString()).commit();
         java.io.File folder=new java.io.File("build/widget-previews");assertTrue(folder.mkdirs()||folder.isDirectory());
         for(boolean todo:new boolean[]{false,true})for(int width:new int[]{250,320}){
             int height=todo?300:280;View root=apply(remote(todo,height));if(todo)bindPreviewRows(root);measure(root,width,height);

@@ -21,7 +21,9 @@ export function supportsAutoMessageChannel(booking){
  const source=String(booking.apiSource||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  return ['airbnb','airbnbxml','booking','bookingcom','expedia','vrbo','homeaway','homeawayxml','abritel','fewodirekt','stayz'].includes(source);
 }
-export function includesPin(body,pin){return !!pin&&new RegExp('(^|[^A-Za-z0-9*#-])'+pin.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^A-Za-z0-9*#-])').test(body.replace(/https?:\/\/\S+/gi,''));}
+// A trailing # is the door-lock confirm key, not an extra password character.
+// Keep token boundaries so dates, longer codes and URLs cannot prove delivery.
+export function includesPin(body,pin){return !!pin&&new RegExp('(^|[^A-Za-z0-9*#-])'+pin.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'#?($|[^A-Za-z0-9*#-])').test(body.replace(/https?:\/\/\S+/gi,''));}
 function templateVariables(template){
  if(typeof template!=='string'||!template.trim())throw new MessageValidationError('발송할 메시지 내용이 없습니다.');
  const keys=[...new Set([...template.matchAll(/\{\{([^{}]+)\}\}/g)].map(m=>m[1]))];

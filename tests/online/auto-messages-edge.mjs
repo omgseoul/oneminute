@@ -48,3 +48,9 @@ assert.equal(prepared.at(-1).pin,'0658','actual transmitted PIN captured under s
 job.rule.pin_notice=true;job.rule.messages.ja='Check in at https://example.test/0658';await worker.process(job);assert.equal(prepared.at(-1).pin,undefined,'link-only notice cannot prove PIN delivery');
 job.rule.messages.ja='Welcome';await worker.process(job);assert.equal(prepared.at(-1).pin,undefined,'selected language without PIN never marked sent');
 assert.equal(includesPin('code: 0123','0123'),true);assert.equal(includesPin('code: 10123','0123'),false);assert.equal(includesPin('2026-12-01','2026'),false);assert.equal(includesPin('https://example.test/0123','0123'),false);
+for(const body of ['Room 0123#','객실 0123#\n체크인 15:00','房间 0123#','部屋 0123#'])assert.equal(includesPin(body,'0123'),true,body);
+for(const body of ['Room 10123#','Room 01234#','Room 0123#4567','Room 0123##','https://example.test/0123#','2026-12-01#'])assert.equal(includesPin(body,body.startsWith('2026')?'2026':'0123'),false,body);
+job.rule.calendar_pin_sent=true;job.rule.messages.ja='Room {{비밀번호}}#\nWelcome';
+await worker.process(job);assert.equal(prepared.at(-1).pin,'0658','confirm key still captures PIN evidence for calendar marking');assert.equal(finish.at(-1).status,'sent');
+assert.equal(writes.at(-1)[0].message,'Room 0658#\nWelcome','guest keeps the required door-lock confirm key');
+console.log('Keypad confirmation: localized PIN# messages retain evidence, longer codes/dates/URLs remain excluded');

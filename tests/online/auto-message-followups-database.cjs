@@ -84,7 +84,31 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  assert.equal(await count('pin_calendar_outbox'),2,'confirmed auto send queues calendar mark');
  const uncertain=await book(103);await ctl('prepare',{...uncertain,language:'common',pin:'0345'});await ctl('finish',{...uncertain,status:'uncertain'});
  assert.equal(await count('pin_calendar_outbox'),2,'uncertain send does not mark calendar');
- await owner({...rule,revision:1,messages:{common:'hello'},pin_notice:true,calendar_pin_sent:true});
+ // Recover only confirmed PIN# sends with matching current-PIN evidence in the
+ // actual host message, without resending anything or inventing send timestamps.
+ await owner({...rule,revision:1,messages:{common:'Room {{비밀번호}}#'},pin_notice:true,calendar_pin_sent:true});
+ await db.exec('create table omg_private.online_messages(property_id uuid,booking_id bigint,source text,body text,sent_at timestamptz)');
+ for(const [bid,body,source,offset,status,prop] of [
+  [104,'Room 0456#','host',0,'sent',id(1)],
+  [105,'Room 9999#','host',0,'sent',id(1)],
+  [106,'Room 0456#','guest',0,'sent',id(1)],
+  [107,'Room 0456#','host',-60,'sent',id(1)],
+  [108,'Room 0456#','host',0,'uncertain',id(1)],
+  [109,'https://example.test/0456#','host',0,'sent',id(1)],
+  [110,'Room 0456#','host',0,'sent',id(2)]]){
+  const missing=await book(bid);await ctl('prepare',{...missing,language:'common'});await ctl('finish',{...missing,status});
+  await call("select public.pin_delivery_internal('observe',$1,$2) v",[id(1),JSON.stringify({booking_id:bid,pin:'0456'})]);
+  await db.query('insert into omg_private.online_messages select $1,$2,$3,$4,updated_at+($5::integer*interval \'1 second\') from omg_private.auto_message_deliveries where id=$6',[prop,bid,source,body,offset,missing.id]);
+ }
+ const repairedAt=await call('select updated_at v from omg_private.auto_message_deliveries where booking_id=104');
+ const repair=async()=>{await db.exec('begin');await db.query("select set_config('oms.repair_property',$1,true),set_config('oms.repair_from',(now()-interval '1 hour')::text,true),set_config('oms.repair_to',(now()+interval '1 minute')::text,true)",[id(1)]);await db.exec(fs.readFileSync('supabase/maintenance/recover_keypad_pin_evidence.sql','utf8'));await db.exec('commit');};
+ await repair();await repair();
+ assert.equal(await call("select count(*)::int v from omg_private.pin_delivery_events where actor='system:keypad_evidence_repair'"),1,'repair is scoped and idempotent');
+ assert.equal(await call("select count(*)::int v from omg_private.pin_calendar_outbox where booking_id>=104"),1,'only proven send queues marker');
+ assert.equal(await call('select status v from omg_private.pin_calendar_outbox where booking_id=104'),'pending');
+ assert.equal(String(await call('select created_at v from omg_private.pin_delivery_events where booking_id=104')),String(repairedAt),'original send time retained');
+ assert.equal(await call('select count(*)::int v from omg_private.auto_message_deliveries where booking_id>=104 and status in(\'waiting\',\'preparing\',\'sending\')'),0,'repair never retries guest delivery');
+ await owner({...rule,revision:2,messages:{common:'hello'},pin_notice:true,calendar_pin_sent:true});
  const gated=(await db.query('select pin_notice,calendar_pin_sent from omg_private.auto_message_rules')).rows[0];assert.deepEqual(gated,{pin_notice:false,calendar_pin_sent:false});
  await db.exec('set role anon');await assert.rejects(()=>action(id(10),m,'state'),/permission/);await assert.rejects(()=>calendar('claim'),/permission/);await assert.rejects(()=>db.query('select * from omg_private.auto_message_followups'),/permission/);await db.exec('reset role');
  console.log('Follow-up database: hourly dedup, planned/ignored/external, tenancy, staff, pushes, PIN evidence, calendar outbox and template gating passed');

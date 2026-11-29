@@ -261,9 +261,9 @@ public final class CalendarWidgets {
     private static void bindTaskFilters(Context context,RemoteViews views,int id,SharedPreferences prefs) {
         boolean personal="personal".equals(TaskWidgetFilters.scope(prefs,id));
         views.setViewVisibility(R.id.widget_task_scope,"owner".equals(prefs.getString("role",""))?View.VISIBLE:View.GONE);
-        views.setTextViewText(R.id.widget_task_scope,(personal?"개인":"사업")+"⌄");
-        views.setTextViewText(R.id.widget_task_property,TaskWidgetFilters.propertyLabel(prefs,id)+"⌄");
-        views.setTextViewText(R.id.widget_task_roles,TaskWidgetFilters.roleLabel(prefs,id)+"⌄");
+        views.setTextViewText(R.id.widget_task_scope,(personal?"개인":"사업"));
+        views.setTextViewText(R.id.widget_task_property,TaskWidgetFilters.propertyLabel(prefs,id));
+        views.setTextViewText(R.id.widget_task_roles,TaskWidgetFilters.roleLabel(prefs,id));
         views.setViewVisibility(R.id.widget_task_property,personal?View.GONE:View.VISIBLE);
         views.setViewVisibility(R.id.widget_task_roles,personal?View.GONE:View.VISIBLE);
         views.setViewVisibility(R.id.widget_task_spacer,personal?View.VISIBLE:View.GONE);

@@ -29,10 +29,14 @@
       const shares=await rpc('list_property_shares');
       propertyIds=(shares.properties||[]).filter(x=>x.is_own||(x.permissions||[]).includes('missions')).map(x=>x.property_id);
     }
-    const shared=await rpc('list_shared_missions',{p_property_ids:propertyIds?.length?propertyIds:null});
+    // Server requires the session's home branch for authorization. Fetch it, then filter display rows.
+    const requested=propertyIds?.length?propertyIds:null;
+    const allowed=requested?[...new Set([session.propertyId,...requested].filter(Boolean))]:null;
+    const shared=await rpc('list_shared_missions',{p_property_ids:allowed});
+    if(requested){shared.missions=(shared.missions||[]).filter(i=>requested.includes(i.property_id));shared.employees=(shared.employees||[]).filter(i=>requested.includes(i.property_id));}
     if(!includePrivate)return shared;
     const mine=await privateAction(session,'list');
-    const privateTasks=mine.items.filter(item=>item.kind==='task'&&(!propertyIds?.length||propertyIds.includes(item.property_id)));
+    const privateTasks=mine.items.filter(item=>item.kind==='task'&&item.active!==false&&(scope(item)==='personal'||!propertyIds?.length||propertyIds.includes(item.property_id)));
     return {...shared,missions:[...(shared.missions||[]),...privateTasks]};
 
   }
@@ -47,6 +51,11 @@
     const lines=[chars.slice(0,5).join('')];if(chars.length>5)lines.push(chars.slice(5,chars.length>10?8:10).join('')+(chars.length>10?'..':''));
     return `<small class="oms-mission-property" title="${escape(name)}" aria-label="지점 ${escape(name)}">${lines.map(line=>`<b>${escape(line)}</b>`).join('')}</small>`;
   }
-  window.OMSMissionTasks={complete,pending,dateKey,section,load,privateAction,propertyTag};
+  function scope(item){return item.task_scope==='personal'?'personal':'business';}
+  function audience(item){return item.private_owner_id?'admin':'staff';}
+  function filter(items,{taskScope='business',roles=['admin','staff']}={}){
+    return items.filter(item=>item.active!==false&&scope(item)===taskScope&&(taskScope==='personal'||roles.includes(audience(item))));
+  }
+  window.OMSMissionTasks={scope,audience,filter,complete,pending,dateKey,section,load,privateAction,propertyTag};
   window.OMSWorkerTasks={events(items,employeeId){return items.filter(item=>(item.target_employee_ids||[]).includes(employeeId)||item.can_edit&&!item.holiday_request_id);},pending(items,employeeId){return pending(items,employeeId).filter(item=>!item.completed_at);}};
 })();

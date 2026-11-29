@@ -42,7 +42,7 @@ public final class CalendarRefresh extends JobService {
         if (!"owner".equals(role) && !"staff".equals(role)) return;
         SharedPreferences prefs = preferences(c);
         if (!token.equals(prefs.getString("token", ""))) {
-            prefs.edit().remove(WidgetTasks.PENDING).putString(WidgetTasks.EPOCH, java.util.UUID.randomUUID().toString()).remove("events_widget").remove("events_month").remove("widget_events").remove("widget_tasks").remove("tasks_widget").remove("events_last").remove("tasks_last").apply();
+            prefs.edit().remove(WidgetTasks.PENDING).putString(WidgetTasks.EPOCH, java.util.UUID.randomUUID().toString()).remove("events_widget").remove("events_month").remove("widget_events").remove("widget_tasks").remove("widget_properties").remove("tasks_widget").remove("events_last").remove("tasks_last").apply();
             CalendarWidgets.refresh(c, false);
             CalendarWidgets.refresh(c, true);
         }
@@ -52,7 +52,7 @@ public final class CalendarRefresh extends JobService {
     }
 
     static synchronized void clear(Context c) {
-        preferences(c).edit().remove(WidgetTasks.PENDING).remove(WidgetTasks.EPOCH).remove("token").remove("events_widget").remove("events_month").remove("widget_events").remove("widget_tasks").remove("tasks_widget")
+        preferences(c).edit().remove(WidgetTasks.PENDING).remove(WidgetTasks.EPOCH).remove("token").remove("events_widget").remove("events_month").remove("widget_events").remove("widget_tasks").remove("widget_properties").remove("tasks_widget")
                 .remove("events_last").remove("tasks_last").apply();
         c.getSystemService(JobScheduler.class).cancelAll();
         c.getSystemService(NotificationManager.class).cancelAll();
@@ -144,35 +144,53 @@ public final class CalendarRefresh extends JobService {
         boolean owner = "owner".equals(prefs.getString("role", ""));
         String person = prefs.getString("id", "");
         List<JSONObject> events = new ArrayList<>(), tasks = new ArrayList<>();
+        JSONArray properties = new JSONArray();
         JSONObject items = rpc(owner ? "calendar_private_items_action" : "calendar_event_action",
                 owner ? new JSONObject().put("p_access_token", token).put("p_action", "list")
                         : new JSONObject().put("p_access_token", token).put("p_action", "list").put("p_event", new JSONObject()
                         .put("range_start", rangeFirst.minusDays(7).atStartOfDay(zone).toInstant().toString())
                         .put("range_end", rangeLast.plusMonths(1).plusDays(14).atStartOfDay(zone).toInstant().toString())));
         if (!items.optBoolean("ok")) return;
-        if (owner) for (JSONObject item : rows(items.optJSONArray("items"))) {
-            if ("event".equals(item.optString("kind"))) events.add(item); else tasks.add(item);
-        }
-        else {
+        if (owner) {
+            JSONObject directory=rpc("list_property_shares",new JSONObject().put("p_access_token",token));
+            if(!directory.optBoolean("ok"))return;
+            JSONArray ids=new JSONArray();
+            for(JSONObject property:rows(directory.optJSONArray("properties"))){
+                if(property.optBoolean("is_own")||contains(property.optJSONArray("permissions"),"missions")){
+                    properties.put(property);ids.put(property.optString("property_id"));
+                }
+            }
+            if(ids.length()==0)return;
+            JSONObject shared=rpc("list_shared_missions",new JSONObject().put("p_access_token",token).put("p_property_ids",ids));
+            if(!shared.optBoolean("ok"))return;
+            tasks.addAll(rows(shared.optJSONArray("missions")));
+            for (JSONObject item : rows(items.optJSONArray("items"))) {
+                if ("event".equals(item.optString("kind"))) events.add(item); else tasks.add(item);
+            }
+        } else {
             events.addAll(rows(items.optJSONArray("events")));
             JSONObject mission = rpc("list_missions", new JSONObject().put("p_access_token", token));
             if (!mission.optBoolean("ok")) return;
             tasks.addAll(rows(mission.optJSONArray("missions")));
+            properties.put(new JSONObject().put("property_id",prefs.getString("property", "")).put("property_name","근무 지점"));
+            for(JSONObject task:tasks)if(!task.has("property_id"))task.put("property_id",prefs.getString("property", ""));
         }
         Instant start = today.atStartOfDay(zone).toInstant(), end = today.plusDays(1).atStartOfDay(zone).toInstant();
         events.sort(Comparator.comparing(item -> time(item, "start_at", Instant.MAX)));
         tasks.removeIf(item -> !item.optBoolean("active", true) || present(item, "owner_completed_at")
                 || present(item, "completed_at") || contains(item.optJSONArray("completion_employee_ids"), person)
-                || ("any".equals(item.optString("completion_mode")) && item.optInt("completed_count") > 0));
+                || ("any".equals(item.optString("completion_mode")) && item.optInt("completed_count") > 0)
+                || (item.optInt("target_count")>0 && item.optInt("completed_count")>=item.optInt("target_count")));
         tasks.sort(Comparator.<JSONObject>comparingInt(item -> overdue(item, now) ? 0 : 1)
                 .thenComparingInt(CalendarRefresh::priority).thenComparing(item -> time(item, "due_at", Instant.MAX)));
         List<JSONObject> todayEvents = new ArrayList<>(events), overdue = new ArrayList<>(tasks);
         todayEvents.removeIf(item -> !time(item, "start_at", Instant.MAX).isBefore(end) || !time(item, "end_at", Instant.MIN).isAfter(start));
-        overdue.removeIf(item -> !overdue(item, now));
+        overdue.removeIf(item -> !overdue(item, now) || (owner && !TaskWidgetFilters.privateItem(item)));
         synchronized (CalendarRefresh.class) {
             if (!token.equals(prefs.getString("token", ""))) return;
             prefs.edit().putString("widget_events", widgetData(events, false).toString())
-                    .putString("widget_tasks", widgetData(tasks, true).toString()).apply();
+                    .putString("widget_tasks", widgetData(tasks, true).toString())
+                    .putString("widget_properties",properties.toString()).apply();
             CalendarWidgets.refresh(this, false);
             CalendarWidgets.refresh(this, true);
             notifyAt(prefs, "events", "오늘 일정", todayEvents.size(), widgetEvents(todayEvents, zone), now, 540, false);
@@ -208,7 +226,7 @@ public final class CalendarRefresh extends JobService {
         for (JSONObject item : items) {
             JSONObject row = new JSONObject().put("title", item.optString("title"));
             if (item.has("id")) row.put("id", item.get("id"));
-            for (String field : task ? new String[]{"due_at", "priority", "timing", "photo_required", "private_owner_id"} : new String[]{"start_at", "end_at", "all_day"}) {
+            for (String field : task ? new String[]{"due_at", "priority", "timing", "photo_required", "private_owner_id", "task_scope", "property_id", "property_name", "can_manage"} : new String[]{"start_at", "end_at", "all_day"}) {
                 if (item.has(field)) row.put(field, item.get(field));
             }
             result.put(row);

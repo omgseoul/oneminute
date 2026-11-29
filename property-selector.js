@@ -62,7 +62,7 @@
     items.forEach(x=>x.onchange=changed);
     document.addEventListener("click",event=>{if(!root.contains(event.target))close();});
     label();
-    return{properties,selectedIds,root,close};
+    return{properties,selectedIds,root,close,setSelectedIds(ids,notify=true){const selected=new Set(ids||[]);items.forEach(x=>x.checked=selected.has(x.dataset.id));if(!selectedIds().length)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;label();if(notify)return onChange?.(selectedIds(),properties);}};
   }
   async function mount({accessToken,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All"}){
     const data=await rpc("list_property_shares",{p_access_token:accessToken});

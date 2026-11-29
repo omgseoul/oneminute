@@ -84,6 +84,13 @@ public final class CalendarWidgets {
     public static final class Fortnight extends Events {}
 
     public static final class Tasks extends AppWidgetProvider {
+        @Override public void onDeleted(Context context,int[] ids){
+            SharedPreferences prefs=CalendarRefresh.preferences(context);SharedPreferences.Editor edit=prefs.edit();
+            for(String key:prefs.getAll().keySet())if(key.startsWith("todo_filter_"))for(int id:ids)
+                if(key.endsWith("_"+id+"_scope")||key.endsWith("_"+id+"_property")||key.endsWith("_"+id+"_roles"))edit.remove(key);
+            edit.apply();
+        }
+
         @Override public void onReceive(Context context, Intent intent) {
             super.onReceive(context, intent);
             if (!TASK_ACTION.equals(intent.getAction())) return;
@@ -94,7 +101,7 @@ public final class CalendarWidgets {
             if ("complete".equals(intent.getStringExtra("operation")) && !item.optBoolean("photo_required")) {
                 WidgetTasks.enqueue(context, id, epoch);
             } else {
-                context.startActivity(CalendarActivity.taskIntent(context, id, false));
+                context.startActivity(CalendarActivity.taskIntent(context, id, false).putExtra("task_scope",TaskWidgetFilters.itemScope(item)).putExtra("task_property",item.optString("property_id")));
                 if ("complete".equals(intent.getStringExtra("operation")))
                     WidgetTasks.toast(context, "완료 사진이 필요한 항목입니다. 상세 화면에서 완료해주세요.");
             }
@@ -175,7 +182,7 @@ public final class CalendarWidgets {
         if (month && !selected.withDayOfMonth(1).equals(displayMonth)) selected = displayMonth.equals(today.withDayOfMonth(1)) ? today : displayMonth;
 
         RemoteViews views = layout(context, R.layout.widget_calendar);
-        if (!tasks) {
+        {
             float density = context.getResources().getDisplayMetrics().density;
             views.setViewPadding(R.id.widget_panel, Math.round(6 * density), Math.round(4 * density),
                     Math.round(6 * density), Math.round(4 * density));
@@ -193,10 +200,12 @@ public final class CalendarWidgets {
         views.setViewVisibility(R.id.widget_task_list, tasks ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_task_empty, View.GONE);
         views.setViewVisibility(R.id.widget_entries, tasks || prefs.contains("token") ? View.GONE : View.VISIBLE);
-        views.setViewVisibility(R.id.widget_count, tasks ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_count, View.GONE);
+        views.setViewVisibility(R.id.widget_header, tasks ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_task_header, tasks ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_title, tasks ? View.GONE : View.VISIBLE);
         views.setViewVisibility(R.id.widget_task_heading, tasks ? View.VISIBLE : View.GONE);
-        views.setOnClickPendingIntent(R.id.widget_task_heading, open(context, true, false));
+        views.setOnClickPendingIntent(R.id.widget_task_heading, openTask(context, id, false));
         if (month) {
             views.setOnClickPendingIntent(R.id.widget_previous, changeMonth(context, id, -1));
             views.setOnClickPendingIntent(R.id.widget_next, changeMonth(context, id, 1));
@@ -209,15 +218,16 @@ public final class CalendarWidgets {
         if (tasks) {
             views.setViewVisibility(R.id.widget_action, View.VISIBLE);
             views.setContentDescription(R.id.widget_action, "새 To do 작성");
-            views.setOnClickPendingIntent(R.id.widget_action, open(context, true, true));
+            views.setOnClickPendingIntent(R.id.widget_action, openTask(context, id, true));
+            bindTaskFilters(context,views,id,prefs);
         }
 
         if (tasks) {
-            List<JSONObject> list = prefs.contains("token") ? sortedTasks(prefs, now) : new ArrayList<>();
+            List<JSONObject> list = prefs.contains("token") ? filteredTasks(prefs, now, id) : new ArrayList<>();
             views.setTextViewText(R.id.widget_count, String.valueOf(list.size()));
             views.setTextViewText(R.id.widget_task_empty, prefs.contains("token") ? "미완료 할 일이 없습니다." : "앱에서 로그인하면 표시됩니다.");
             views.setOnClickPendingIntent(R.id.widget_task_empty, open(context, true, false));
-            Intent adapter = new Intent(context, TaskWidgetService.class).setData(android.net.Uri.parse("oms-tasks://widget/" + id));
+            Intent adapter = new Intent(context, TaskWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).setData(android.net.Uri.parse("oms-tasks://widget/" + id));
             views.setRemoteAdapter(R.id.widget_task_list, adapter);
             views.setEmptyView(R.id.widget_task_list, R.id.widget_task_empty);
             Intent action = new Intent(context, Tasks.class).setAction(TASK_ACTION).setData(android.net.Uri.parse("oms-tasks://action/" + id));
@@ -233,11 +243,40 @@ public final class CalendarWidgets {
             bindFilter(context, views, id, fortnight, R.id.widget_filter_tasks, "tasks", "To do", showTasks);
             List<JSONObject> list = showEvents ? load(prefs, "widget_events") : new ArrayList<>();
             List<JSONObject> due = showTasks ? sortedTasks(prefs, now) : new ArrayList<>();
+            if ("owner".equals(prefs.getString("role", ""))) due.removeIf(item->!TaskWidgetFilters.privateItem(item));
             grid(context, views, id, list, due, zone, today, selected, month, displayMonth, height);
         }
         return views;
     }
 
+    static List<JSONObject> filteredTasks(SharedPreferences prefs, ZonedDateTime now, int id) {
+        List<JSONObject> rows=sortedTasks(prefs,now);rows.removeIf(item->!TaskWidgetFilters.matches(prefs,id,item));return rows;
+    }
+    private static PendingIntent openTask(Context context,int id,boolean create) {
+        SharedPreferences prefs=CalendarRefresh.preferences(context);
+        Intent intent=CalendarActivity.taskIntent(context,"",create).putExtra("task_scope",TaskWidgetFilters.scope(prefs,id))
+                .putExtra("task_property",TaskWidgetFilters.property(prefs,id)).putExtra("task_roles",TaskWidgetFilters.roles(prefs,id));
+        return PendingIntent.getActivity(context,10000+id*2+(create?1:0),intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+    }
+    private static void bindTaskFilters(Context context,RemoteViews views,int id,SharedPreferences prefs) {
+        boolean personal="personal".equals(TaskWidgetFilters.scope(prefs,id));
+        views.setViewVisibility(R.id.widget_task_scope,"owner".equals(prefs.getString("role",""))?View.VISIBLE:View.GONE);
+        views.setTextViewText(R.id.widget_task_scope,(personal?"개인":"사업")+"⌄");
+        views.setTextViewText(R.id.widget_task_property,TaskWidgetFilters.propertyLabel(prefs,id)+"⌄");
+        views.setTextViewText(R.id.widget_task_roles,TaskWidgetFilters.roleLabel(prefs,id)+"⌄");
+        views.setViewVisibility(R.id.widget_task_property,personal?View.GONE:View.VISIBLE);
+        views.setViewVisibility(R.id.widget_task_roles,personal?View.GONE:View.VISIBLE);
+        views.setViewVisibility(R.id.widget_task_spacer,personal?View.VISIBLE:View.GONE);
+        String[] filters={"scope","property","roles"};int[] fields={R.id.widget_task_scope,R.id.widget_task_property,R.id.widget_task_roles};
+        for(int n=0;n<filters.length;n++){
+            Intent intent=new Intent(context,TaskWidgetFilterActivity.class).setData(android.net.Uri.parse("oms-task-filter://"+id+"/"+filters[n]))
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).putExtra("filter",filters[n]).putExtra("epoch",WidgetTasks.epoch(context));
+            views.setOnClickPendingIntent(fields[n],PendingIntent.getActivity(context,0,intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+        }
+        views.setContentDescription(R.id.widget_task_scope,"개인 또는 사업 선택");
+        views.setContentDescription(R.id.widget_task_property,"지점 선택: "+TaskWidgetFilters.propertyLabel(prefs,id));
+        views.setContentDescription(R.id.widget_task_roles,"관리자·직원 복수 선택: "+TaskWidgetFilters.roleLabel(prefs,id));
+    }
     static List<JSONObject> sortedTasks(SharedPreferences prefs, ZonedDateTime now) {
         List<JSONObject> list = load(prefs, "widget_tasks");
         java.util.Set<String> pending = WidgetTasks.pending(prefs);

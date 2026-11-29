@@ -25,11 +25,11 @@ public class CalendarWidgetsTest {
     private String id(int n) { return String.format("00000000-0000-4000-8000-%012d", n); }
     @Before public void setup() {
         context = RuntimeEnvironment.getApplication();
-        CalendarRefresh.preferences(context).edit().clear().putString("token", "test-session").putString("role", "owner").commit();
+        CalendarRefresh.preferences(context).edit().clear().putString("token", "test-session").putString("role", "owner").putString("id","owner-a").commit();
         WidgetTasks.epoch(context);
     }
     private JSONObject task(int n, String title, String due, String priority) throws Exception {
-        return new JSONObject().put("id", id(n)).put("title", title).put("due_at", due).put("priority", priority);
+        return new JSONObject().put("id", id(n)).put("title", title).put("due_at", due).put("priority", priority).put("private_owner_id","owner-a");
     }
     private void tasks(JSONObject... rows) {
         JSONArray data = new JSONArray(); for (JSONObject row : rows) data.put(row);
@@ -169,6 +169,42 @@ public class CalendarWidgetsTest {
                 }
             }
         }
+    }
+    @Test public void taskFiltersAreIndependentAndPersonalIgnoresBusinessFilters() throws Exception {
+        android.content.SharedPreferences p=CalendarRefresh.preferences(context);
+        JSONObject personal=task(1,"개인","","normal").put("task_scope","personal").put("property_id","old-branch");
+        JSONObject admin=task(2,"사업 관리자","","normal").put("property_id","a");
+        JSONObject staff=task(3,"직원 업무","","normal").put("property_id","b");staff.remove("private_owner_id");
+        JSONObject other=task(4,"다른 계정","","normal").put("task_scope","personal").put("private_owner_id","owner-b");
+        tasks(personal,admin,staff,other);
+        p.edit().putString(TaskWidgetFilters.key(p,42,"scope"),"personal").putString(TaskWidgetFilters.key(p,42,"property"),"missing")
+                .putInt(TaskWidgetFilters.key(p,42,"roles"),0).putString(TaskWidgetFilters.key(p,43,"property"),"b").putInt(TaskWidgetFilters.key(p,43,"roles"),2).commit();
+        assertEquals("개인",CalendarWidgets.filteredTasks(p,now,42).get(0).optString("title"));
+        assertEquals(1,CalendarWidgets.filteredTasks(p,now,42).size());
+        assertEquals("직원 업무",CalendarWidgets.filteredTasks(p,now,43).get(0).optString("title"));
+        TaskWidgetService.Factory filtered=new TaskWidgetService.Factory(context,42);filtered.onCreate();assertEquals(1,filtered.getCount());
+    }
+    @Test public void taskHeaderFitsNarrowWidgetAndHidesBusinessPickersInPersonalMode() throws Exception {
+        android.content.SharedPreferences p=CalendarRefresh.preferences(context);
+        p.edit().putString("widget_properties",new JSONArray().put(new JSONObject().put("property_id","a").put("property_name","서울네스트 아주 긴 지점명")).toString())
+                .putString(TaskWidgetFilters.key(p,42,"property"),"a").commit();
+        for(String scope:new String[]{"business","personal","business"}){
+            p.edit().putString(TaskWidgetFilters.key(p,42,"scope"),scope).commit();
+            View root=apply(remote(true,180));measure(root,220,180);
+            assertEquals("To do",text(root,R.id.widget_task_heading));
+            assertEquals(View.GONE,root.findViewById(R.id.widget_count).getVisibility());
+            assertEquals(scope.equals("personal")?View.GONE:View.VISIBLE,root.findViewById(R.id.widget_task_property).getVisibility());
+            assertEquals(scope.equals("personal")?View.GONE:View.VISIBLE,root.findViewById(R.id.widget_task_roles).getVisibility());
+            ViewGroup header=group(root,R.id.widget_task_header);
+            for(int n=0;n<header.getChildCount();n++){View v=header.getChildAt(n);if(v.getVisibility()!=View.GONE)assertTrue("header stays in bounds",v.getRight()<=header.getWidth());}
+        }
+        p.edit().putString("id","owner-b").commit();assertEquals("business",TaskWidgetFilters.scope(p,42));assertEquals("",TaskWidgetFilters.property(p,42));
+    }
+    @Test public void ownerCompletesSharedTaskUsingMissionApi() throws Exception {
+        JSONObject item=task(1,"공동 업무","","normal");item.remove("private_owner_id");tasks(item);
+        assertTrue(WidgetTasks.enqueue(context,id(1),WidgetTasks.epoch(context)));
+        WidgetTasks.process(context,(name,body)->{assertEquals("complete_mission",name);assertEquals(id(1),body.getString("p_mission_id"));return new JSONObject().put("ok",true);});
+        assertEquals(0,factory().getCount());
     }
     private void bindPreviewRows(View root){
         TaskWidgetService.Factory f=factory();ListView list=root.findViewById(R.id.widget_task_list);

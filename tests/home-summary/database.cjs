@@ -35,5 +35,6 @@ module.exports=async({db,rpc,call,q,id,o,s1,s2,peer1,g})=>{
  assert((await summary(o,changed.revision,true)).messages_changed,'read transitions change revision even without a new message');
  await q("update property_messages set source='beds24' where id=$1",[incoming.message_id]);await q('update property_message_recipients set read_at=null where message_id=$1',[incoming.message_id]);const beforeTranslation=await summary(o,null,true);await db.exec("set test.popup='translated'");assert((await summary(o,beforeTranslation.revision,true)).messages_changed,'completed translation refreshes an open popup without a new message');
  const baseline=await rpc('list_property_messages',[o]);console.log('HOME EGRESS FIXTURE decoded bytes:',JSON.stringify({before:Buffer.byteLength(JSON.stringify(baseline)),badge:Buffer.byteLength(JSON.stringify(owner)),unchangedHome:Buffer.byteLength(JSON.stringify(again))}));
+ await require('./bot-counter-database.cjs')({db,rpc,q,id,o,s1,s2});
  console.log('PASS compact badges, owner/staff scope, invalid sessions, revision/read changes, no profiles/report payload, direct/group thumbnails, original authorization and legacy compatibility');
 };

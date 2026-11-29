@@ -1,0 +1,6 @@
+/* Apply the compatibility inset only inside Calendar APKs without native inset handling.
+   Keep it on the page container so the entire top filter row moves below the system UI. */
+html.calendar-legacy-safe-area main.shell{
+ padding-top:calc(6px + max(40px,env(safe-area-inset-top,0px)))!important;
+}
+.mission-filters [aria-disabled="true"]{opacity:.42;cursor:default}

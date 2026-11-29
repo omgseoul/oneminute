@@ -3,16 +3,19 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
 for(const width of [320,360,412]){
  const page=await browser.newPage({viewport:{width,height:850}});await page.route('https://oms.test/**',r=>r.fulfill({body:'',contentType:'text/html'}));await page.goto('https://oms.test/mission.html');
  const html=fs.readFileSync('mission.html','utf8');await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace(/<link\b[^>]*>/g,''));
- await page.addStyleTag({path:'mission-property.css'});
+ await page.addStyleTag({path:'top-layout.css'});
+ await page.addStyleTag({path:'mission-property.css'});await page.addStyleTag({path:'mission-safe-area.css'});
  for(const file of ['worker-tasks.js','property-selector.js','select-picker.js'])await page.addScriptTag({path:file});
  await page.evaluate(()=>{window.calls=[];window.fixture=[{id:'admin',private_owner_id:'owner',kind:'task',title:'관리자 사업',property_id:'a'},{id:'personal',private_owner_id:'owner',task_scope:'personal',kind:'task',title:'내 개인 항목',property_id:'b'},{id:'staff',title:'직원 업무',property_id:'a'}];window.omgSupabase={rpc:async(name,args)=>{calls.push([name,args]);return{data:name==='calendar_private_items_action'?{ok:true,items:fixture.filter(x=>x.private_owner_id)}:{ok:true,missions:fixture.filter(x=>!x.private_owner_id),employees:[]}};}};});
  const script=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(Boolean).at(-1).split('(async()=>{session=')[0];
  await page.addScriptTag({content:script+`;session={ownerId:'owner',propertyId:'a',sessionKind:'owner',accessToken:'test'};config={employees:[]};isOwner=true;propertyControl=omgPropertySelector.mountStatic({properties:[{property_id:'a',property_name:'서울네스트 아주긴 지점명',is_own:true},{property_id:'b',property_name:'원미닛'}],host:document.getElementById('missionPropertyPicker'),permission:'missions',alwaysShow:true,defaultSelection:'all',onChange:async ids=>{selectedPropertyIds=ids;await loadMissions();}});selectedPropertyIds=propertyControl.selectedIds();initTaskFilters();missions=fixture;render();window.testEval=s=>eval(s);`});
+ const filterPositions=()=>page.locator('.mission-filters').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>({x:x.offsetLeft,width:x.offsetWidth})));
+ const beforePersonal=await filterPositions();
  assert.equal(await page.locator('.mission').count(),2);
  await page.locator('#taskScopePickerHost button').click();await page.locator('#taskScopePickerHost input[value=personal]').check();await page.waitForFunction(()=>document.querySelector('.mission h3')?.textContent==='내 개인 항목');
- assert(await page.locator('#missionPropertyPicker button').isDisabled());assert(await page.locator('#taskRoleFilter').isHidden());assert.equal(await page.locator('.mission').count(),1);
+ assert(await page.locator('#missionPropertyPicker button').isDisabled());assert(await page.locator('#taskRoleFilter').isVisible());assert(await page.locator('#taskRoleFilter button').isDisabled());assert.deepEqual(await filterPositions(),beforePersonal,'personal mode keeps filter positions');assert.equal(await page.locator('.mission').count(),1);
  await page.locator('#taskScopePickerHost button').click();await page.locator('#taskScopePickerHost input[value=business]').check();await page.waitForFunction(()=>document.querySelectorAll('.mission').length===2);
- assert(!(await page.locator('#missionPropertyPicker button').isDisabled()));
+ assert(!(await page.locator('#missionPropertyPicker button').isDisabled()));assert(!(await page.locator('#taskRoleFilter button').isDisabled()));
  await page.locator('#taskRoleFilter button').click();await page.locator('#taskRoleFilter input[data-value=staff]').uncheck();assert.equal(await page.locator('.mission').count(),1);assert.equal(await page.locator('.mission h3').textContent(),'관리자 사업');
  await page.locator('#taskRoleFilter input[data-value=admin]').uncheck();assert.equal(await page.locator('.mission').count(),0);
  await page.locator('#taskRoleFilter input[data-value=staff]').check();assert.equal(await page.locator('.mission h3').textContent(),'직원 업무');
@@ -21,6 +24,21 @@ for(const width of [320,360,412]){
  const row=await page.locator('.mission-filters').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>({top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom,right:x.getBoundingClientRect().right})));
  assert(row.every(x=>Math.abs(x.top-row[0].top)<3&&x.right<=width),'one compact header line '+JSON.stringify(row));
  await page.screenshot({path:`/tmp/todo-business-${width}.png`});
+ const baseTop=await page.locator('.top').evaluate(el=>el.getBoundingClientRect().top);
+ for(const [kind,native] of [['browser',null],['oms',null],['calendar-legacy',{}],['calendar-native',{native:true}],['calendar-bridge-error',{throws:true}]]){
+  await page.evaluate(value=>{
+   document.documentElement.classList.remove('native-safe-area','calendar-legacy-safe-area');
+   delete window.OMSCalendarAndroid;delete window.OMGNative;
+   if(value)window.OMSCalendarAndroid={usesNativeSafeArea:value.throws?()=>{throw Error('old bridge');}:value.native?()=>true:undefined};
+  },native);
+  if(kind==='oms')await page.evaluate(()=>window.OMGNative={});
+  await page.addScriptTag({path:'mission-safe-area.js'});
+  const top=await page.locator('.top').evaluate(el=>el.getBoundingClientRect().top);
+  assert.equal(Math.round(top-baseTop),kind==='calendar-legacy'||kind==='calendar-bridge-error'?40:0,kind+' safe area '+width);
+  if(kind==='calendar-legacy')await page.screenshot({path:`/tmp/todo-calendar-safe-${width}.png`});
+ }
+ await page.evaluate(()=>document.documentElement.classList.remove('native-safe-area','calendar-legacy-safe-area'));
+
  await page.evaluate(()=>{window.targetSelection=null;window.OMSTargetPicker={load:async()=>({people:[{employee_id:'worker-b',property_id:'b'}],properties:[{id:'a'},{id:'b'}]}),mount:()=>({setValue:v=>window.targetSelection=v,destroy(){},groups:()=>[]})};});
  await page.evaluate(()=>testEval("selectedPropertyIds=['b'];todoScope='business';todoRoles=['staff'];openEditor()"));
  assert.deepEqual(await page.evaluate(()=>targetSelection),['all:b'],'new staff task follows selected branch');
@@ -32,4 +50,4 @@ for(const width of [320,360,412]){
  assert.equal(saved.task_scope,'personal');assert(!saved.property_id);assert.equal(saved.kind,'task');
  await page.close();
 }
-await browser.close();console.log('PASS compact 320/360/412px filters, personal branch disabling, multiselect roles and no overflow');})().catch(e=>{console.error(e);process.exitCode=1});
+await browser.close();console.log('PASS compact 320/360/412px filters, personal filters remain visible and disabled, Calendar legacy/native safe-area isolation, multiselect roles and no overflow');})().catch(e=>{console.error(e);process.exitCode=1});

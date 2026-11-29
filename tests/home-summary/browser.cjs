@@ -11,7 +11,7 @@ const read=f=>fs.readFileSync(f,'utf8');
   window.OMGNative={};window.HomeMessageQueue={update(){},add(){}};window.rpcCalls=[];window.pending=[];
   const value=name=>{
    const updated=sessionStorage.getItem('fixture-updated')==='yes';
-   if(name==='home_message_summary')return{ok:true,can_manage:true,guest_unread:updated?0:1,staff_unread:updated?2:3,report_unread:updated?0:1,messages_changed:true,revision:'v1',messages:[],reports:[]};
+   if(name==='home_message_summary')return{ok:true,can_manage:true,guest_unread:updated?0:1,staff_unread:updated?2:4,staff_chat_unread:updated?2:3,bot_unread:updated?0:1,report_unread:updated?0:1,messages_changed:true,revision:'v1',messages:[],reports:[]};
    if(name==='work_report_inbox')return{ok:true,unread_count:updated?0:1,reports:[]};
    if(name==='list_property_shares')return{ok:true,properties:[{property_id:'property-a',is_own:true}]};
    if(name==='list_shared_missions')return{ok:true,missions:updated?[]:[{id:'task-a',title:'오늘 업무 <img src=x>',timing:'today',active:true,target_count:1,completed_count:0}]};
@@ -29,9 +29,11 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.route('**/*',route=>{const file=new URL(route.request().url()).pathname.slice(1);if(file==='app.html')return route.fulfill({contentType:'text/html',body:html});if(file==='away.html')return route.fulfill({contentType:'text/html',body:'<p>세부 메뉴</p>'});if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});return route.fulfill({status:204,body:''});});
  const home='https://omgworks24.com/app.html';
  await page.goto(home);await page.waitForFunction(()=>document.querySelector('#messageCounter').textContent==='3'&&document.querySelector('.today-overview-item'));
+ assert.equal(await page.locator('#botMessageCounter').textContent(),'Bot 1');
  assert.equal(await page.locator('#todayMissionCount').textContent(),'1');assert.equal(await page.locator('#todayOverviewItems img').count(),0);
  assert(await page.evaluate(()=>rpcCalls.indexOf('calendar_event_action')<rpcCalls.indexOf('list_shared_missions')),'calendar and missions start concurrently');
  await page.evaluate(()=>sessionStorage.setItem('fixture-hold','yes'));await page.goto('https://omgworks24.com/away.html');await page.goto(home);await page.waitForFunction(()=>readySnapshot);
+ assert.equal(await page.locator('#botMessageCounter').textContent(),'Bot 1');
  let ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.message,'3');assert.equal(ready.display,'grid');assert.equal(ready.mission,'1');assert(ready.today.includes('오늘 업무'),'snapshot must be visible on the first revealed frame');
  await page.evaluate(()=>{for(let i=0;i<4;i++){dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));dispatchEvent(new Event('pageshow'));}});
  assert.equal(await page.evaluate(()=>rpcCalls.filter(x=>x==='home_message_summary').length),1);
@@ -39,9 +41,29 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(()=>sessionStorage.setItem('fixture-updated','yes'));
  for(let i=0;i<4;i++){await page.evaluate(()=>pending.splice(0).forEach(p=>p.resolve()));await page.waitForTimeout(30);}
  await page.waitForFunction(()=>document.querySelector('#messageCounter').textContent==='2'&&document.querySelector('#todayMissionCount').textContent==='0'&&document.querySelector('#todayOverviewItems').textContent.includes('없습니다'));
+ assert.equal(await page.locator('#botMessageCounter').isVisible(),false);
  await page.screenshot({path:'/tmp/oms-home-summary-updated.png'});
  await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.message,'2');assert.equal(ready.mission,'0');
  await page.evaluate(()=>pending.splice(0).forEach(p=>p.reject(Error('offline'))));await page.waitForTimeout(50);assert.equal(await page.locator('#messageCounter').textContent(),'2');assert.equal(await page.locator('#todayMissionCount').textContent(),'0');
  await page.evaluate(()=>sessionStorage.setItem('fixture-account','other'));await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.mission,'—');assert(ready.today.includes('불러오는 중'));assert.notEqual(ready.display,'grid');
+ // The ready snapshot precedes the entry transition's animation frame.
+ await page.locator('#messageMenu').waitFor({state:'visible'});
+ for(const width of [320,360,412]){
+  await page.setViewportSize({width,height:850});
+  for(const [staff,bot] of [[3,1],[99,99],[120,150],[0,1],[2,0],[0,0]]){
+   await page.evaluate(([staff,bot])=>renderStaffMessageCounts(staff,bot),[staff,bot]);
+   assert.equal(await page.locator('#messageCounter').isVisible(),staff>0);
+   assert.equal(await page.locator('#botMessageCounter').isVisible(),bot>0);
+   const rects=await page.evaluate(()=>{
+    const rect=id=>document.querySelector(id).getBoundingClientRect().toJSON();
+    return {card:rect('#messageMenu'),copy:rect('#messageMenu .copy'),badges:rect('#messageMenu .message-counters'),bot:rect('#botMessageCounter'),staff:rect('#messageCounter')};
+   });
+   assert(rects.badges.right<=rects.card.right&&rects.badges.left>=rects.card.left,'badges stay in tile');
+   if(staff||bot)assert(rects.badges.bottom<=rects.copy.top,'badges do not cover label');
+   if(staff&&bot)assert(rects.bot.right<rects.staff.left,'blue bot is left of red staff');
+  }
+  await page.evaluate(()=>renderStaffMessageCounts(3,1));
+  await page.screenshot({path:`/tmp/oms-home-summary-bot-${width}.png`});
+ }
  assert.deepEqual(errors,[]);console.log('PASS actual Home: immediate cached first frame after submenu, independent requests, unchanged values on network failure, zero updates, event deduplication and account isolation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

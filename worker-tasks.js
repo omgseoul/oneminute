@@ -25,6 +25,7 @@
   async function load(session,{isOwner=session.sessionKind==='owner',propertyIds,includePrivate=false}={}){
     const rpc=async(name,args)=>{const {data,error}=await window.omgSupabase.rpc(name,{p_access_token:session.accessToken,...args});if(error||!data?.ok)throw new Error(data?.message||error?.message||'할 일을 불러오지 못했습니다.');return data;};
     if(!isOwner)return rpc('list_missions');
+    const explicitSelection=Array.isArray(propertyIds)&&propertyIds.length>0;
     if(propertyIds===undefined){
       const shares=await rpc('list_property_shares');
       propertyIds=(shares.properties||[]).filter(x=>x.is_own||(x.permissions||[]).includes('missions')).map(x=>x.property_id);
@@ -33,7 +34,7 @@
     const requested=propertyIds?.length?propertyIds:null;
     const allowed=requested?[...new Set([session.propertyId,...requested].filter(Boolean))]:null;
     const shared=await rpc('list_shared_missions',{p_property_ids:allowed});
-    if(requested){shared.missions=(shared.missions||[]).filter(i=>requested.includes(i.property_id));shared.employees=(shared.employees||[]).filter(i=>requested.includes(i.property_id));}
+    if(explicitSelection&&requested){shared.missions=(shared.missions||[]).filter(i=>requested.includes(i.property_id));shared.employees=(shared.employees||[]).filter(i=>requested.includes(i.property_id));}
     if(!includePrivate)return shared;
     const mine=await privateAction(session,'list');
     const privateTasks=mine.items.filter(item=>item.kind==='task'&&item.active!==false&&(scope(item)==='personal'||!propertyIds?.length||propertyIds.includes(item.property_id)));

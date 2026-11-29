@@ -31,9 +31,12 @@ public class CalendarSafeAreaTest {
                 | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime()).top);
         assertTrue(CalendarActivity.applySafeArea(root, insets).isConsumed());
         assertEquals("native top padding", top, root.getPaddingTop());
+        root.forceLayout();
+        web.forceLayout();
         root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
         root.layout(0, 0, width, height);
+        assertEquals("padding after layout", top, root.getPaddingTop());
         assertEquals(left, web.getLeft());
         assertEquals(top, web.getTop());
         assertEquals(width - right, web.getRight());
@@ -47,6 +50,10 @@ public class CalendarSafeAreaTest {
                 CalendarActivity activity = controller.get();
                 ViewGroup root = (ViewGroup)((ViewGroup)activity.findViewById(android.R.id.content)).getChildAt(0);
                 WebView web = (WebView)root.getChildAt(0);
+                // Isolate synthetic screen geometry from Robolectric's empty window-inset pass.
+                ((ViewGroup)root.getParent()).removeView(root);
+                root.setVisibility(View.VISIBLE);
+                web.setVisibility(View.VISIBLE);
                 assertTrue(web.getUrl().contains(tasks ? "/mission.html" : "/calendar.html"));
                 WindowInsetsCompat portrait = insets(Insets.of(0, 24, 0, 48), Insets.of(0, 36, 0, 0), Insets.NONE);
                 assertViewport(root, web, 412, 850, portrait, 0, 36, 0, 48);

@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {createPinCalendar,isPinSentWrite} from '../../supabase/functions/beds24/pin-calendar.mjs';
 import {createBedsHandler} from '../../supabase/functions/beds24/handler.mjs';
-const job={property_id:'nest',booking_id:101,lease:'fixture'},payload=[{id:101,infoItems:[{code:'PINSENT',text:'OMS 비밀번호 발송 완료'}]}];
+const job={property_id:'nest',booking_id:101,lease:'fixture'},payload=[{id:101,infoItems:[{code:'PINSET',text:'OMS 비밀번호 발송 완료'}]}];
 assert(isPinSentWrite('/bookings',payload));
 for(const body of [[{...payload[0],status:'cancelled'}],[{id:101,infoItems:[{code:'LOCK_PIN',text:'1234'}]}],[...payload,...payload]])assert(!isPinSentWrite('/bookings',body));
 assert(!isPinSentWrite('/bookings/messages',payload));
+assert(!isPinSentWrite('/bookings',[{id:101,infoItems:[{code:'PINSENT',text:'OMS 비밀번호 발송 완료'}]}]),'legacy spelling is not the calendar icon code');
 let marked=false,reject=false,wrongProperty=false,invalidEvidence=false,ambiguous=false,conflictingPin=false,posts=0,finishes=[],saved=0;
 const worker=createPinCalendar({credentials:async()=>({beds_property_id:10,secret:{token:'fixture'}}),saveBookings:async()=>saved++,
  rpc:async(name,b)=>{if(name==='pin_delivery_internal'){assert.equal(b.p_data.pin,'0123');return {ok:true};}assert.equal(name,'pin_calendar_internal');if(b.p_action==='verify')return invalidEvidence?{skip:true}:{ok:true};if(b.p_action==='finish')finishes.push(b.p_data);},
  api:async(path,headers,body,options)=>{if(body){posts++;assert.equal(path,'/bookings');assert.deepEqual(body,payload);assert.deepEqual(options,{pinSent:true});if(reject)throw Error('token and private detail');marked=true;if(ambiguous)throw Error('response lost');return [{success:true}];}
-  assert(path.includes('includeInfoItems=true'));return {data:[{id:101,propertyId:wrongProperty?99:10,infoItems:[{id:2,code:'LOCK_PIN',text:'0123'},...(conflictingPin?[{id:6,code:'LOCK_PIN',text:'4567'}]:[]),{id:3,code:'OTHER',text:'untouched'},...(marked?[{id:4,code:'PINSENT',text:'already'}]:[])]}]};}});
-await worker.process(job);assert.equal(posts,1);assert.equal(finishes.at(-1).status,'done');assert.equal(saved,1);
+  assert(path.includes('includeInfoItems=true'));return {data:[{id:101,propertyId:wrongProperty?99:10,infoItems:[{id:2,code:'LOCK_PIN',text:'0123'},...(conflictingPin?[{id:6,code:'LOCK_PIN',text:'4567'}]:[]),{id:3,code:'OTHER',text:'untouched'},{id:5,code:'PINSENT',text:'legacy marker'},...(marked?[{id:4,code:'PINSET',text:'already'}]:[])]}]};}});
+await worker.process(job);assert.equal(posts,1,'legacy PINSENT alone must still add PINSET');assert.equal(finishes.at(-1).status,'done');assert.equal(saved,1);
 await worker.process(job);assert.equal(posts,1,'existing marker idempotent');
 marked=false;reject=true;await worker.process(job);assert.equal(finishes.at(-1).status,'pending');assert(!JSON.stringify(finishes).includes('private detail'));
 reject=false;ambiguous=true;await worker.process(job);assert.equal(finishes.at(-1).status,'pending');const before=posts;
@@ -18,7 +19,7 @@ await worker.process(job);assert.equal(posts,before,'read-after-ambiguous preven
 wrongProperty=true;await worker.process(job);assert.equal(posts,before,'tenant mismatch cannot write');
 wrongProperty=false;marked=false;invalidEvidence=true;await worker.process(job);assert.equal(posts,before,'changed PIN/stay cannot write');
 invalidEvidence=false;conflictingPin=true;await worker.process(job);assert.equal(posts,before,'conflicting live PINs never mark a calendar');assert.equal(finishes.at(-1).status,'pending');
-console.log('Calendar outbox: narrow PINSENT capability, confirmed evidence, no duplicate markers, retry isolation, tenancy and sanitized failure passed');
+console.log('Calendar outbox: narrow PINSET capability, confirmed evidence, no duplicate markers, retry isolation, tenancy and sanitized failure passed');
 
 const property='00000000-0000-0000-0000-000000000001',token='00000000-0000-0000-0000-000000000002';
 let authorized=false,followupCalls=[],providerCalls=[],work=[];

@@ -20,6 +20,16 @@ for(const width of [320,360,412]){
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow '+width);
  const row=await page.locator('.mission-filters').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>({top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom,right:x.getBoundingClientRect().right})));
  assert(row.every(x=>Math.abs(x.top-row[0].top)<3&&x.right<=width),'one compact header line '+JSON.stringify(row));
- await page.screenshot({path:`/tmp/todo-business-${width}.png`});await page.close();
+ await page.screenshot({path:`/tmp/todo-business-${width}.png`});
+ await page.evaluate(()=>{window.targetSelection=null;window.OMSTargetPicker={load:async()=>({people:[{employee_id:'worker-b',property_id:'b'}],properties:[{id:'a'},{id:'b'}]}),mount:()=>({setValue:v=>window.targetSelection=v,destroy(){},groups:()=>[]})};});
+ await page.evaluate(()=>testEval("selectedPropertyIds=['b'];todoScope='business';todoRoles=['staff'];openEditor()"));
+ assert.deepEqual(await page.evaluate(()=>targetSelection),['all:b'],'new staff task follows selected branch');
+ await page.locator('#editorOverlay [data-close=editorOverlay]').click();
+ await page.evaluate(()=>testEval("todoScope='personal';openEditor()"));
+ assert.equal(await page.locator('#taskEditorScope').inputValue(),'personal');assert(await page.locator('#targetBox').isHidden());
+ await page.fill('#missionTitle','개인 저장 테스트');await page.locator('#saveMission').click();await page.waitForFunction(()=>calls.some(([name,args])=>name==='calendar_private_items_action'&&args.p_action==='save'));
+ const saved=await page.evaluate(()=>calls.find(([name,args])=>name==='calendar_private_items_action'&&args.p_action==='save')[1].p_item);
+ assert.equal(saved.task_scope,'personal');assert(!saved.property_id);assert.equal(saved.kind,'task');
+ await page.close();
 }
 await browser.close();console.log('PASS compact 320/360/412px filters, personal branch disabling, multiselect roles and no overflow');})().catch(e=>{console.error(e);process.exitCode=1});

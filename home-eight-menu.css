@@ -11,9 +11,8 @@
 #reportMenu .report-icon{display:block;flex:0 0 auto;width:87%;height:87%;max-width:none;max-height:none;margin:0;border-radius:0;object-fit:contain}
 @media(max-width:350px){#mainMenu .quick-card{gap:6px;padding:8px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14px}#mainMenu .quick-card .quick-visual{width:32px;height:32px;flex-basis:32px}#mainMenu .mission-counter{width:32px;height:32px;flex-basis:32px}}
 
-/* Reserve a compact top row so two independent unread badges never cover the menu label. */
+/* Keep both message tiles centered; badges occupy only the space above their labels. */
 #mainMenu #messageMenu,#mainMenu #guestMessageMenu{height:76px;min-height:76px}
-#mainMenu #messageMenu{padding-top:22px;padding-bottom:6px}
-#messageMenu .message-counters{position:absolute;top:6px;right:9px;display:flex;align-items:center;gap:4px;pointer-events:none}
+#messageMenu .message-counters{position:absolute;top:0;right:9px;display:flex;align-items:center;gap:4px;pointer-events:none}
 #messageMenu .message-counters .message-counter{position:static;min-width:19px;height:18px;padding:0 6px;border:0;line-height:1;font-size:10px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 #messageMenu .bot-message-counter{background:#246dcc}

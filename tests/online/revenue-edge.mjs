@@ -13,6 +13,7 @@ async function run({kind='owner',from='2026-11-01',to='2026-11-30',skip=false,fa
    return Response.json(limited?{skip:true,retry_at:'2026-11-28T10:00:00Z'}:{});
   }
   if(url.endsWith('/rpc/guest_can_access'))return Response.json(true);
+ if(url.endsWith('/rpc/online_booking_reconcile'))return Response.json([]);
   if(url.endsWith('/rpc/online_internal')){
    if(body.p_action==='credentials')return Response.json({beds_property_id:100,secret:{token:'fixture',refreshToken:'fixture',expiresAt:Date.now()+3600000}});
    if(body.p_action==='bookings')saved.push(...body.p_data.items);

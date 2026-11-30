@@ -19,7 +19,7 @@
  function savePeriod(){const period={days:messageDays,from:messageFrom,to:messageTo};preferenceDirty=true;try{localStorage.setItem(preferenceKey,JSON.stringify(period));}catch{}preferenceWrites=preferenceWrites.catch(()=>{}).then(()=>call('save_period',{period},session.propertyId)).catch(()=>{status('기간은 이 기기에 저장했습니다. 계정 저장은 연결 후 다시 시도해주세요.');});}
  function periodLabel(){$('periodButton').innerHTML='<span class="period-label">'+escape(messageDays?(messageDays===1?'오늘':messageDays+'일'):'기간설정')+'</span><span aria-hidden="true">⌄</span>';$('periodButton').title=messageDays?'오늘 포함 최근 '+messageDays+'일':messageFrom+' ~ '+messageTo;document.querySelectorAll('[data-days]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.days)===messageDays)));}
 
- const reservationStates={...(guestMode?{qr:'현장QR'}:{}),new:'신규',confirmed:'확정',request:'요청',inquiry:'문의',cancelled:'취소',black:'차단',unknown:'미확인'};
+ const reservationStates={...(guestMode?{qr:'현장QR'}:{}),new:'신규',confirmed:'확정',request:'요청',inquiry:'문의',cancelled:'취소',unknown:'미확인'};
  let selectedStatuses=new Set(['new','confirmed','request','inquiry',...(guestMode?['qr']:[])]);
  const inboxPreferencesKey='oms-online-inbox-filters:'+String(session.ownerId||session.employeeId||session.propertyId);let rememberedProperties=null,propertiesRestored=false;
  try{const v=JSON.parse(localStorage.getItem(inboxPreferencesKey)||'null');if(v?.version===1){
@@ -219,6 +219,7 @@
    +field('예약일',dateTime(b.booked_at))
    +field('전화번호',value(d.phone,'없음'))+field('모바일',value(d.mobile,'없음'))
    +field('국적',country)+field('인원',`성인 ${b.data?.numAdult??'—'} · 아동 ${b.data?.numChild??'—'}`)
+   +(d.deleted?'<p class="note booking-detail-wide">Beds24에서 삭제된 다이렉트 예약 · 취소로 반영했습니다.</p>':'')
    +(d.warning?`<p class="error booking-detail-wide">${escape(d.warning)}</p>`:'');
  }
  function reservationDetailsMarkup(b){
@@ -234,7 +235,7 @@
   for(const item of list.querySelectorAll('details[data-booking]')){
    const b=rows.find(x=>rowKey(x)===item.dataset.booking),key=rowKey(b),host=item.querySelector('.booking-contact-details');let loading=false;
    if(refresh)bookingDetails.delete(key);
-   const show=detail=>{host.innerHTML=bookingDetailMarkup(b,detail);const history=host.querySelector('.pin-history');if(history)history.onclick=()=>showPinHistory(b,detail);for(const button of item.querySelectorAll('.pin-send,.pin-external'))button.hidden=!detail.pin_delivery?.active;if(detail.pin_delivery)b.pin_delivery=detail.pin_delivery;if(Object.hasOwn(detail,'price')){const price=item.querySelector('.booking-data-price strong');if(price)price.textContent=bookingPriceLabel({data:detail});}};
+   const show=detail=>{if(detail.status){b.status=detail.status;b.data={...b.data,status:detail.status};for(const [cacheKey,value] of resultCache){const [property]=JSON.parse(cacheKey);if(property===b.property_id)for(const row of value.bookings||[])if(String(row.id)===String(b.id)){row.status=detail.status;row.data={...row.data,status:detail.status};}}item.querySelector('.status-tag').textContent=reservationStates[detail.status]||'미확인';if(detail.status==='cancelled'){let flag=item.querySelector('summary .booking-day-tag');if(!flag){flag=document.createElement('span');item.querySelector('summary').prepend(flag);}flag.className='booking-day-tag cancelled';flag.textContent='취소';}if(detail.status==='black'){item.remove();return;}}host.innerHTML=bookingDetailMarkup(b,detail);const history=host.querySelector('.pin-history');if(history)history.onclick=()=>showPinHistory(b,detail);for(const button of item.querySelectorAll('.pin-send,.pin-external'))button.hidden=!detail.pin_delivery?.active;if(detail.pin_delivery)b.pin_delivery=detail.pin_delivery;if(Object.hasOwn(detail,'price')){const price=item.querySelector('.booking-data-price strong');if(price)price.textContent=bookingPriceLabel({data:detail});}};
    const cached=bookingDetails.get(key);if(cached&&Date.now()-cached.at<300000)show(cached.detail);
    async function load(){if(!item.open||loading)return;const cached=bookingDetails.get(key);if(cached&&Date.now()-cached.at<300000){show(cached.detail);return;}
     loading=true;host.innerHTML=bookingDetailMarkup(b)+'<p role="status">예약 상세정보 확인 중…</p>';
@@ -461,7 +462,7 @@
  }
  const renderedThreadMarkup=new WeakMap();
  function renderThread(v){const b=v.booking;const guestName=b?.guest_name||'예약 #'+bookingId;$('guestName').textContent=guestName;$('guestName').title=guestName;
-  if(guestMode&&b){
+  if(b){
    const property=branchName(threadProperty),letters=Array.from(property),channel=bookingChannel(b.channel||'직접 예약');
    const first=letters.slice(0,5).join(''),second=letters.slice(5,10).join('')+(letters.length>10?'..':'');
    $('guestMeta').innerHTML=`<span class="thread-property" title="${escape(property)}" aria-label="${escape(property)}"><span>${escape(first)}</span><span>${escape(second)}</span></span><span class="thread-stay"><span class="thread-room" title="${escape(b.room_name||'객실 미정')}">${escape(b.room_name||'객실 미정')}</span><span class="thread-dates" title="체크인 ${escape(b.arrival||'미정')} · 체크아웃 ${escape(b.departure||'미정')}">${escape(shortDate(b.arrival))} ~ ${escape(shortDate(b.departure))}</span></span><span class="thread-source" title="${escape(channel.name)}">${channel.icon?`<img src="assets/booking-channels/${channel.icon}.svg" alt="" width="16" height="16">`:''}<span>${escape(channel.full||channel.name)}</span></span>`;

@@ -68,6 +68,23 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await ctl('observe',{id:job.id,lease:job.lease,booking:{id:1001,propertyId:100,arrival,departure,status:'confirmed',roomId:200,unitId:1,firstName:'Updated',lastName:'Guest',apiReference:'OTA-1001'}});
  await ctl('finish',{id:job.id,lease:job.lease,status:'done'});await ctl('claim');assert.equal((await query('select status,valid_until::date d from omg_private.iot_jobs where id=$1',[job.id]))[0].status,'done','live booking observation avoids stale-cache retry loop');
  await owner('toggle',{enabled:false});await assert.rejects(()=>owner('disconnect'),/비밀번호가 남아/);
+ // Cleanup fallback requires a proven deletion, matching provider and a current job lease.
+ await db.exec(fs.readFileSync('supabase/migrations/20261130043148_iot_deleted_booking_cleanup.sql','utf8'));
+ const deletedSnapshot=async(prop=id(1),provider=100)=>(await query('select omg_private.iot_deleted_booking($1,1001,$2) v',[prop,provider]))[0].v;
+ assert.equal(await deletedSnapshot(),null,'confirmed rows are never cleanup snapshots');
+ await db.query("update omg_private.online_bookings set status='cancelled',data=data||$2::jsonb where property_id=$1 and id=1001",[id(1),JSON.stringify({propertyId:100,status:'cancelled',apiSource:'Direct',oms_reconciliation:{reason:'direct_deleted'}})]);
+ const snapshot=await deletedSnapshot();assert.equal(snapshot.status,'cancelled');assert.equal(snapshot.oms_deleted,true);assert.deepEqual(snapshot.infoItems,[]);assert(!JSON.stringify(snapshot).includes('0056'));
+ assert.equal(await deletedSnapshot(id(2)),null,'other tenant cannot resolve the job');assert.equal(await deletedSnapshot(id(1),999),null,'remapped provider cannot reuse old deletion');
+ await owner('toggle',{enabled:true,beds24_disabled:true});job=await ctl('claim');assert.equal(job.booking_id,1001);
+ const proof={id:job.id,lease:job.lease,booking_id:1001,beds_property_id:100};
+ await assert.rejects(()=>ctl('deleted_booking',{...proof,lease:id(999)}),/잠금/);await assert.rejects(()=>ctl('deleted_booking',{...proof,booking_id:1002}),/예약번호/);
+ assert.equal((await ctl('deleted_booking',proof)).status,'cancelled');await ctl('gate',{...proof,deleted_provider:100});
+ await db.query("update omg_private.online_bookings set status='confirmed' where property_id=$1 and id=1001",[id(1)]);
+ assert.equal(await ctl('deleted_booking',proof),null);await assert.rejects(()=>ctl('gate',{...proof,deleted_provider:100}),/삭제 예약 상태/);
+ await db.query("update omg_private.online_bookings set status='cancelled',data=data-'oms_reconciliation' where property_id=$1 and id=1001",[id(1)]);
+ assert.equal(await ctl('deleted_booking',proof),null,'ordinary cancellation without deletion proof still requires the live provider');
+ await ctl('finish',{id:job.id,lease:job.lease,status:'failed',error:'fixture cleanup stopped'});
+ for(const role of ['anon','authenticated'])assert.equal((await query("select has_function_privilege($1,'omg_private.iot_deleted_booking(uuid,bigint,bigint)','EXECUTE') b",[role]))[0].b,false);
  // Global quota atomically counts every outgoing attempt across properties.
  await db.exec('update omg_private.iot_platform_config set monthly_limit=2');await ctl('api_reserve');await ctl('api_reserve',{},id(2));await assert.rejects(()=>ctl('api_reserve'),/호출 한도/);const usage=await platform('status');assert.equal(usage.usage.used,2);assert.equal(usage.usage.remaining,0);assert.equal(usage.properties.length,2);
  for(const role of ['anon','authenticated'])for(const signature of ['public.iot_platform(uuid,text,jsonb)','public.iot_owner(uuid,text,jsonb)','public.iot_internal(text,uuid,jsonb)','omg_private.iot_scan()'])assert.equal((await query('select has_function_privilege($1,$2,\'EXECUTE\') b',[role,signature]))[0].b,false);

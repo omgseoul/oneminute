@@ -94,24 +94,31 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
   const gate=await rpc('online_sync_control',{p_action:'check',p_property:p,p_data:{}});if(gate.skip)throw Error('Beds24 호출 제한으로 잠시 대기합니다.');
   let r;try{r=await fetcher(BEDS+path,{method:body?'POST':'GET',headers:{token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});}catch{throw Error('Beds24 응답이 지연되었습니다. LOCK_PIN 반영 여부를 재확인합니다.');}
   if(r.status===429){await rpc('online_sync_control',{p_action:'cooldown',p_property:p,p_data:{seconds:Math.max(300,Number(r.headers.get('retry-after'))||0)}});throw Error('Beds24 호출 한도에 도달했습니다.');}
-  const v=await r.json().catch(()=>null);if(!r.ok||!v)throw Error('Beds24 연결 또는 예약정보 쓰기 권한을 확인해주세요.');return v;
+  const v=await r.json().catch(()=>null);if(!r.ok||!v||v.success===false)throw Error('Beds24 연결 또는 예약정보 쓰기 권한을 확인해주세요.');return v;
  }
  async function bedsCredentials(p){const c=await bedsCtl('credentials',p);if(!c.secret?.refreshToken||!c.beds_property_id)throw Error('Beds24 숙소 연결을 확인해주세요.');
   if(!c.secret.token||c.secret.expiresAt<now()+60000){const r=await fetcher(BEDS+'/authentication/token',{headers:{refreshToken:c.secret.refreshToken},signal:AbortSignal.timeout(15000)}),v=await r.json();if(!r.ok||!v.token)throw Error('Beds24 계정을 다시 연결해주세요.');c.secret={...c.secret,token:v.token,expiresAt:now()+Number(v.expiresIn||3600)*1000};await bedsCtl('token',p,{secret:c.secret});}return c;
  }
- async function getBooking(p,c,id){
+ async function getBooking(p,c,id,job){
   const path='/bookings?id='+positive(id)+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';let v=await bedsRequest(p,path,c.secret.token);
+  const completeEmpty=x=>x.success===true&&Array.isArray(x.data)&&!x.data.length&&x.pages?.nextPageExists!==true;
+  const missing=completeEmpty(v);
   if(Array.isArray(v.data)&&!v.data.length)v=await bedsRequest(p,path+'&status=cancelled',c.secret.token);
-  if(v.data?.length!==1||Number(v.data[0].id)!==Number(id)||Number(v.data[0].propertyId)!==Number(c.beds_property_id))throw Error('예약의 지점과 번호를 확인하지 못했습니다.');return v.data[0];
+  if(job&&missing&&completeEmpty(v)){
+   const deleted=await ctl('deleted_booking',p,{id:job.id,lease:job.lease,booking_id:id,beds_property_id:c.beds_property_id});
+   if(deleted?.oms_deleted===true&&deleted.status==='cancelled'&&Number(deleted.id)===Number(id)&&Number(deleted.propertyId)===Number(c.beds_property_id))return deleted;
+  }
+  if(v.data?.length!==1||Number(v.data[0].id)!==Number(id)||Number(v.data[0].propertyId)!==Number(c.beds_property_id))throw Error('예약의 지점과 번호를 확인하지 못했습니다.');return {...v.data[0],oms_deleted:false};
  }
  async function process(j){
-  const p=j.property_id,s=j.settings;let state=structuredClone(j.state||{});state.grants||=[];
-  const gate=()=>ctl('gate',p,{id:j.id,lease:j.lease});
+  const p=j.property_id,s=j.settings;let state=structuredClone(j.state||{}),deletedProvider;state.grants||=[];
+  const gate=()=>ctl('gate',p,{id:j.id,lease:j.lease,...(deletedProvider?{deleted_provider:deletedProvider}:{})});
   const checkpoint=async()=>ctl('checkpoint',p,{id:j.id,lease:j.lease,state,replaced:state.replaced===true});
   const finish=(status,error,next)=>ctl('finish',p,{id:j.id,lease:j.lease,status,error,...(next?{next_at:new Date(next).toISOString()}:{})});
   try{
-   const bc=await bedsCredentials(p),b=await getBooking(p,bc,j.booking_id);
-   await ctl('observe',p,{id:j.id,lease:j.lease,booking:b});
+   const bc=await bedsCredentials(p),b=await getBooking(p,bc,j.booking_id,j);
+   if(b.oms_deleted)deletedProvider=bc.beds_property_id;
+   else await ctl('observe',p,{id:j.id,lease:j.lease,booking:b});
    // Check LOCK_PIN before ANY TTLock call, even an authentication refresh.
    if(existingConflict(b,state)){await finish('failed',CONFLICT);return;}
    const token=(await credentials(p)).accessToken;
@@ -136,7 +143,7 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
     // Recover an add that succeeded remotely before its response/checkpoint was lost.
     for(const lock of state.planned_locks||[])if(!state.grants.some(g=>Number(g.lock_id)===Number(lock)))state.grants.push({lock_id:lock});
     await removeGrants(new Set());
-    const own=lockPinItems(b).filter(x=>state.pin&&x.text===state.pin);if(own.length){await gate();await bedsRequest(p,'/bookings',bc.secret.token,[{id:positive(b.id),infoItems:own.map(x=>({id:positive(x.id)}))}]);const check=await getBooking(p,bc,b.id);if(lockPinItems(check).some(x=>x.text===state.pin))throw Error('사용 종료 후 Beds24 LOCK_PIN 정리를 확인하지 못했습니다.');}
+    const own=lockPinItems(b).filter(x=>state.pin&&x.text===state.pin);if(!deletedProvider&&own.length){await gate();await bedsRequest(p,'/bookings',bc.secret.token,[{id:positive(b.id),infoItems:own.map(x=>({id:positive(x.id)}))}]);const check=await getBooking(p,bc,b.id);if(lockPinItems(check).some(x=>x.text===state.pin))throw Error('사용 종료 후 Beds24 LOCK_PIN 정리를 확인하지 못했습니다.');}
     await finish('revoked');return;
    }
    if(end<=start)throw Error('비밀번호 사용 종료 시간이 시작 시간보다 빠릅니다.');

@@ -12,7 +12,6 @@
 @media(max-width:350px){#mainMenu .quick-card{gap:6px;padding:8px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14px}#mainMenu .quick-card .quick-visual{width:32px;height:32px;flex-basis:32px}#mainMenu .mission-counter{width:32px;height:32px;flex-basis:32px}}
 
 /* Keep both message tiles centered; badges occupy only the space above their labels. */
-#mainMenu #messageMenu,#mainMenu #guestMessageMenu{height:76px;min-height:76px}
-#messageMenu .message-counters{position:absolute;top:4px;right:8px;display:flex;align-items:center;gap:4px;pointer-events:none}
-#messageMenu .message-counters .message-counter{position:static;min-width:17px;height:14px;padding:0 4px;border:0;line-height:1;font-size:9px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#messageMenu .message-counters{position:absolute;top:2px;right:8px;display:flex;align-items:center;gap:4px;pointer-events:none}
+#messageMenu .message-counters .message-counter{position:static;min-width:17px;height:12px;padding:0 4px;border:0;line-height:1;font-size:9px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 #messageMenu .bot-message-counter{background:#246dcc}

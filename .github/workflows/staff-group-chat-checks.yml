@@ -44,6 +44,7 @@ jobs:
           node tests/home-summary/media-cache.cjs
           node tests/home-summary/state.cjs
           node tests/home-summary/browser.cjs
+          node tests/home-summary/cleaning-picker.cjs
           node tests/mission-summary.cjs
           node tests/mission-consistency.cjs
       - uses: actions/upload-artifact@v4

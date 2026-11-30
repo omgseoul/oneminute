@@ -154,6 +154,7 @@
       const open = !panel.hidden;
       if (visible === open) return;
       visible = open;
+      button.setAttribute('aria-expanded', String(open));
       if (panel.hasAttribute('popover')) {
         if (open && !panel.matches(':popover-open')) panel.showPopover();
         if (!open && panel.matches(':popover-open')) panel.hidePopover();
@@ -257,7 +258,7 @@
     setInterval(update, 45000);
     await refresh();
   }
-  window.OMSHomeDisplay = {mount};
+  window.OMSHomeDisplay = {mount, keepPickerInView};
   const form = byId('homeDisplayForm');
   if (form) settings(form).catch(error => { byId('homeDisplayStatus').textContent = error.message; });
 })();

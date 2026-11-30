@@ -1,3 +1,4 @@
+import {createBookingReconciliation} from './booking-reconciliation.mjs';
 import {createPinCalendar,isPinSentWrite} from './pin-calendar.mjs';
 import {createAutoMessages,includesPin} from './auto-messages.mjs';
 import {createWebCheckin,accessCode,assignedUnit} from './web-checkin.mjs';
@@ -17,6 +18,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  const url=()=>env('SUPABASE_URL'),key=()=>env('SUPABASE_SERVICE_ROLE_KEY');
  async function rpc(name,args){const r=await fetcher(url()+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key(),Authorization:'Bearer '+key(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});const v=await r.json();if(!r.ok)throw Error(v.code==='P0001'?v.message:'서버 처리에 실패했습니다. 다시 시도해주세요.');return v;}
  const translation=createTranslation({rpc,fetcher});
+ const reconciliation=createBookingReconciliation({rpc,api,saveBookings});
  const autoMessages=createAutoMessages({rpc,credentials,api,saveBookings,messages,dispatchNotice:async id=>{const r=await fetcher(url()+'/functions/v1/dispatch-briefing',{method:'POST',headers:{'Content-Type':'application/json','x-webhook-secret':env('PUSH_ADMIN_SECRET')||''},body:JSON.stringify({message_id:id}),signal:AbortSignal.timeout(20000)});return r.ok&&(await r.json()).ok===true;}});
  const pinCalendar=createPinCalendar({rpc,credentials,api,saveBookings});
  const webCheckin=createWebCheckin({rpc,credentials,api,readDocument:createDocumentReader({rpc,fetcher})});
@@ -66,7 +68,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
   const pins=rows.filter(b=>Array.isArray(b.infoItems)&&(c.password_source||'info:LOCK_PIN').startsWith('info:')&&(!b.infoItems.some(x=>x.code===(c.password_source||'info:LOCK_PIN').slice(5))||accessCode(b,{unit:{}},c.password_source||'info:LOCK_PIN'))).map(b=>({booking_id:b.id,pin:accessCode(b,{unit:{}},c.password_source||'info:LOCK_PIN')||null}));
   if(pins.length)await pinCtl('observe_batch',property,{items:pins});
  }
- async function booking(property,c,id){let found=false;const path='/bookings?id='+positive(id)+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';const save=async rows=>{if(rows.some(b=>Number(b.propertyId)!==Number(c.beds_property_id)||Number(b.id)!==Number(id)))throw Error('숙소가 일치하지 않습니다.');if(rows.length){found=true;await saveBookings(property,c,rows);}};await pages(path,{token:c.secret.token},save);if(!found)await pages(path+'&status=cancelled',{token:c.secret.token},save);if(!found)throw Error('해당 숙소에서 예약을 찾지 못했습니다.');}
+ async function booking(property,c,id){let found=false;const path='/bookings?id='+positive(id)+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';const save=async rows=>{if(rows.some(b=>Number(b.propertyId)!==Number(c.beds_property_id)||Number(b.id)!==Number(id)))throw Error('숙소가 일치하지 않습니다.');if(rows.length){found=true;await saveBookings(property,c,rows);}};await pages(path,{token:c.secret.token},save);if(!found)await pages(path+'&status=cancelled',{token:c.secret.token},save);if(!found&&!(await reconciliation.detail(property,c,id)))throw Error('해당 숙소에서 예약을 찾지 못했습니다.');}
  async function messages(property,c,id,notify=false,maxAge=30){
   const bookingIds=new Set();
   await pages('/bookings/messages?propertyId='+positive(c.beds_property_id)+(id?'&bookingId='+positive(id):'&maxAge='+maxAge),{token:c.secret.token},async rows=>{
@@ -197,9 +199,10 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     const path='/bookings?id='+id+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';
     let v=await api(path,{token:c.secret.token});
     if(Array.isArray(v.data)&&!v.data.length)v=await api(path+'&status=cancelled',{token:c.secret.token});
+    if(Array.isArray(v.data)&&!v.data.length&&requestedAction==='booking_detail'){const detail=await reconciliation.detail(p,c,id);if(detail)return reply({ok:true,detail});}
     if(!Array.isArray(v.data)||v.data.length!==1)throw Error('예약 상세정보를 찾지 못했습니다.');
     const b=v.data[0];if(Number(b.id)!==id||Number(b.propertyId)!==Number(c.beds_property_id))throw Error('예약의 지점 또는 번호가 일치하지 않습니다.');
-    const detail={id};for(const [key,field] of [['reference','apiReference'],['phone','phone'],['mobile','mobile']]){if(typeof b[field]==='string'&&b[field].trim())detail[key]=b[field].trim();}
+    const detail={id,...(typeof b.status==='string'?{status:b.status}:{})};for(const [key,field] of [['reference','apiReference'],['phone','phone'],['mobile','mobile']]){if(typeof b[field]==='string'&&b[field].trim())detail[key]=b[field].trim();}
     // Expose the same provider country used by automatic-message language selection.
     // Keep this live, owner-authorized detail out of the shared booking cache.
     const country=b.country2||b.country;if(typeof country==='string'&&country.trim())detail.country=country.trim();
@@ -263,7 +266,9 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
      if(bookingsSync){
       let q='propertyId='+c.beds_property_id;const before=new Date(Date.parse(d.from)-86400000).toISOString().slice(0,10),after=new Date(Date.parse(d.to)+86400000).toISOString().slice(0,10);
       if(d.basis==='booked')q+='&bookingTimeFrom='+before+'T00:00:00&bookingTimeTo='+after+'T23:59:59';else if(d.basis==='staying')q+='&arrivalTo='+after+'&departureFrom='+before;else if(d.basis==='departure')q+='&departureFrom='+before+'&departureTo='+after;else q+='&arrivalFrom='+before+'&arrivalTo='+after;
-      for(const suffix of ['', '&status=cancelled'])await pages('/bookings?'+q+suffix+'&includeInfoItems=true',{token:c.secret.token},rows=>{if(revenueSync&&rows.some(row=>Number(row.propertyId)!==Number(c.beds_property_id)))throw Error('예약 숙소가 일치하지 않습니다.');return saveBookings(p,c,rows);});
+      const seen=new Set(),beforeSync=new Date().toISOString();
+      for(const suffix of ['', '&status=cancelled'])await pages('/bookings?'+q+suffix+'&includeInfoItems=true',{token:c.secret.token},rows=>{if(rows.some(row=>Number(row.propertyId)!==Number(c.beds_property_id)))throw Error('예약 숙소가 일치하지 않습니다.');rows.forEach(row=>seen.add(Number(row.id)));return saveBookings(p,c,rows);});
+      await reconciliation.range(p,c,{...d,before_sync:beforeSync},seen);
      }else{if(id)await booking(p,c,id);const age=claim.last_success?Math.min(30,Math.max(2,Math.ceil((Date.now()-Date.parse(claim.last_success))/86400000)+1)):30;await messages(p,c,id,true,age);}
      await push(p);await internal('synced',p);success=true;
     }catch(e){warning=e.message+' · 저장된 내역을 표시합니다.';}

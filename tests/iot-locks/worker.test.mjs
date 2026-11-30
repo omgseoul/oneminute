@@ -3,11 +3,15 @@ import {createIotService,createIotHandler,choosePin,pinUpdate,localTime,passcode
 const id='00000000-0000-0000-0000-000000000001',now=Date.parse('2026-11-26T03:00Z');
 function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false}={}){
  let book={id:12345,propertyId:10,roomId:20,unitId:1,arrival:'2026-11-26',departure:'2026-11-28',status:'confirmed',firstName:'Guest',phone:'010-2345-6789',infoItems:info,...booking};
+ const deletion={missing:false,verified:true,error:false,malformed:false,partial:false,restored:false,foreign:false};
  const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds;
  const settings={enabled:true,days_before:1,create_time:'09:00',start_time:'15:00',end_time:'11:00',pin_strategy:'phone',pin_length:4,mappings:[{kind:'room',room_id:20,unit_id:1,lock_id:7},{kind:'common',lock_id:8}]};
  const rpc=async(name,a)=>{calls.push([name,a]);if(name==='online_sync_control')return{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
+  if(a.p_action==='deleted_booking')return deletion.verified?{...book,propertyId:deletion.foreign?99:book.propertyId,status:'cancelled',infoItems:[],oms_deleted:true}:null;
+  if(a.p_action==='gate'&&a.p_data.deleted_provider&&deletion.restored)throw Error('삭제 예약 상태가 변경되어 정리를 중지합니다.');
   if(a.p_action==='api_reserve')return {clientId:'app',clientSecret:'secret'};if(a.p_action==='credentials')return {secret:{accessToken:'tt',expiresAt:now+3600000},settings};if(a.p_action==='checkpoint')current=structuredClone(a.p_data.state);if(a.p_action==='finish')finishes.push(a.p_data);return{ok:true};};
  const fetcher=async(url,opt={})=>{const u=new URL(url);calls.push([u.hostname+u.pathname,opt.method||'GET']);if(u.hostname==='beds24.com'){
+  if(opt.method!=='POST'&&deletion.missing){if(deletion.error)return Response.json({success:false},{status:403});return Response.json({success:true,...(deletion.malformed?{}:{data:[]}),pages:{nextPageExists:deletion.partial}});}
   if(opt.method==='POST'){const changes=JSON.parse(opt.body)[0].infoItems;for(const i of changes){if(i.id)book.infoItems=book.infoItems.filter(x=>x.id!==i.id);else book.infoItems.push({...i,id:100});}if(bedsLost){bedsLost=false;throw Error('lost response');}return Response.json([{success:true}]);}return Response.json({data:[structuredClone(book)]});}
   const p=new URLSearchParams(opt.body||u.search),lock=Number(p.get('lockId')),rows=locks.get(lock);
   if(u.pathname.endsWith('listKeyboardPwd'))return Response.json({list:structuredClone(rows),pages:1});
@@ -17,7 +21,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
   throw Error('unexpected '+url);
  };
  const svc=createIotService({rpc,fetcher,now:()=>now});const run=async(attempt=1)=>svc.process({id,property_id:id,booking_id:12345,settings,timezone:'Asia/Seoul',state:current,lease:id,attempt});
- return {run,calls,finishes,locks,book,settings,get state(){return current;}};
+ return {run,calls,finishes,locks,book,settings,deletion,get state(){return current;}};
 }
 test('Korean local schedule uses exact time and PIN strategies preserve zeros',()=>{
  assert.equal(localTime('2026-11-26','09:00','Asia/Seoul'),Date.parse('2026-11-26T00:00Z'));
@@ -103,4 +107,17 @@ test('lost add then changed booking dates recovers exact intent before updating 
 test('invalid and oversized log ranges are rejected before any provider call',async()=>{
  const svc=createIotService({now:()=>now,rpc:async()=>{throw Error('unexpected RPC');}});
  for(const range of [{start_date:now-8*86400000,end_date:now},{start_date:'invalid'},{start_date:now,end_date:now-1},{start_date:now-190*86400000,end_date:now-189*86400000}])await assert.rejects(()=>svc.records(id,{lock_id:7,...range}),/조회 기간/);
+});
+
+// A known deletion must clean up only its own grants, even though Beds24 no longer has the row.
+test('verified deleted booking removes only owned codes without recreating or updating Beds24',async()=>{
+ const f=fixture();await f.run();assert.equal(f.finishes.at(-1).status,'done');
+ f.locks.get(7).push({keyboardPwdId:999,keyboardPwdName:'Different booking',keyboardPwd:'1111'});f.calls.length=0;f.deletion.missing=true;
+ await f.run();assert.equal(f.finishes.at(-1).status,'revoked');assert.deepEqual(f.locks.get(7).map(x=>x.keyboardPwdId),[999]);assert.equal(f.locks.get(8).length,0);assert.equal(f.state.grants.length,0);
+ assert(!f.calls.some(x=>x[0]==='beds24.com/api/v2/bookings'&&x[1]==='POST'));assert(!f.calls.some(x=>x[0].endsWith('/add')||x[0].endsWith('/change')));
+ assert(f.calls.some(x=>x[1]?.p_action==='gate'&&x[1].p_data.deleted_provider===10),'each delete rechecks the tombstone');
+});
+for(const mode of ['unverified','error','malformed','partial','foreign','restored'])test('missing booking does not delete grants when '+mode,async()=>{
+ const f=fixture();await f.run();f.calls.length=0;f.deletion.missing=true;if(mode==='unverified')f.deletion.verified=false;else f.deletion[mode]=true;
+ await f.run(3);assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8).length,1);assert(!f.calls.some(x=>x[0].endsWith('/delete')));
 });

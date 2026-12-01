@@ -22,7 +22,7 @@ public class WorkConfirmationActivity extends AppCompatActivity {
  static Api testingApi;
  private final Handler main=new Handler(Looper.getMainLooper());
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
- private TextView remaining,error;private Button yes;private String confirmationId;
+ private TextView remaining,error,notificationTime;private Button yes;private String confirmationId;
  private final PopupScreenTimeout popupTimeout=new PopupScreenTimeout(()->{getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);finish();});
  @Override protected void onSaveInstanceState(Bundle state){popupTimeout.save(state);super.onSaveInstanceState(state);}
  private long deadlineElapsed;private boolean busy,destroyed;
@@ -40,6 +40,7 @@ public class WorkConfirmationActivity extends AppCompatActivity {
   ScrollView scroll=new ScrollView(this);scroll.setBackground(round(Color.WHITE,26));
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(24),dp(26),dp(24),dp(23));scroll.addView(card);
   TextView title=label("근무 12시간 초과 알림",24,Color.rgb(24,49,83));title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);card.addView(title);
+  notificationTime=label(PopupNotice.time(getIntent().getStringExtra("notificationAt")),12,Color.rgb(112,128,149));add(card,notificationTime,6);
   TextView body=label("근무중인 경우 아래의 버튼을 눌러주십시오.\n10분 안에 누르지 않으면 퇴근 처리되며, 이후 별도로 수정하여 주십시오.",16,Color.rgb(104,121,139));add(card,body,16);
   remaining=label("근무 상태를 확인하고 있습니다…",13,Color.rgb(36,103,189));add(card,remaining,15);
   error=label("",13,Color.rgb(194,59,72));add(card,error,8);
@@ -54,7 +55,7 @@ public class WorkConfirmationActivity extends AppCompatActivity {
     JSONObject data=api.request(id);
     main.post(()->{if(destroyed)return;busy=false;error.setText("");JSONObject pending=data.optJSONObject("pending");
      if(pending==null){getSystemService(NotificationManager.class).cancel(NOTIFICATION_ID);NativeMessageBadge.changed(this);finish();return;}
-     confirmationId=pending.optString("id");
+     confirmationId=pending.optString("id");notificationTime.setText(PopupNotice.time(pending.optString("requested_at")));
      try{long left=Instant.parse(pending.getString("deadline_at")).toEpochMilli()-Instant.parse(data.getString("server_now")).toEpochMilli();deadlineElapsed=SystemClock.elapsedRealtime()+Math.max(0,left);}catch(Exception e){deadlineElapsed=0;}
      updateCountdown();
     });

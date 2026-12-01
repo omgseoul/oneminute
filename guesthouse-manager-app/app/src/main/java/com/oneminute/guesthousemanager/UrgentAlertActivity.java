@@ -152,6 +152,7 @@ public class UrgentAlertActivity extends AppCompatActivity {
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.setMargins(0, dp(3), 0, dp(10));
         card.addView(title, titleParams);
+        card.addView(label(PopupNotice.time(getIntent().getStringExtra("notificationAt")),12,Color.rgb(112,128,149),false,Gravity.CENTER));
 
         GuestMessageCard guest=GuestMessageCard.parse(getIntent().getStringExtra("guestContext"),message);
         if(guest!=null){title.setText(guest.title());card.addView(guest.view(this),new LinearLayout.LayoutParams(-1,-2));}else{

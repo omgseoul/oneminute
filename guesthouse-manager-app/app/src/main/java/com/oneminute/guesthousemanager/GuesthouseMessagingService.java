@@ -97,6 +97,7 @@ public class GuesthouseMessagingService extends FirebaseMessagingService {
             service.putExtra("mode", mode == null ? "urgent" : mode);
             service.putExtra("senderLabel", message.getData().get("senderLabel"));
             service.putExtra("guestContext", message.getData().get("guestContext"));
+            service.putExtra("notificationAt",String.valueOf(message.getSentTime()));
             service.putExtra("guestNotification",NativeMessageBadge.guest(message.getData()));
             service.putExtra("botNotification",NativeMessageBadge.bot(message.getData().get("route")));
         }
@@ -191,6 +192,7 @@ public class GuesthouseMessagingService extends FirebaseMessagingService {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("alertId", id).putExtra("senderLabel", sender).putExtra("message", body)
                 .putExtra("messageType", messageType).putExtra("notificationId", notificationId);
+        screen.putExtra("notificationAt",String.valueOf(remote.getSentTime()));
         screen.putExtra("guestContext",remote.getData().get("guestContext")).putExtra("messageRoute",remote.getData().get("route"));
         NativeMessagePopupQueue.offer(this,screen);
         PendingIntent fullScreen = PendingIntent.getActivity(this, notificationId, screen,
@@ -253,6 +255,7 @@ public class GuesthouseMessagingService extends FirebaseMessagingService {
                 .putExtra("message", body)
                 .putExtra("messageType", messageType)
                 .putExtra("notificationId", requestCode);
+        screen.putExtra("notificationAt",String.valueOf(remote.getSentTime()));
         screen.putExtra("guestContext",remote.getData().get("guestContext")).putExtra("messageRoute",remote.getData().get("route"));
         NativeMessagePopupQueue.offer(this,screen);
         PendingIntent fullScreen = PendingIntent.getActivity(this, requestCode, screen,

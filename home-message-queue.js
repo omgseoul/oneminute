@@ -8,6 +8,12 @@
  let token='',queue=[],active=null,seen=new Set(),observed=null,confirming=false,pendingReads=new Set(),reading=new Set();
  const popup=()=>document.getElementById('messageArrival');
  function bind(accessToken){if(token===accessToken)return;stopTimer();token=accessToken;queue=[];active=null;observed=null;confirming=false;reading=new Set();if(popup())popup().hidden=true;try{seen=new Set(JSON.parse(sessionStorage.getItem('oms-popup-seen:'+token)||'[]'));}catch{seen=new Set();}try{pendingReads=new Set(JSON.parse(sessionStorage.getItem('oms-popup-pending:'+token)||'[]'));}catch{pendingReads=new Set();}}
+ function lockNotice(raw){
+  const lines=String(raw||'').replace(/\\n/g,'\n').split('\n');
+  const titles={'[IOT 도어락 비밀번호 등록 완료]':'도어락 비밀번호 등록 완료','[IOT 도어락 사용 종료]':'도어락 비밀번호 사용 종료','[IOT 도어락 처리 실패]':'도어락 처리 실패'};
+  const title=titles[lines[0]?.trim()];if(!title)return null;
+  return {title,body:lines.slice(1).map(x=>x.trim()).filter(x=>x&&!/^(예약 #|사이트 예약번호:|Beds24 예약번호:|예약사이트 번호|OMS가 생성한 비밀번호를)/.test(x)).map(x=>x.replace(/^게스트: /,'').replace(/^숙박: /,'').replace(/\b\d{4}-(\d{2})-(\d{2})\b/g,'$1.$2')).join('\n')};
+ }
  function render(){
   const root=popup();if(!root)return;
   if(!active)active=queue.shift();if(!active){stopTimer();root.hidden=true;return;}
@@ -35,6 +41,10 @@
   document.getElementById('messageArrivalBody').textContent=reminder?reminder.title:String(active.message||'메세지 메뉴에서 확인해주세요.').replace(/\\n/g,'\n').replace(/^(?:To do 알림|일정 알림)\s*\n/,'');
   root.querySelector('.auto-followup-actions')?.remove();
   const followup=document.createElement('div');if(window.OMSAutoMessageRetry?.mountFollowup(followup,active,{accessToken:token})){document.getElementById('messageArrivalBody').after(followup.firstElementChild);}
+  const notice=lockNotice(active.message);root.classList.toggle('is-lock-notice',!!notice);
+  if(notice){root.querySelector('strong').textContent=notice.title;document.getElementById('messageArrivalBody').textContent=notice.body;document.getElementById('messageArrivalSender').textContent='';}
+  let stamp=root.querySelector('.message-arrival-time');if(!stamp){stamp=document.createElement('time');stamp.className='message-arrival-time';root.querySelector('strong').after(stamp);}
+  const at=new Date(active.created_at);stamp.textContent=Number.isNaN(at.getTime())?'알림 시간 정보 없음':at.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});if(!Number.isNaN(at.getTime()))stamp.dateTime=at.toISOString();else stamp.removeAttribute('datetime');
   updateCount();
   root.querySelector('.guest-popup-card')?.remove();const guest=window.OMSGuestMessageCard?.read(active),original=document.getElementById('messageArrivalBody');original.hidden=!!guest;document.getElementById('messageArrivalSender').hidden=!!guest;
   if(guest){root.querySelector('strong').textContent=window.OMSGuestMessageCard.title(guest);original.after(window.OMSGuestMessageCard.render(active));}

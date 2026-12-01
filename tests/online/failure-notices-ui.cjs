@@ -29,7 +29,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  for(const file of ['online.html','guest-messages.html']){
   await page.goto('https://omgworks24.com/'+file+'#thread/10?property=home');await page.locator('[data-failure="missing"]').waitFor();
   assert.equal(await page.locator('#sendState .item').count(),0,'failed cards removed from the top');
-  assert.equal(await page.locator('[data-message="4"] [data-failure="missing"]').count(),1,'failure is attached to its exact older question');
+  assert.equal(await page.locator('#threadMessages > [data-failure="missing"]').count(),1,'failure is a separate outgoing bubble');
+  assert.equal(await page.locator('[data-failure="missing"] + [data-message="4"]').count(),1,'failure comes above its original question in newest-first order');
+  assert.equal(await page.locator('[data-message] .thread-failure').count(),0,'no failure is appended inside guest bubbles');
   assert.equal(await page.locator('[data-message="2"] .thread-failure').count(),0,'later successful question has no failure');
   assert.equal(await page.locator('[data-failure="missing"] span').first().textContent(),'매뉴얼에 없어 자동답변 생성 실패');
   assert.equal(await page.locator('[data-failure="missing"] span').last().textContent(),'수동으로 회신해 주세요.');
@@ -39,9 +41,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   assert.equal(await page.locator('#threadMessages > *').last().getAttribute('data-failure'),'orphan','missing original is dated in history, not attached to another question');
   assert((await page.locator('[data-failure="orphan"]').textContent()).includes('원본 문의를 찾지 못했습니다.'));
   assert(!(await page.locator('#threadView').textContent()).includes('답변 생성 중'));
-  for(const width of [320,360,412]){await page.setViewportSize({width,height:850});await page.locator('[data-message="4"]').scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert((await page.locator('[data-failure="missing"]').boundingBox()).height<65,'compact notice stays about two lines');await page.screenshot({path:`/tmp/online-failure-${file}-${width}.png`});}
+  for(const width of [320,360,412]){await page.setViewportSize({width,height:850});await page.locator('[data-failure="missing"]').scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const failure=await page.locator('[data-failure="missing"]').boundingBox(),host=await page.locator('[data-message="1"]').boundingBox();assert(failure.height<80,'failure has two short lines plus its timestamp');assert(Math.abs(failure.x+failure.width-host.x-host.width)<1,'failure aligns to the right like a host reply');await page.screenshot({path:`/tmp/online-failure-${file}-${width}.png`});}
   await page.locator('#refreshThread').click();await page.waitForFunction(()=>!document.getElementById('refreshThread').disabled);assert.equal(await page.locator('[data-failure="missing"]').count(),1,'refresh never duplicates');
   await page.evaluate(()=>fixtureFailures=fixtureFailures.map(d=>d.id==='missing'?{...d,status:'sent'}:d));await page.locator('#refreshThread').click();await page.locator('[data-failure="missing"]').waitFor({state:'detached'});
  }
- assert.deepEqual(errors,[]);console.log('Compact failures: exact question placement, truthful causes, orphan chronology, later successes, refresh updates and both mobile conversation entry points passed');
+ assert.deepEqual(errors,[]);console.log('Compact failures: separate outgoing bubble above its question, truthful causes, orphan chronology, later successes, refresh updates and both mobile conversation entry points passed');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

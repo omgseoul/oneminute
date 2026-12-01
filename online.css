@@ -114,10 +114,14 @@ body[data-view=thread] header{margin-bottom:4px}body[data-view=thread] .heading{
 .message.host.thread-failure{font-size:11px;font-weight:400;line-height:1.45;white-space:normal;overflow-wrap:anywhere;color:#9c4b58}
 .thread-failure>span{display:block}.thread-failure small{font-size:10px;color:#8b97a3}
 
-/* Search sits directly above refresh, without widening the filter toolbar. */
-body[data-view=inbox] .heading{position:relative;min-height:36px;padding-right:40px;display:flex;align-items:center}
-#inboxSearchButton{display:none;position:absolute;right:0;top:0;width:28px;height:36px;padding:4px}
-body[data-view=inbox] #inboxSearchButton{display:grid}
+/* Matching square actions beside the title; four filters fill the row below. */
+body[data-view=inbox] .heading{min-height:36px;display:flex;align-items:center;gap:8px}
+.inbox-heading-actions{display:none;margin-left:auto;flex:none;gap:6px}
+body[data-view=inbox] .inbox-heading-actions{display:flex}
+.inbox-heading-actions .icon-refresh{position:static;display:grid;width:36px;height:36px;padding:7px;border:1px solid #d5e0ee;border-radius:11px;background:#f0f6ff;color:#2f66a4}
+#inboxView .inbox-toolbar{grid-template-columns:minmax(90px,1.35fr) minmax(44px,.7fr) minmax(70px,1fr) minmax(44px,.7fr)}
+.inbox-toolbar .direction-tabs button{flex:1;min-width:0}
+#inboxView #statusPanel,#inboxView #stayPanel{right:0}
 #inboxSearchButton.search-active{color:#fff;background:#2869bb;border-color:#2869bb}
 #inboxSearchSummary{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:5px 0 10px;background:#e8f2ff;border-radius:11px;color:#2f66a4;font-size:12px}
 #inboxSearchLabel{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -137,4 +141,3 @@ body[data-view=inbox] #inboxSearchButton{display:grid}
 #inboxSearchDialog .note{font-size:12px;margin:10px 0 0;line-height:1.6}
 #inboxSearchForm>.primary{margin-top:18px}
 .inbox-search-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media(max-width:360px){#inboxSearchButton{width:26px}}

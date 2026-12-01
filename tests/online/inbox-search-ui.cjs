@@ -15,7 +15,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   await page.route('**/*',r=>{const file=new URL(r.request().url()).pathname.slice(1);if(file==='guest-messages.html')return r.fulfill({contentType:'text/html',body:html});if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return r.fulfill({path:file});return r.fulfill({status:204,body:''});});
   await page.goto('https://omgworks24.com/guest-messages.html#inbox');await page.locator('.qr-inbox-item').waitFor();
   const search=page.locator('#inboxSearchButton'),refresh=page.locator('#refreshInbox');
-  const a=await search.boundingBox(),b=await refresh.boundingBox();assert(Math.abs((a.x+a.width/2)-(b.x+b.width/2))<1,'search is aligned directly above refresh');assert(a.y+a.height<=b.y);
+  const a=await search.boundingBox(),b=await refresh.boundingBox();assert.equal(a.width,a.height,'search is square');assert.equal(b.width,b.height,'refresh is square');assert.equal(a.width,b.width);assert.equal(a.y,b.y);assert(b.x+b.width<a.x,'refresh sits left of search');
+  const toolbar=page.locator('.inbox-toolbar'),bar=await toolbar.boundingBox();assert(b.y+b.height<=bar.y);assert.equal(await toolbar.locator(':scope > *').count(),4,'no empty refresh column remains');
+  const children=await toolbar.locator(':scope > *').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y};}));assert(Math.abs(children[0].x-bar.x)<1);assert(Math.abs(children.at(-1).right-(bar.x+bar.width))<1,'filters fill the entire row');assert(children.every(c=>Math.abs(c.y-children[0].y)<3));
+  assert.deepEqual(await search.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),await refresh.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),'buttons share the same design');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:'/tmp/online-inbox-search-'+width+'.png'});
   await search.click();await page.locator('#inboxSearchDialog').waitFor({state:'visible'});assert.equal(await page.locator('#inboxSearchInput').evaluate(e=>e===document.activeElement),true);

@@ -18,7 +18,7 @@
 
 #messageArrival .message-arrival-time{display:block;grid-column:1/-1;text-align:center;color:#708095;font-size:12px;font-weight:400;margin:2px 0 12px}
 #messageArrival.is-lock-notice .message-arrival-card{min-height:0}
-#messageArrival.is-lock-notice #messageArrivalDog{width:64px;height:64px}
+#messageArrival.is-lock-notice #messageArrivalDog{display:none}
 #messageArrival.is-lock-notice strong{font-size:clamp(12px,4.4vw,19px);white-space:nowrap}
 #messageArrival.is-lock-notice #messageArrivalSender{display:none}
 #messageArrival.is-lock-notice #messageArrivalBody{max-height:none;font-size:16px;line-height:1.6;font-weight:500}

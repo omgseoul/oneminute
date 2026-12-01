@@ -21,6 +21,10 @@ final class MessagePopupQueueProbe {
     final int index=n;test.runOnMainSync(()->{check(text(screen.getWindow().getDecorView(),"순서 검사 "+index)!=null,"FIFO display "+index);if(index<4)check(text(screen.getWindow().getDecorView(),(5-index)+"건 대기")!=null,"Count matches queue");else check(text(screen.getWindow().getDecorView(),"1건 대기")==null,"Single pending count is omitted");text(screen.getWindow().getDecorView(),"확인").performClick();});test.waitForIdleSync();Thread.sleep(250);
    }
    check(NativeMessagePopupQueue.size(c)==0,"All four consumed");check(!NativeMessagePopupQueue.offer(c,item(c,1)),"Delayed retry cannot reopen confirmed alert");
+   Intent lock=item(c,8).putExtra("notificationAt","2026-12-01T09:14:05Z").putExtra("senderLabel","OMS 알림 · 도어락").putExtra("message","[IOT 도어락 비밀번호 등록 완료]\nSeoulnest · 객실 101\n게스트: Nur Asifah Md Hasan\n예약 #97019363\n사이트 예약번호: 6847785859\nBeds24 예약번호: 97019363\n숙박: 2026-12-03 ~ 2026-12-04\nOMS가 생성한 비밀번호를 도어락과 Beds24 LOCK_PIN에 등록했습니다.");
+   activity=(MessageAlertActivity)test.startActivitySync(lock.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));test.waitForIdleSync();Thread.sleep(250);
+   final MessageAlertActivity compact=activity;
+   test.runOnMainSync(()->{View decor=compact.getWindow().getDecorView();TextView heading=text(decor,"도어락 비밀번호 등록 완료");check(heading!=null&&heading.getLineCount()==1,"Lock completion title stays on one line");check(text(decor,"Seoulnest · 객실 101\nNur Asifah Md Hasan\n12.03 ~ 12.04")!=null,"No booking IDs or repeated completion text");check(text(decor,PopupNotice.time("2026-12-01T09:14:05Z"))!=null,"Queued popup retains original notification time");text(decor,"확인").performClick();});test.waitForIdleSync();Thread.sleep(250);
    // Advance the timeout clock without waiting five minutes on the emulator.
    activity=(MessageAlertActivity)test.startActivitySync(item(c,6).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
    final MessageAlertActivity timed=activity;final Bundle saved=new Bundle();

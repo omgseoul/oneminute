@@ -44,7 +44,8 @@ final class UrgentOverlayController {
 
     boolean show(String alertId, String message, String mode, String senderLabel,
                  long deadlineEpochMs) {return show(alertId,message,mode,senderLabel,deadlineEpochMs,null);}
-    boolean show(String alertId,String message,String mode,String senderLabel,long deadlineEpochMs,String guestContext) {
+    boolean show(String alertId,String message,String mode,String senderLabel,long deadlineEpochMs,String guestContext) {return show(alertId,message,mode,senderLabel,deadlineEpochMs,guestContext,null);}
+    boolean show(String alertId,String message,String mode,String senderLabel,long deadlineEpochMs,String guestContext,String notificationAt) {
         if (!Settings.canDrawOverlays(context) || windowManager == null) return false;
         dismiss();
 
@@ -79,6 +80,7 @@ final class UrgentOverlayController {
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.setMargins(0, dp(4), 0, dp(5));
         card.addView(title, titleParams);
+        card.addView(label(PopupNotice.time(notificationAt),12,Color.rgb(112,128,149),false));
 
         String sender = senderLabel == null || senderLabel.trim().isEmpty()
                 ? "사장님" : senderLabel.trim();

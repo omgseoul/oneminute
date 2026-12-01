@@ -90,6 +90,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         if ("announcement".equals(messageType) || "attendance_warning".equals(messageType)) {
             openMessages(); return;
         }
+        PopupNotice notice=PopupNotice.parse(message);
         ReminderPopup reminder=ReminderPopup.parse(message,sender);
         if(reminder!=null){buildReminderScreen(reminder);return;}
         FrameLayout shade = new FrameLayout(this);
@@ -104,7 +105,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(25), dp(25), dp(25), dp(24));
-        card.setMinimumHeight(dp(520));
+        if(notice==null)card.setMinimumHeight(dp(520));
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
 
         GuestMessageCard guest=GuestMessageCard.parse(intent.getStringExtra("guestContext"),message);
@@ -118,22 +119,24 @@ public class MessageAlertActivity extends AppCompatActivity {
         dog.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         dog.setPadding(dp(8), dp(8), dp(8), dp(8));
         dog.setBackground(oval(Color.rgb(237, 245, 255)));
-        card.addView(dog, new LinearLayout.LayoutParams(dp(158), dp(158)));
+        card.addView(dog, new LinearLayout.LayoutParams(dp(notice==null?158:64), dp(notice==null?158:64)));
 
         queueCount=label("",12,BLUE,false,Gravity.CENTER);
         card.addView(queueCount,new LinearLayout.LayoutParams(-1,-2));
-        TextView title = label(guest!=null?guest.title():approval ? "결재 요청" : "새 메세지 도착", guest!=null?23:28, NAVY, true, Gravity.CENTER);
+        TextView title = label(notice!=null?notice.title:guest!=null?guest.title():approval ? "결재 요청" : "새 메세지 도착", notice!=null?19:guest!=null?23:28, NAVY, true, Gravity.CENTER);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.setMargins(0, dp(5), 0, dp(7));
+        if(notice!=null){title.setMaxLines(1);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title,12,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);}
         card.addView(title, titleParams);
+        card.addView(label(PopupNotice.time(intent.getStringExtra("notificationAt")),12,Color.rgb(112,128,149),false,Gravity.CENTER),new LinearLayout.LayoutParams(-1,-2));
 
         TextView from = label(sender + "님이 보냈습니다.", 14,
                 Color.rgb(112, 128, 149), false, Gravity.CENTER);
         LinearLayout.LayoutParams fromParams = new LinearLayout.LayoutParams(-1, -2);
         fromParams.setMargins(0, 0, 0, dp(16));
-        if(guest==null)card.addView(from, fromParams);
+        if(guest==null&&notice==null)card.addView(from, fromParams);
 
-        TextView messageBox = label(message, 18, Color.rgb(38, 58, 86),
+        TextView messageBox = label(notice!=null?notice.body:message, notice!=null?16:18, Color.rgb(38, 58, 86),
                 true, Gravity.CENTER);
         messageBox.setMinHeight(dp(105));
         messageBox.setPadding(dp(18), dp(18), dp(18), dp(18));
@@ -174,6 +177,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(24),dp(16),dp(24),dp(22));card.addView(body,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout hero=new LinearLayout(this);hero.setGravity(Gravity.CENTER_VERTICAL);hero.addView(label("OMS",13,Color.rgb(112,131,154),true,Gravity.LEFT),new LinearLayout.LayoutParams(0,-2,1));
         ImageView dog=new ImageView(this);dog.setImageResource(reminder.overdue?R.drawable.oms_dog_overdue_plain:R.drawable.oms_dog_normal_plain);dog.setScaleType(ImageView.ScaleType.FIT_CENTER);dog.setContentDescription(reminder.overdue?"지친 표정의 OMS 강아지":"OMS 강아지");hero.addView(dog,new LinearLayout.LayoutParams(dp(86),dp(86)));body.addView(hero);
+        body.addView(label(PopupNotice.time(getIntent().getStringExtra("notificationAt")),12,Color.rgb(112,131,154),false,Gravity.LEFT));
         TextView title=label(reminder.title,27,NAVY,true,Gravity.LEFT);title.setPadding(0,dp(9),0,dp(12));body.addView(title,new LinearLayout.LayoutParams(-1,-2));
         if(!reminder.dateLine.isEmpty()){TextView date=label(reminder.dateLine,13,Color.rgb(112,131,154),false,Gravity.LEFT);date.setPadding(0,0,0,dp(15));body.addView(date,new LinearLayout.LayoutParams(-1,-2));}
         TextView hint=label(reminder.guidance,13,reminder.overdue?Color.rgb(186,52,65):BLUE,false,Gravity.LEFT);hint.setPadding(dp(14),dp(14),dp(14),dp(14));hint.setBackground(rounded(reminder.overdue?Color.rgb(255,240,241):Color.rgb(237,245,255),14));body.addView(hint,new LinearLayout.LayoutParams(-1,-2));

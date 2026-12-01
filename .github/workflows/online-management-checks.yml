@@ -35,6 +35,7 @@ jobs:
           node tests/todo-filters-ui.cjs
           node tests/online/database.cjs
           node tests/online/sender-labels-ui.cjs
+          node tests/online/failure-notices-ui.cjs
           node tests/online/edge.mjs
           node tests/online/web-checkin-edge.mjs
           node tests/online/message-header-actions.cjs

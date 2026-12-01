@@ -119,7 +119,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         dog.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         dog.setPadding(dp(8), dp(8), dp(8), dp(8));
         dog.setBackground(oval(Color.rgb(237, 245, 255)));
-        card.addView(dog, new LinearLayout.LayoutParams(dp(notice==null?158:64), dp(notice==null?158:64)));
+        if(notice==null)card.addView(dog, new LinearLayout.LayoutParams(dp(158), dp(158)));
 
         queueCount=label("",12,BLUE,false,Gravity.CENTER);
         card.addView(queueCount,new LinearLayout.LayoutParams(-1,-2));

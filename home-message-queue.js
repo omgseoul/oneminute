@@ -12,7 +12,10 @@
   const lines=String(raw||'').replace(/\\n/g,'\n').split('\n');
   const titles={'[IOT 도어락 비밀번호 등록 완료]':'도어락 비밀번호 등록 완료','[IOT 도어락 사용 종료]':'도어락 비밀번호 사용 종료','[IOT 도어락 처리 실패]':'도어락 처리 실패'};
   const title=titles[lines[0]?.trim()];if(!title)return null;
-  return {title,body:lines.slice(1).map(x=>x.trim()).filter(x=>x&&!/^(예약 #|사이트 예약번호:|Beds24 예약번호:|예약사이트 번호|OMS가 생성한 비밀번호를)/.test(x)).map(x=>x.replace(/^게스트: /,'').replace(/^숙박: /,'').replace(/\b\d{4}-(\d{2})-(\d{2})\b/g,'$1.$2')).join('\n')};
+  const booked=lines.find(x=>x.trim().startsWith('예약일: '))?.trim()||'예약일: 미확인';
+  const rows=lines.slice(1).map(x=>x.trim()).filter(x=>x&&!/^(예약일: |예약 #|사이트 예약번호:|Beds24 예약번호:|예약사이트 번호|OMS가 생성한 비밀번호를)/.test(x)).map(x=>x.replace(/^게스트: /,'').replace(/^숙박: /,'숙박기간: ').replace(/\b\d{4}-(\d{2})-(\d{2})\b/g,'$1.$2'));
+  const stay=rows.findIndex(x=>x.startsWith('숙박기간: '));rows.splice(stay<0?rows.length:stay+1,0,booked);
+  return {title,body:rows.join('\n')};
  }
  function render(){
   const root=popup();if(!root)return;

@@ -58,6 +58,7 @@ jobs:
           node tests/online/unified-ui.cjs
           node tests/online/menu-badge.cjs
           node tests/online/unified-browser.cjs
+          node tests/online/inbox-search-ui.cjs
           node tests/message-popup-queue/web.cjs
           node tests/online/ui.cjs
           node tests/online/booking-data-ui.cjs

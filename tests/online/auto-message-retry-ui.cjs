@@ -15,6 +15,10 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await page.waitForFunction(()=>requests.some(x=>x.action==='auto_message_retry'));let sent=await page.evaluate(()=>requests.find(x=>x.action==='auto_message_retry').data.targets);assert.deepEqual(sent,[{id:id(2),retry_count:0},{id:id(3),retry_count:0}]);
  await page.evaluate(()=>{logs[1].status='sent';logs[2].status='failed';logs[2].can_retry=true;});await page.locator('#refreshAutoLogs').click();await page.waitForSelector('[data-retry]');assert.equal(await page.locator('[data-retry]').count(),1);assert.match(await page.locator('.auto-log').filter({has:page.locator('[data-retry]')}).textContent(),/Guest C/);
  await page.screenshot({path:'/tmp/auto-retry-history-'+width+'.png',fullPage:true});await page.locator('[data-retry]').click();await page.waitForFunction(()=>requests.filter(x=>x.action==='auto_message_retry').length===2);assert.deepEqual(await page.evaluate(()=>requests.filter(x=>x.action==='auto_message_retry')[1].data.targets),[{id:id(3),retry_count:1}]);
+ await page.evaluate(()=>{logs[2].status='waiting';logs[2].can_retry=false;logs[2].error=null;logs[2].pin_wait_started_at=new Date().toISOString();logs[2].pin_wait_deadline=new Date(Date.now()+600000).toISOString();logs[2].pin_wait_reason='도어락 비밀번호 설정 완료를 기다리는 중';});
+ await page.locator('#refreshAutoLogs').click();await page.getByText('비밀번호 준비 중 · 발송 대기',{exact:false}).waitFor();
+ assert.match(await page.locator('.auto-log').nth(2).textContent(),/도어락 비밀번호 설정 완료.*까지 대기/);assert.equal(await page.locator('[data-retry]').count(),0);
+ await page.screenshot({path:'/tmp/auto-message-pin-wait-'+width+'.png',fullPage:true});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);await page.close();
  }
  // The actual bot feed mounts its button from authenticated structured metadata, not text parsing.

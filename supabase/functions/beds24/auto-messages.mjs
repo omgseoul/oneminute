@@ -89,10 +89,18 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
     room=assigned?.unit?.name||'';pin=accessCode(b,assigned,c.password_source||'info:LOCK_PIN')||'';
     if(!pin)problems['비밀번호']=passwordProblem(b,assigned,c.password_source||'info:LOCK_PIN');
    }
+   // Missing PIN is a bounded dependency wait, not a failed guest send.
+   // The database owns the deadline and rechecks the latest rule and IoT job.
+   if(job.rule.pin_notice&&!pin){
+    stage='비밀번호 준비 상태 확인';
+    const pending=await ctl('pin_wait',{id:job.id,lease:job.lease,problem:problems['비밀번호']});
+    if(pending?.skip)return;
+    throw new MessageValidationError('비밀번호 준비 상태를 확인하지 못해 발송하지 않았습니다.');
+   }
    const body=renderAutoMessage(template,{'이름':[b.firstName,b.lastName].filter(v=>typeof v==='string').join(' ').replace(/[\d\uFF10-\uFF19]/g,'').replace(/\s+/g,' ').trim(),
     '체크인':b.arrival,'체크아웃':b.departure,'객실':room,'비밀번호':pin},problems);
    stage='발송 조건 재확인';
-   const ready=await ctl('prepare',{id:job.id,lease:job.lease,language,...((job.rule.pin_notice||keys.includes('비밀번호'))&&includesPin(body,pin)?{pin}:{})});if(ready?.skip)return;
+   const ready=await ctl('prepare',{id:job.id,lease:job.lease,language,...(job.rule.pin_notice?{readiness_pin:pin}:{}),...((job.rule.pin_notice||keys.includes('비밀번호'))&&includesPin(body,pin)?{pin}:{})});if(ready?.skip)return;
    if(ready?.ok!==true)throw new MessageValidationError('최종 발송 조건을 확인하지 못해 발송하지 않았습니다.');
    attempted=true;
    const response=await api('/bookings/messages',{token:c.secret.token},[{bookingId:job.booking_id,message:body}]);

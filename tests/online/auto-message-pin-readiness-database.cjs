@@ -49,6 +49,10 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await db.query("update omg_private.online_bookings set status='cancelled' where id=104");await scan();assert.equal((await row(f)).status,'skipped');assert.doesNotMatch((await row(f)).error,/10분/);
  let g=await book(105);await wait(g);await db.query("update omg_private.online_bookings set data=data||'{\"apiSourceId\":0}' where id=105");await scan();assert.equal((await row(g)).status,'skipped');assert.equal(await notices(g),0);
  let h=await book(106);await wait(h);await db.query("update omg_private.online_bookings set arrival=arrival+1 where id=106");await scan();assert.equal((await row(h)).pin_wait_started_at,null,'changed stay resets dependency deadline');h=await ctl('claim');assert.equal(h.booking_id,106);await wait(h);
+ let i=await book(107);await iot(107,'done');assert.equal((await ctl('prepare',{...i,readiness_pin:'1234'})).ok,true);await ctl('finish',{...i,status:'sent'});
+ assert.equal(await call('select count(*)::int v from omg_private.pin_delivery_events where booking_id=107'),0,'readiness alone cannot prove PIN transmission');
+ let k=await book(108);await wait(k);k=await claim(k);await iot(108,'done');await db.query("update omg_private.auto_message_deliveries set pin_wait_started_at=now()-interval '10 minutes' where id=$1",[k.id]);
+ assert.equal((await ctl('prepare',{...k,pin:'1234'})).failed,true,'ready PIN arriving after deadline cannot send');assert.equal(await notices(k),1);
  await db.exec("update omg_private.auto_message_rules set pin_notice=false,revision=revision+1");await scan();assert.equal((await row(h)).pin_wait_started_at,null,'unchecked rules leave the PIN wait');
  // Final gate requeues a revised rule instead of sending an old template.
  h=await claim(h);assert.equal((await ctl('prepare',{...h})).skip,true);h=await claim(h);assert.equal((await ctl('prepare',{...h})).ok,true);await ctl('finish',{...h,status:'uncertain'});await scan();assert.equal((await row(h)).status,'uncertain');

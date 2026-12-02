@@ -156,11 +156,12 @@ public class UrgentAlertActivity extends AppCompatActivity {
 
         GuestMessageCard guest=GuestMessageCard.parse(getIntent().getStringExtra("guestContext"),message);
         if(guest!=null){title.setText(guest.title());card.addView(guest.view(this),new LinearLayout.LayoutParams(-1,-2));}else{
+        BriefingRoster roster=BriefingRoster.parse(message);
         TextView messageBox = label(message, 20, Color.rgb(55, 58, 64), true, Gravity.CENTER);
         messageBox.setMinHeight(dp(76));
         messageBox.setPadding(dp(16), dp(13), dp(16), dp(13));
         messageBox.setBackground(rounded(Color.rgb(255, 239, 240), 18));
-        card.addView(messageBox, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(roster!=null?roster.view(this):messageBox, new LinearLayout.LayoutParams(-1, -2));
         }
 
         countdownView = new CountdownView(this);

@@ -22,3 +22,5 @@
 #messageArrival.is-lock-notice strong{font-size:clamp(12px,4.4vw,19px);white-space:nowrap}
 #messageArrival.is-lock-notice #messageArrivalSender{display:none}
 #messageArrival.is-lock-notice #messageArrivalBody{max-height:none;font-size:16px;line-height:1.6;font-weight:500}
+
+#messageArrival.is-briefing .message-arrival-card{min-height:0}#messageArrival.is-briefing #messageArrivalDog{display:none}#messageArrival .briefing-popup-heading{font-size:13px;white-space:nowrap}

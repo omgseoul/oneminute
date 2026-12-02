@@ -22,7 +22,7 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await page.route('https://fixture.test/**',r=>r.fulfill({body:'<html><body><main class="shell"><header class="top"></header><div id="staffRooms"></div><span id="staffCount"></span><div id="detail" hidden></div><div id="composeOverlay" hidden></div></main></body></html>',contentType:'text/html'}));await page.goto('https://fixture.test/messages.html#bot');
  await page.addStyleTag({content:fs.readFileSync('message-hub.css','utf8')});await page.evaluate(()=>{
   window.GuestSupport={esc:v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};window.StaffChat={contractId:()=>null,cleanText:s=>s};window.OMSBotAvatar={src:'',upgrade:async()=>''};window.OMG_SUPABASE={url:'https://api.fixture.test',publishableKey:'public'};
-  window.session={sessionKind:'owner',propertyId:'home',accessToken:'fixture'};window.requests=[];window.item={message_id:'notice',property_id:'home',sender_type:'system',message_type:'general',message:'[자동메시지 발송실패]\n서울네스트 · 객실 203\n예약 #203\n예약사이트: Booking.com\n게스트: Guest C\n메시지: 체크인 안내\n사유: 비밀번호 누락. 객실 연결을 확인해주세요.\n문제 해결 후 이 실패 건만 재전송해주세요.',created_at:'2026-11-25T00:00:00Z',auto_message:{arrival:'2026-11-25',departure:'2026-11-28',delivery_id:'deliveryC',retry_count:1,status:'failed',can_retry:true}};
+  window.session={sessionKind:'owner',propertyId:'home',accessToken:'fixture'};window.requests=[];window.item={message_id:'notice',property_id:'home',sender_type:'system',message_type:'general',message:'[자동메시지 발송실패]\n서울네스트 · 객실 203\n예약 #203\n예약사이트: Booking.com\n게스트: Guest C\n메시지: 체크인 안내\n사유: 필수 정보가 없거나 확인되지 않았습니다: 비밀번호. 발송하지 않았습니다.\n문제 해결 후 이 실패 건만 재전송해주세요.',created_at:'2026-11-25T00:00:00Z',auto_message:{arrival:'2026-11-25',departure:'2026-11-28',delivery_id:'deliveryC',retry_count:1,status:'failed',can_retry:true}};
   window.omgSupabase={rpc:async name=>({data:name==='notification_bot_settings'?{ok:true,bots:[{property_id:'home',display_name:'OMS 알림'}]}:{ok:true,messages:[item],unread_by_property:{}}})};
   window.fetch=async(u,o)=>{requests.push(JSON.parse(o.body));item.auto_message.can_retry=false;item.auto_message.status='waiting';return {ok:true,json:async()=>({ok:true,retry_queued:1})};};
  });
@@ -30,7 +30,7 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await page.addStyleTag({content:'*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;font-family:Arial,sans-serif}#detail{position:fixed;inset:20px;z-index:1000;background:white;padding:20px;white-space:pre-wrap}'});
  await page.evaluate(()=>NotificationBot.init(session,{openDetail:i=>{const h=document.getElementById('detail');h.hidden=false;h.textContent=i.message;OMSAutoMessageRetry.mount(h,i,session);},compose:()=>{}}));
  await page.getByRole('button',{name:'상세보기'}).waitFor();
- assert.deepEqual(await page.locator('.bot-failure-summary p').allTextContents(),['서울네스트 · 203 · Guest C · 11.25~11.28','비밀번호 누락.']);
+ assert.deepEqual(await page.locator('.bot-failure-summary p').allTextContents(),['서울네스트 · 203 · Guest C · 11.25~11.28','비밀번호 확인 불가']);
  assert.equal(await page.locator('#botTimeline .auto-retry-actions').count(),0,'retry instructions only appear in details');
  async function inlineDetails(){
   assert.equal(await page.locator('.bot-failure-notice .bot-notice-footer').count(),0);
@@ -48,6 +48,15 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  for(const width of [320,390,760]){await page.setViewportSize({width,height:900});await inlineDetails();await page.screenshot({path:'/tmp/auto-message-missed-inline-'+width+'.png'});}
  await page.evaluate(()=>{item.auto_message.arrival=null;item.auto_message.departure=null;NotificationBot.update({messages:[item]});});
  assert.equal(await page.locator('.bot-failure-dates').textContent(),' · 미정~미정','missing stay dates are not guessed from scheduled send time');
+
+ // Historic notices and new precise reasons both put all missing fields first.
+ for(const [reason,expected] of [
+  ['필수 정보가 없거나 확인되지 않았습니다: 이름, 체크인, 체크아웃, 객실, 비밀번호. 발송하지 않았습니다.','이름, 체크인, 체크아웃, 객실, 비밀번호 확인 불가'],
+  ['비밀번호 확인 불가: 예약 비밀번호 항목에 서로 다른 값이 있어 충돌. 발송하지 않았습니다.','비밀번호 확인 불가'],
+ ]){
+  await page.evaluate(reason=>{item.message=item.message.replace(/사유: [^\n]+/,'사유: '+reason);NotificationBot.update({messages:[item]});},reason);
+  for(const width of [320,390,760]){await page.setViewportSize({width,height:900});const p=page.locator('.bot-failure-reason p');assert.equal(await p.textContent(),expected);assert.equal(await p.getAttribute('title'),reason);assert(await p.evaluate(e=>e.scrollHeight<=e.clientHeight&&getComputedStyle(e).whiteSpace==='normal'));assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));}
+ }
  await page.addStyleTag({content:fs.readFileSync('auto-message-actions.css','utf8')});
  await page.evaluate(()=>{item.auto_message.followup='open';item.auto_message.status='failed';item.message=item.message.replace('[자동메시지 미발송]','[자동메시지 발송실패]');NotificationBot.update({messages:[item]});});
  await page.setViewportSize({width:320,height:900});await page.locator('.auto-followup-actions summary').click();

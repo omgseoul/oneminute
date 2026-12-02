@@ -31,14 +31,31 @@ function templateVariables(template){
   throw new MessageValidationError('자동 입력 변수 형식이 잘못되었거나 지원하지 않는 변수입니다. 메시지 설정을 확인해주세요.');
  return keys;
 }
-export function renderAutoMessage(template,values){
+// Only fixed diagnostic text is logged: never provider values, PINs or tokens.
+function passwordProblem(booking,assigned,source){
+ if(!assigned)return '예약의 객실 배정을 확인하지 못함';
+ if(/^unit:name[2-8]$/.test(source||''))return String(assigned.unit[source.slice(5)]??'').trim()?'객실 비밀번호 형식이 올바르지 않음':'객실 비밀번호 항목이 비어 있음';
+ if(/^info:[A-Za-z0-9_-]{1,60}$/.test(source||'')){
+  if(!Array.isArray(booking.infoItems))return '예약 비밀번호 항목을 조회하지 못함';
+  const entries=booking.infoItems.filter(x=>x.code===source.slice(5)&&(!x.bookingId||Number(x.bookingId)===Number(booking.id)));
+  if(!entries.length||entries.every(x=>!String(x.text??'').trim()))return '예약 비밀번호 항목이 비어 있음';
+  const codes=entries.map(x=>accessCode({...booking,infoItems:[x]},assigned,source));
+  if(new Set(codes.filter(Boolean)).size>1)return '예약 비밀번호 항목에 서로 다른 값이 있어 충돌';
+  return '예약 비밀번호 항목에 빈 값 또는 잘못된 형식이 있음';
+ }
+ return '비밀번호 조회 위치 설정이 올바르지 않음';
+}
+export function renderAutoMessage(template,values,problems={}){
  const missing=templateVariables(template).filter(key=>{
   const value=values[key];
   if(!Object.hasOwn(values,key)||!['string','number'].includes(typeof value)||!String(value).trim()||(typeof value==='number'&&!Number.isFinite(value)))return true;
   if(key==='체크인'||key==='체크아웃')return !/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value;
   return false;
  });
- if(missing.length)throw new MessageValidationError('필수 정보가 없거나 확인되지 않았습니다: '+missing.join(', ')+'. 발송하지 않았습니다.');
+ if(missing.length){
+  const details=missing.map(key=>problems[key]||(key==='객실'?'객실 배정을 확인하지 못함':key==='체크인'||key==='체크아웃'?key+' 날짜가 없거나 올바르지 않음':key+' 값이 비어 있거나 올바르지 않음'));
+  throw new MessageValidationError(missing.join(', ')+' 확인 불가: '+[...new Set(details)].join('; ')+'. 발송하지 않았습니다.');
+ }
  const text=template.replace(/\{\{([^{}]+)\}\}/g,(_,key)=>String(values[key]));
  if(!text.trim()||text.length>4000)throw new MessageValidationError('발송 내용은 1~4,000자여야 합니다.');
  return text;
@@ -62,7 +79,7 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
    if(b.departure<today)return await finish('skipped','체크아웃한 예약입니다.');
    if(!supportsAutoMessageChannel(b))throw new MessageValidationError('Beds24 메시지 연동을 지원하지 않거나 확인할 수 없는 예약사이트입니다. 게스트에게 발송되지 않았습니다. 해당 예약사이트에서 수동으로 확인해주세요.');
    const language=messageLanguage(b,job.rule.messages||{}),template=job.rule.messages?.[language],keys=templateVariables(template);
-   let room='',pin='';
+   let room='',pin='',problems={};
    if(keys.includes('객실')||keys.includes('비밀번호')||job.rule.pin_notice){
     stage='객실·비밀번호 조회';
     const inventory=await api('/properties?id='+c.beds_property_id+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token});
@@ -70,9 +87,10 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
     if(!property)throw new MessageValidationError('객실·비밀번호 조회 실패: 숙소정보를 확인하지 못했습니다.');
     const assigned=property&&assignedUnit(b,property);
     room=assigned?.unit?.name||'';pin=accessCode(b,assigned,c.password_source||'info:LOCK_PIN')||'';
+    if(!pin)problems['비밀번호']=passwordProblem(b,assigned,c.password_source||'info:LOCK_PIN');
    }
    const body=renderAutoMessage(template,{'이름':[b.firstName,b.lastName].filter(v=>typeof v==='string').join(' ').replace(/[\d\uFF10-\uFF19]/g,'').replace(/\s+/g,' ').trim(),
-    '체크인':b.arrival,'체크아웃':b.departure,'객실':room,'비밀번호':pin});
+    '체크인':b.arrival,'체크아웃':b.departure,'객실':room,'비밀번호':pin},problems);
    stage='발송 조건 재확인';
    const ready=await ctl('prepare',{id:job.id,lease:job.lease,language,...((job.rule.pin_notice||keys.includes('비밀번호'))&&includesPin(body,pin)?{pin}:{})});if(ready?.skip)return;
    if(ready?.ok!==true)throw new MessageValidationError('최종 발송 조건을 확인하지 못해 발송하지 않았습니다.');

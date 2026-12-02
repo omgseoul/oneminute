@@ -5,7 +5,7 @@ assert.equal(messageLanguage({country:'Japan'},{common:'Hi',ja:'こんにちは'
 assert.equal(messageLanguage({firstName:'Yuki'},{common:'Hi',ja:'こんにちは'}),'common');
 assert.equal(messageLanguage({country2:'JP'},{common:'Hi'}),'common');
 assert.equal(renderAutoMessage('{{이름}} {{비밀번호}}',{'이름':'Han','비밀번호':'0658'}),'Han 0658');
-assert.throws(()=>renderAutoMessage('{{비밀번호}}',{}),/필수 정보/);
+assert.throws(()=>renderAutoMessage('{{비밀번호}}',{}),/비밀번호 확인 불가/);
 assert.throws(()=>renderAutoMessage('{{이름}}'.repeat(1000),{'이름':'Guest name'}),/4,000/);
 const job={id:'id',lease:'lease',property_id:'property',booking_id:11,timezone:'Asia/Seoul',rule:{enabled:true,messages:{common:'Hi {{이름}} {{객실}} {{비밀번호}}',ja:'こんにちは {{이름}} {{객실}} {{비밀번호}}'}}};
 let writes=[],finish=[],prepared=[],b={id:11,propertyId:100,roomId:200,unitId:1,status:'confirmed',apiSource:'Booking.com',country2:'JP',firstName:'1234 Han',lastName:'Mija',arrival:'2099-01-01',departure:'2099-01-02',infoItems:[{bookingId:11,code:'LOCK_PIN',text:'0658'}]},sendMode='ok',ready=true;

@@ -7,7 +7,7 @@
 <div class="auto-toolbar"><button id="addAutoMessage" type="button" class="primary" disabled><span aria-hidden="true">＋</span> 자동메시지 추가</button><button id="showAutoLogs" type="button" disabled>발송 기록</button></div>
 <p id="autoState" role="status" aria-live="polite">설정을 불러오는 중…</p>
 <section id="autoList" aria-label="자동메시지 목록"></section>
-<p class="note auto-policy">각 예약에 메시지별로 한 번 발송합니다. 비밀번호 안내를 체크한 메시지는 비밀번호 설정을 확인한 뒤 발송하며, 준비 중이면 최대 10분 대기합니다. 10분 초과 또는 도어락 설정 실패 시 구체적인 사유를 알립니다. 그 밖의 필수 정보 누락·조회 실패도 발송하지 않고 사유를 알립니다.</p>
+<p class="note auto-policy">각 예약에 메시지별로 한 번 발송합니다. 비밀번호 안내를 체크한 메시지는 비밀번호 설정을 확인한 뒤 발송하며, 준비 중이면 최대 10분 대기합니다. 10분 초과 또는 도어락 설정 실패 시 구체적인 사유를 알립니다. 실패한 미해결 건은 1시간마다 최신 상태로 같은 양식을 재전송하며, 성공하면 알림을 종료합니다.</p>
 <section id="autoLogs" class="card" hidden><div class="auto-row"><h2>발송 기록</h2><button id="refreshAutoLogs" type="button">새로고침</button></div><div id="autoLogList"></div></section>
 </main>
 <dialog id="autoTitleDialog"><form id="autoTitleForm"><h2>목록에 표시할 제목</h2><p class="note">어떤 안내인지 알아보기 쉽게 이름을 붙여주세요.</p><input id="autoTitle" maxlength="80" placeholder="예: 체크인 안내" aria-label="자동메시지 제목" required><p id="titleState" role="status"></p><div class="auto-dialog-actions"><button type="button" id="cancelAutoTitle">돌아가기</button><button type="submit" class="primary">저장</button></div></form></dialog>

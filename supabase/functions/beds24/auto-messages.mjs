@@ -63,7 +63,7 @@ export function renderAutoMessage(template,values,problems={}){
 export function createAutoMessages({rpc,credentials,api,saveBookings,messages,dispatchNotice=async()=>false}){
  const ctl=(action,data={})=>rpc('auto_message_internal',{p_action:action,p_data:data});
  async function process(job){
-  const finish=(status,error)=>ctl('finish',{id:job.id,lease:job.lease,status:job.manual_retry&&status==='skipped'?'failed':status,error});
+  const finish=(status,error)=>ctl('finish',{id:job.id,lease:job.lease,status:job.manual_retry&&!job.automatic_retry&&status==='skipped'?'failed':status,error});
   let attempted=false,stage='Beds24 연결정보 확인';
   try{
    if(!job.rule?.enabled)return await finish('skipped','자동 발송 설정이 중지되었습니다.');

@@ -264,13 +264,28 @@
    }
    const history=host.querySelector('.pin-history');if(history)history.onclick=async()=>{await load();showPinHistory(b,bookingDetails.get(key)?.detail||{});};
    async function deliver(external){
-    await load();const d=bookingDetails.get(key)?.detail;if(!d?.password){alert(d?.warning||'비밀번호를 먼저 설정하거나 상세정보를 새로고침해주세요.');return;}
-    const dialog=document.createElement('dialog');dialog.className='pin-dialog';dialog.innerHTML=`<form method="dialog"><button class="pin-close" aria-label="닫기">×</button></form><strong>${external?'직접 전달 완료':'비밀번호 보내기'}</strong><p>${escape(b.guest_name||'게스트')} · ${escape(b.room_name||'객실 미정')} · ${escape(b.arrival)} ~ ${escape(b.departure)}</p>${external?'<p>예약사이트 앱·전화 등으로 현재 비밀번호를 이미 전달한 경우에만 기록해주세요.</p>':'<label>게스트에게 보낼 내용<textarea rows="4" maxlength="4000"></textarea></label>'}<p class="pin-feedback" role="status"></p><button type="button" class="primary pin-confirm">${external?'전달 완료 기록':'발송'}</button>`;
-    if(!external)dialog.querySelector('textarea').value=`Door access code: ${d.password}\nRoom: ${b.room_name||''}\nCheck-in: ${b.arrival} / Check-out: ${b.departure}`;
+    await load();
+    if(!external){
+     const dialog=document.createElement('dialog');dialog.className='pin-dialog';
+     dialog.innerHTML=`<form method="dialog"><button class="pin-close" aria-label="닫기">×</button></form><strong>비밀번호 안내 보내기</strong><p>${escape(b.guest_name||'게스트')} · ${escape(b.room_name||'객실 미정')}</p><label>자동메시지 양식<select class="pin-template" aria-label="자동메시지 양식"></select></label><label>발송할 양식 미리보기<textarea rows="8" readonly aria-label="발송할 양식 미리보기"></textarea></label><p class="pin-feedback" role="status">등록된 양식을 확인하는 중…</p><button type="button" class="primary pin-confirm" disabled>이 양식으로 발송</button>`;
+     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+     const select=dialog.querySelector('select'),preview=dialog.querySelector('textarea'),note=dialog.querySelector('.pin-feedback'),send=dialog.querySelector('.pin-confirm');let templates=[];
+     try{const result=await call('auto_message_booking_template',{booking_id:b.id,action:'list'},b.property_id);templates=result.templates||[];
+      for(const t of templates){const option=document.createElement('option');option.value=t.rule_id;option.textContent=(t.failed?'발송 실패 · ':'')+t.title;select.append(option);}
+      const paint=()=>{const t=templates.find(x=>x.rule_id===select.value);preview.value=t?.preview||'';send.disabled=!t||!!t.status&&t.status!=='failed';note.textContent=!t?'등록된 비밀번호 안내 양식이 없습니다. 자동메시지 설정에서 양식을 등록해주세요.':send.disabled?'이미 발송됐거나 처리 중인 양식입니다. 발송 기록을 확인해주세요.':t.warning||'실패한 건은 해당 자동메시지 양식으로 다시 보냅니다. 비밀번호와 예약정보는 발송 직전에 확인합니다.';};select.onchange=paint;paint();
+     }catch(e){note.textContent=e.message;}
+     send.onclick=async()=>{const t=templates.find(x=>x.rule_id===select.value);if(!t)return;send.disabled=true;select.disabled=true;
+      try{const result=await call('auto_message_booking_template',{action:'queue',booking_id:b.id,rule_id:t.rule_id,revision:t.revision,delivery_id:t.delivery_id,retry_count:t.retry_count},b.property_id);
+       note.textContent=result.message||'자동메시지 발송을 접수했습니다.';if(result.queued){send.textContent='발송 접수됨';bookingDetails.delete(key);await load();}else{send.disabled=false;select.disabled=false;}
+      }catch(e){note.textContent=e.message;send.disabled=false;select.disabled=false;}};
+     return;
+    }
+    const d=bookingDetails.get(key)?.detail;if(!d?.password){alert(d?.warning||'비밀번호를 먼저 설정하거나 상세정보를 새로고침해주세요.');return;}
+    const dialog=document.createElement('dialog');dialog.className='pin-dialog';dialog.innerHTML=`<form method="dialog"><button class="pin-close" aria-label="닫기">×</button></form><strong>직접 전달 완료</strong><p>${escape(b.guest_name||'게스트')} · ${escape(b.room_name||'객실 미정')} · ${escape(b.arrival)} ~ ${escape(b.departure)}</p><p>예약사이트 앱·전화 등으로 현재 비밀번호를 이미 전달한 경우에만 기록해주세요.</p><p class="pin-feedback" role="status"></p><button type="button" class="primary pin-confirm">전달 완료 기록</button>`;
     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();const id=crypto.randomUUID();
     dialog.querySelector('.pin-confirm').onclick=async ev=>{ev.target.disabled=true;const note=dialog.querySelector('.pin-feedback');try{
-     const v=await call(external?'pin_external':'send',{booking_id:b.id,id,...(external?{expected_password:d.password}:{body:dialog.querySelector('textarea').value,pin_notice:true})},b.property_id);
-     if(!external&&v.status!=='sent')throw Error(v.error||'발송 결과를 확인해주세요.');bookingDetails.delete(key);await load();dialog.close();
+     await call('pin_external',{booking_id:b.id,id,expected_password:d.password},b.property_id);
+     bookingDetails.delete(key);await load();dialog.close();
     }catch(e){note.textContent=e.message;ev.target.disabled=false;}};
    }
    item.querySelector('.pin-send').onclick=()=>deliver(false);item.querySelector('.pin-external').onclick=()=>deliver(true);

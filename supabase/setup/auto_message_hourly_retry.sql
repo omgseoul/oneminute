@@ -70,6 +70,9 @@ begin
 end$$;
 
 do $patch$ declare f text;old text;begin
+ f:=pg_get_functiondef('omg_private.auto_message_scan()'::regprocedure);
+ -- Requeued old failures are new work: their original creation time is not a delay.
+ f:=replace(f,$n$and created_at<now()-interval '5 minutes'$n$,$n$and updated_at<now()-interval '5 minutes'$n$);execute f;
  f:=pg_get_functiondef('omg_private.auto_message_internal(text,jsonb)'::regprocedure);
  old:='  return to_jsonb(j)||jsonb_build_object';
  if strpos(f,'template_snapshot=')=0 then

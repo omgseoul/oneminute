@@ -11,7 +11,9 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
     {id:3,source:'host',sender_kind:'staff',body:'Your luggage is ready.',original_body:'짐을 준비했습니다.',sent_at:'2026-11-30T23:58:00Z'},
     {id:4,source:'host',sender_kind:'staff_ai',body:'Check-in starts at 3 PM.',sent_at:'2026-11-30T23:57:00Z'},
     {id:5,source:'host',body:'Older external message',sent_at:'2026-11-30T23:56:00Z'},
-    {id:6,source:'host',sender_kind:'<img src=x onerror=alert(1)>',body:'Unknown sender',sent_at:'2026-11-30T23:55:00Z'}],outbox:[]};
+    {id:6,source:'host',sender_kind:'<img src=x onerror=alert(1)>',body:'Unknown sender',sent_at:'2026-11-30T23:55:00Z'},
+    {id:7,source:'host',sender_kind:'owner',body:'Welcome!',sent_at:'2026-11-30T23:54:00Z'},
+    {id:8,source:'host',sender_kind:'owner_ai',body:'Your room is ready.',sent_at:'2026-11-30T23:53:00Z'}],outbox:[]};
    if(action==='inbox')v.threads=[];return {ok:true,json:async()=>v};
   };
  });
@@ -19,7 +21,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  await page.route('**/*',r=>{const f=new URL(r.request().url()).pathname.slice(1);if(['online.html','guest-messages.html'].includes(f))return r.fulfill({contentType:'text/html',body:fs.readFileSync(f,'utf8').replace(/<script src="([^"]+)"[^>]*><\/script>/g,(tag,url)=>keep.has(url.split('?')[0])?tag:'')});if(!f.includes('..')&&fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});return r.fulfill({status:204,body:''});});
  for(const file of ['online.html','guest-messages.html']){
   await page.goto('https://omgworks24.com/'+file+'#thread/10?property=home');await page.locator('[data-message="1"]').waitFor();
-  for(const [id,label] of [[1,'숙소 AI'],[2,'게스트'],[3,'숙소 직원'],[4,'숙소 직원 · AI 초안'],[5,'숙소 · 구분 미확인'],[6,'숙소 · 구분 미확인']])assert((await page.locator(`[data-message="${id}"] .message-meta small`).textContent()).startsWith(label+' · '));
+  for(const [id,label] of [[1,'숙소 AI'],[2,'게스트'],[3,'숙소 직원'],[4,'숙소 직원 · AI 초안'],[5,'숙소 미확인'],[6,'숙소 미확인'],[7,'숙소 관리자'],[8,'숙소 관리자 · AI 초안']])assert((await page.locator(`[data-message="${id}"] .message-meta small`).textContent()).startsWith(label+' · '));
   assert.equal(await page.locator('.message-meta img').count(),0);assert.equal(await page.locator('.sent-original').count(),1);assert.equal(await page.locator('[data-message="2"] [data-translate]').count(),1);
   assert.equal(await page.locator('#threadMessages .message').first().getAttribute('data-message'),'1','newest message remains first');
   for(const width of [320,360,412]){await page.setViewportSize({width,height:850});await page.locator('#threadMessages').scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`/tmp/online-sender-${file}-${width}.png`});}

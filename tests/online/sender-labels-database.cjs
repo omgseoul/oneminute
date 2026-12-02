@@ -1,8 +1,19 @@
 const fs=require('node:fs'),assert=require('node:assert/strict');
 module.exports=async({db,owner,p1,p2,t1,t2,id})=>{
  const sql=fs.readFileSync('supabase/setup/beds24_message_sender_labels.sql','utf8');await db.exec(sql);await db.exec(sql);
+ const migration=fs.readFileSync('supabase/migrations/20261202080000_beds24_message_sender_roles.sql','utf8');await db.exec(migration);await db.exec(migration);
  const stamp='2026-12-01T00:00:00Z',bid=880001;
- const rows=[['ai','ai:automatic','ai:automatic','sent','ai'],['manual','owner:test','owner:test','sent','staff'],['manual','employee:test','employee:test','sent','staff'],['ai','ai:automatic','owner:test','sent','staff_ai'],['ai','ai:automatic','ai:automatic','failed','unknown'],['ai','ai:automatic','ai:automatic','draft','unknown']];
+ const rows=[
+  ['ai','ai:automatic','ai:automatic','sent','ai'],
+  ['manual','owner:test','owner:test','sent','owner'],
+  ['manual','employee:test','employee:test','sent','staff'],
+  ['ai','ai:automatic','owner:test','sent','owner_ai'],
+  ['ai','ai:automatic','employee:test','sent','staff_ai'],
+  ['manual','owner:test',null,'sent','owner'],
+  ['manual','employee:test',null,'sent','staff'],
+  ['manual','employee:test','owner:test','sent','owner'],
+  ['ai','ai:automatic','ai:automatic','failed','unknown'],
+  ['ai','ai:automatic','ai:automatic','draft','unknown']];
  for(let i=0;i<rows.length;i++){
   const [kind,actor,approved,status]=rows[i],mid=880010+i;
   await db.query('insert into omg_private.online_messages(property_id,id,booking_id,source,body,sent_at)values($1,$2,$3,\'host\',\'Identical text\',$4)',[p1,mid,bid,stamp]);

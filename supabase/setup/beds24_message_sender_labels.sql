@@ -11,8 +11,10 @@ returns text language sql stable security invoker set search_path='' as $$
  ), classified as (
   select case
    when kind='ai' and actor='ai:automatic' and approved_by='ai:automatic' then 'ai'
-   when kind='ai' and approved_by ~ '^(owner|employee):' then 'staff_ai'
-   when kind='manual' and coalesce(approved_by,actor) ~ '^(owner|employee):' then 'staff'
+   when kind='ai' and approved_by ~ '^owner:' then 'owner_ai'
+   when kind='ai' and approved_by ~ '^employee:' then 'staff_ai'
+   when kind='manual' and coalesce(approved_by,actor) ~ '^owner:' then 'owner'
+   when kind='manual' and coalesce(approved_by,actor) ~ '^employee:' then 'staff'
    else 'unknown' end sender_kind from matched
  )
  select case when count(*)=1 then min(sender_kind) else 'unknown' end from classified

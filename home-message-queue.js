@@ -49,7 +49,7 @@
   let stamp=root.querySelector('.message-arrival-time');if(!stamp){stamp=document.createElement('time');stamp.className='message-arrival-time';root.querySelector('strong').after(stamp);}
   const at=new Date(active.created_at);stamp.textContent=Number.isNaN(at.getTime())?'알림 시간 정보 없음':at.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});if(!Number.isNaN(at.getTime()))stamp.dateTime=at.toISOString();else stamp.removeAttribute('datetime');
   updateCount();
-  root.querySelector('.guest-popup-card')?.remove();const guest=window.OMSGuestMessageCard?.read(active),original=document.getElementById('messageArrivalBody');original.hidden=!!guest;document.getElementById('messageArrivalSender').hidden=!!guest;
+  root.querySelector('.guest-popup-card')?.remove();const guest=window.OMSGuestMessageCard?.read(active),original=document.getElementById('messageArrivalBody');root.classList.toggle('is-briefing',guest?.kind==='briefing');original.hidden=!!guest;document.getElementById('messageArrivalSender').hidden=!!guest;
   if(guest){root.querySelector('strong').textContent=window.OMSGuestMessageCard.title(guest);original.after(window.OMSGuestMessageCard.render(active));}
   if(guest?.kind==='same_day'){document.getElementById('messageArrivalDog').src='oms-dog-celebration.webp';original.textContent='';document.getElementById('messageArrivalSender').textContent='';}
   if(!popupDeadline){popupDeadline=Date.now()+POPUP_DURATION;popupTimer=setTimeout(expire,POPUP_DURATION);}

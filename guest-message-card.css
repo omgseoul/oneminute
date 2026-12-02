@@ -56,3 +56,10 @@
 .booking-popup-summary .guest-popup-channel-icon{margin-inline-end:5px}
 
 .guest-popup-ai{border-top:1px solid #dce5f0;margin-top:12px;padding-top:9px;text-align:left}.guest-popup-ai-state{display:inline-block;color:#28785f;font-size:11px;line-height:1.6}.guest-popup-ai.is-unavailable .guest-popup-ai-state{color:#a26531}.guest-popup-ai-answer{margin-top:4px;font-size:12px;line-height:1.55;color:#60748b;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.briefing-popup-card{padding:12px!important;text-align:left!important;min-width:0}
+.briefing-popup-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;font-weight:400;line-height:1.6;margin:0 0 14px}
+.briefing-popup-heading{display:block;font-size:13px;white-space:nowrap;margin:8px 0}
+.briefing-popup-row{display:grid;grid-template-columns:40px minmax(0,1fr) 22px;align-items:center;gap:8px;min-width:0;min-height:34px;font-size:14px;font-weight:500;border-bottom:1px solid #e3eaf2}
+.briefing-popup-room,.briefing-popup-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.briefing-popup-row .guest-popup-channel-icon{width:22px;height:22px}

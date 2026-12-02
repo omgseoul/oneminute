@@ -54,6 +54,7 @@ jobs:
           node tests/online/room-import-edge.mjs
           node tests/online/message-alert-transport.mjs
           node tests/online/guest-popup-ui.cjs
+          node tests/online/briefing-roster-ui.cjs
           node tests/online/bot-cards-ui.cjs
           node tests/online/unified-ui.cjs
           node tests/online/menu-badge.cjs

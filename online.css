@@ -118,11 +118,11 @@ body[data-view=thread] header{margin-bottom:4px}body[data-view=thread] .heading{
 body[data-view=inbox] .heading{min-height:36px;display:flex;align-items:center;gap:8px}
 .inbox-heading-actions{display:none;margin-left:auto;flex:none;gap:6px}
 body[data-view=inbox] .inbox-heading-actions{display:flex}
-.inbox-heading-actions .icon-refresh{position:static;display:grid;width:36px;height:36px;padding:7px;border:1px solid #d5e0ee;border-radius:11px;background:#f0f6ff;color:#2f66a4}
+.inbox-heading-actions .icon-refresh{position:static;display:grid;width:36px;height:36px;padding:7px;border:0;border-radius:0;background:transparent;color:#2f66a4}
 #inboxView .inbox-toolbar{grid-template-columns:minmax(90px,1.35fr) minmax(44px,.7fr) minmax(70px,1fr) minmax(44px,.7fr)}
 .inbox-toolbar .direction-tabs button{flex:1;min-width:0}
 #inboxView #statusPanel,#inboxView #stayPanel{right:0}
-#inboxSearchButton.search-active{color:#fff;background:#2869bb;border-color:#2869bb}
+#inboxSearchButton.search-active{color:#174c8c;background:transparent}
 #inboxSearchSummary{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:5px 0 10px;background:#e8f2ff;border-radius:11px;color:#2f66a4;font-size:12px}
 #inboxSearchLabel{flex:1;min-width:0;overflow-wrap:anywhere}
 #clearInboxSearch{flex:none;background:transparent;border:0;padding:5px 2px;font-size:12px}

@@ -19,6 +19,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   const toolbar=page.locator('.inbox-toolbar'),bar=await toolbar.boundingBox();assert(b.y+b.height<=bar.y);assert.equal(await toolbar.locator(':scope > *').count(),4,'no empty refresh column remains');
   const children=await toolbar.locator(':scope > *').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y};}));assert(Math.abs(children[0].x-bar.x)<1);assert(Math.abs(children.at(-1).right-(bar.x+bar.width))<1,'filters fill the entire row');assert(children.every(c=>Math.abs(c.y-children[0].y)<3));
   assert.deepEqual(await search.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),await refresh.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),'buttons share the same design');
+  for(const button of [search,refresh])assert.deepEqual(await button.evaluate(e=>{const s=getComputedStyle(e);return [s.borderTopWidth,s.backgroundColor];}),['0px','rgba(0, 0, 0, 0)']);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:'/tmp/online-inbox-search-'+width+'.png'});
   await search.click();await page.locator('#inboxSearchDialog').waitFor({state:'visible'});assert.equal(await page.locator('#inboxSearchInput').evaluate(e=>e===document.activeElement),true);

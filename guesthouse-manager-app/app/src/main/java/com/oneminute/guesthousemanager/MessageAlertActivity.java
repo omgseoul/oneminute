@@ -91,6 +91,7 @@ public class MessageAlertActivity extends AppCompatActivity {
             openMessages(); return;
         }
         PopupNotice notice=PopupNotice.parse(message);
+        BriefingRoster roster=BriefingRoster.parse(message);
         ReminderPopup reminder=ReminderPopup.parse(message,sender);
         if(reminder!=null){buildReminderScreen(reminder);return;}
         FrameLayout shade = new FrameLayout(this);
@@ -105,7 +106,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(25), dp(25), dp(25), dp(24));
-        if(notice==null)card.setMinimumHeight(dp(520));
+        if(notice==null&&roster==null)card.setMinimumHeight(dp(520));
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
 
         GuestMessageCard guest=GuestMessageCard.parse(intent.getStringExtra("guestContext"),message);
@@ -119,11 +120,11 @@ public class MessageAlertActivity extends AppCompatActivity {
         dog.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         dog.setPadding(dp(8), dp(8), dp(8), dp(8));
         dog.setBackground(oval(Color.rgb(237, 245, 255)));
-        if(notice==null)card.addView(dog, new LinearLayout.LayoutParams(dp(158), dp(158)));
+        if(notice==null&&roster==null)card.addView(dog, new LinearLayout.LayoutParams(dp(158), dp(158)));
 
         queueCount=label("",12,BLUE,false,Gravity.CENTER);
         card.addView(queueCount,new LinearLayout.LayoutParams(-1,-2));
-        TextView title = label(notice!=null?notice.title:guest!=null?guest.title():approval ? "결재 요청" : "새 메세지 도착", notice!=null?19:guest!=null?23:28, NAVY, true, Gravity.CENTER);
+        TextView title = label(notice!=null?notice.title:roster!=null?"메시지 브리핑":guest!=null?guest.title():approval ? "결재 요청" : "새 메세지 도착", notice!=null||roster!=null?19:guest!=null?23:28, NAVY, true, Gravity.CENTER);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
         titleParams.setMargins(0, dp(5), 0, dp(7));
         if(notice!=null){title.setMaxLines(1);androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(title,12,19,1,android.util.TypedValue.COMPLEX_UNIT_SP);}
@@ -134,14 +135,14 @@ public class MessageAlertActivity extends AppCompatActivity {
                 Color.rgb(112, 128, 149), false, Gravity.CENTER);
         LinearLayout.LayoutParams fromParams = new LinearLayout.LayoutParams(-1, -2);
         fromParams.setMargins(0, 0, 0, dp(16));
-        if(guest==null&&notice==null)card.addView(from, fromParams);
+        if(guest==null&&notice==null&&roster==null)card.addView(from, fromParams);
 
         TextView messageBox = label(notice!=null?notice.body:message, notice!=null?16:18, Color.rgb(38, 58, 86),
                 true, Gravity.CENTER);
         messageBox.setMinHeight(dp(105));
         messageBox.setPadding(dp(18), dp(18), dp(18), dp(18));
         messageBox.setBackground(rounded(Color.rgb(244, 247, 252), 18));
-        card.addView(guest!=null?guest.view(this):messageBox, new LinearLayout.LayoutParams(-1, -2));
+        card.addView(roster!=null?roster.view(this):guest!=null?guest.view(this):messageBox, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);

@@ -15,7 +15,12 @@ window.OMSAutoMessageRetry={
   const menu=document.createElement('details'),summary=document.createElement('summary');summary.textContent='처리 선택';menu.append(summary);
   const choices=document.createElement('div');choices.className='auto-followup-choices';menu.append(choices);
   const labels={external:'다른 방법으로 전송하였음',planned:'전송 예정임',ignored:'무시해도 되는 건임',sent:'발송 완료'};
-  const paint=()=>{const open=['open','planned'].includes(meta.followup);state.textContent=open?(meta.followup==='planned'?'전송 예정 · 1시간마다 알림':'미해결 · 1시간마다 알림'):labels[meta.followup]||'처리 완료';menu.hidden=!open;};
+  const paint=()=>{const open=['open','planned'].includes(meta.followup),pending=['waiting','preparing','sending'].includes(meta.status);state.textContent=open?(pending?'재전송 진행 중':meta.status==='uncertain'?'발송 여부 확인 필요':meta.followup==='planned'?'전송 예정 · 1시간마다 알림':'미해결 · 1시간마다 재전송'):labels[meta.followup]||'처리 완료';menu.hidden=!open||pending;};
+  const retry=document.createElement('button');retry.type='button';retry.textContent='전송 다시 시도';retry.disabled=meta.status!=='failed'||meta.can_retry===false;
+  retry.onclick=async()=>{for(const b of choices.children)b.disabled=true;state.textContent='같은 양식으로 재전송 접수 중…';try{const v=await this.followup(session,meta,'retry');
+   if(v.queued){meta.status='waiting';meta.can_retry=false;menu.open=false;paint();}else state.textContent=v.message||'최신 발송 기록을 확인해주세요.';
+   await onChanged?.();
+  }catch(err){state.textContent=err.message;}finally{for(const b of choices.children)b.disabled=false;retry.disabled=meta.status!=='failed'||meta.can_retry===false;}};choices.append(retry);
   for(const [action,label] of Object.entries(labels).filter(([action])=>action!=='sent')){
    const button=document.createElement('button');button.type='button';button.textContent=label;
    button.onclick=async()=>{for(const b of choices.children)b.disabled=true;state.textContent='저장 중…';try{const v=await this.followup(session,meta,action);meta.followup=v.status;meta.can_retry=false;menu.open=false;paint();await onChanged?.();}catch(err){state.textContent=err.message;}finally{for(const b of choices.children)b.disabled=false;}};choices.append(button);

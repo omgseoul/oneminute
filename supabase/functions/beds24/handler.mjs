@@ -1,6 +1,6 @@
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
 import {createPinCalendar,isPinSentWrite} from './pin-calendar.mjs';
-import {createAutoMessages,includesPin} from './auto-messages.mjs';
+import {createAutoMessages,includesPin,messageLanguage,renderAutoMessage} from './auto-messages.mjs';
 import {createWebCheckin,accessCode,assignedUnit} from './web-checkin.mjs';
 import {createDocumentReader} from './web-checkin-document.mjs';
 import {createTranslation} from './translation.mjs';
@@ -188,7 +188,26 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
      await saveBookings(f.property_id,c,[lb]);
     }
     const result=await rpc('auto_message_followup',{p_token:b.access_token,p_data:input});
-    if(result.status==='external')waitUntil(pinCalendar.drain());return reply(result);
+    if(result.status==='external')waitUntil(pinCalendar.drain());
+    if(result.queued)waitUntil(autoMessages.drain());return reply(result);
+   }
+   if(b.action==='auto_message_booking_template'){
+    // The RPC authorizes the booking's property before any provider reads.
+    const result=await rpc('auto_message_booking_template',{p_token:b.access_token,p_data:d});
+    if(d.action==='queue'){if(result.queued)waitUntil(autoMessages.drain());return reply(result);}
+    if(!result.templates?.length)return reply(result);
+    const c=await credentials(result.property_id),id=positive(d.booking_id);
+    const live=await api('/bookings?id='+id+'&propertyId='+c.beds_property_id+'&includeInfoItems=true',{token:c.secret.token});
+    const booking=live.data?.length===1&&live.data[0];
+    if(!booking||Number(booking.id)!==id||Number(booking.propertyId)!==Number(c.beds_property_id))throw Error('예약정보를 확인하지 못했습니다.');
+    const inv=await api('/properties?id='+c.beds_property_id+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token});
+    const property=inv.data?.find(x=>Number(x.id)===Number(c.beds_property_id)),assigned=property&&assignedUnit(booking,property);
+    const values={'이름':[booking.firstName,booking.lastName].filter(x=>typeof x==='string').join(' ').replace(/[\d\uFF10-\uFF19]/g,'').replace(/\s+/g,' ').trim(),
+     '체크인':booking.arrival,'체크아웃':booking.departure,'객실':assigned?.unit?.name||'','비밀번호':accessCode(booking,assigned,c.password_source||'info:LOCK_PIN')||''};
+    result.templates=result.templates.map(t=>{const language=messageLanguage(booking,t.messages||{}),template=t.messages?.[language];let preview,warning;
+     try{preview=renderAutoMessage(template,values);}catch{preview=template||'';warning='필수 정보가 준비되면 이 양식에 반영해 발송합니다.';}
+     const {messages,...choice}=t;return {...choice,language,preview,warning};});
+    return reply(result);
    }
    if(['auto_message_list','auto_message_save','auto_message_toggle','auto_message_retry'].includes(b.action))return reply(await rpc('auto_message_owner',{p_token:b.access_token,p_action:b.action.slice(13),p_data:d}));
    const a=await owner(b.access_token,'auth',{property_id:d.property_id,request_action:b.action==='booking_detail'?'booking_data':b.action==='pin_external'?'send':b.action}),p=a.property_id;

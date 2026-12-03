@@ -1,0 +1,62 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+const read=f=>fs.readFileSync(f,'utf8');
+(async()=>{const browser=await chromium.launch({headless:true});try{
+ const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  window.setInterval=()=>1;
+  window.session={sessionKind:sessionStorage.getItem('staff')?'employee':'owner',ownerId:sessionStorage.getItem('owner')||'a',employeeId:'staff',propertyId:'p1',accessToken:'test',timezone:'Asia/Seoul'};
+  window.properties=[{property_id:'p1',property_name:'One Minute',is_own:true},{property_id:'p2',property_name:'Seoul Nest',permissions:['missions']},{property_id:'p3',property_name:'Hidden',permissions:['messages']}];
+  window.calls=[];window.pending=[];window.advance=0;const now=Date.now;Date.now=()=>now()+advance;
+  window.omgSupabase={rpc:async(name,args)=>{calls.push({name,args});
+   if(name==='oms_home_display_v3')return{data:{ok:true,layout_sections:['today','menu','cleaning','events','staff'],events:[],branches:[]}};
+   if(name==='list_property_shares')return{data:{ok:true,properties}};
+   if(name==='list_shared_missions'||name==='list_missions')return{data:{ok:true,missions:properties.map(p=>({id:'task-'+p.property_id,title:p.property_name+' 업무',timing:'today',active:true,property_id:p.property_id,property_name:p.property_name,is_own_property:!!p.is_own}))}};
+   if(name==='list_shared_calendar_board'||name==='calendar_event_action'){
+    const ids=args.p_property_ids||['p1'];const data={ok:true,events:ids.map(id=>({id:'event-'+id,title:properties.find(p=>p.property_id===id)?.property_name+' 일정',property_id:id,property_name:properties.find(p=>p.property_id===id)?.property_name,start_at:new Date().toISOString()}))};
+    if(window.holdCalendar)return new Promise(resolve=>pending.push(()=>resolve({data})));return{data};
+   }
+   throw Error('Unexpected RPC '+name);
+  }};
+  window.OMSHomeSnapshot={read:()=>null,write(){},day:()=>''};
+ });
+ const app=read('app.html'),html=app.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+ await page.route('**/*',r=>{const f=new URL(r.request().url()).pathname.slice(1);if(f==='app.html')return r.fulfill({contentType:'text/html',body:html});if(!f.includes('..')&&fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});return r.fulfill({status:204,body:''});});
+ const boot=async()=>{
+  await page.goto('https://omgworks24.com/app.html');await page.evaluate(()=>{document.documentElement.classList.remove('omg-booting');document.getElementById('appShell').classList.add('ready');});
+  for(const f of ['worker-tasks.js','property-selector.js','home-display.js','home-cleaning.js','home-today.js'])await page.addScriptTag({content:read(f)});
+  await page.addScriptTag({content:app.slice(app.indexOf('function escapeWorking('),app.indexOf('(async () => {'))});
+  await page.evaluate(async()=>{
+   window.loadError=null;window.done=0;
+   window.refreshToday=()=>loadTodayOverview(session).then(()=>{done++;},e=>{loadError=e.message;});
+   if(session.sessionKind==='owner')await OMSHomeDisplay.mount(session);
+   OMSHomeToday.mount(session,refreshToday,'One Minute');await refreshToday();
+   document.querySelector('#homeEventsDisplay').hidden=false;
+   const eventPicker=omgPropertySelector.mountMulti({host:document.getElementById('homeEventPicker'),items:[{value:'p1',label:'One Minute'}],title:'Event 지점'});OMSHomeDisplay.keepPickerInView(eventPicker);
+   OMSHomeCleaning.render(document.getElementById('homeCleaning'),[{id:'p1',name:'One Minute',days:[{day:'2026-12-03',count:2}]}],true);
+  });
+ };
+ const btn=page.locator('#homeTodayPicker button'),panel=page.locator('#homeTodayPicker .property-picker-panel'),items=page.locator('#todayOverviewItems');
+ const waitText=text=>page.waitForFunction(text=>document.getElementById('todayOverviewItems').textContent.includes(text),text);
+ await boot();assert.equal(await btn.textContent(),'Today');assert((await items.textContent()).includes('One Minute 일정'));assert((await items.textContent()).includes('One Minute 업무'));assert(!(await items.textContent()).includes('Seoul Nest'));
+ await btn.click();assert.equal(await panel.locator('[data-value]').count(),2,'missions permission is required');
+ await panel.locator('[data-value="p2"]').check();await waitText('Seoul Nest 일정');assert((await items.textContent()).includes('Seoul Nest 업무'));assert(await panel.isVisible(),'multi-select stays open');
+ await panel.locator('[data-value="p1"]').uncheck();await waitText('Seoul Nest 일정');assert(!(await items.textContent()).includes('One Minute'));assert.equal(await items.locator('.oms-mission-property').count(),2,'remote events and To do have branch labels');
+ const before=await page.evaluate(()=>calls.filter(c=>c.name==='list_shared_calendar_board').length);
+ await panel.locator('[data-value="p2"]').uncheck();await waitText('선택한 지점이 없습니다.');assert.equal(await page.evaluate(()=>calls.filter(c=>c.name==='list_shared_calendar_board').length),before,'empty selection never falls back to all branches');
+ await boot();assert((await items.textContent()).includes('선택한 지점이 없습니다.'));await btn.click();await panel.locator('[data-value="p2"]').check();await waitText('Seoul Nest 업무');
+ await boot();assert((await items.textContent()).includes('Seoul Nest 업무'));assert(!(await items.textContent()).includes('One Minute 업무'),'selection survives reload');
+ // An old response must not replace a newly selected branch.
+ await page.evaluate(()=>{holdCalendar=true;refreshToday();});await page.waitForFunction(()=>pending.length===1);
+ await btn.click();await page.evaluate(()=>{holdCalendar=false;});await panel.locator('[data-all]').check();await waitText('One Minute 업무');await page.evaluate(()=>pending.splice(0).forEach(resolve=>resolve()));await page.waitForTimeout(30);assert((await items.textContent()).includes('One Minute 업무'));
+ for(const width of [320,360,412]){
+  await page.setViewportSize({width,height:850});if(!await panel.isVisible())await btn.click();
+  const box=await panel.boundingBox();assert(box.x>=8&&box.x+box.width<=width-8&&box.y>=0&&box.y+box.height<=850);
+  const circles=await page.evaluate(()=>['#homeTodayPicker button','#homeCleaning .home-cleaning-icon','#homeEventPicker button'].map(s=>{const b=document.querySelector(s).getBoundingClientRect();return {width:b.width,height:b.height,x:b.x};}));assert.deepEqual(circles[0],circles[1]);assert.deepEqual(circles[0],circles[2]);
+  await page.screenshot({path:`/tmp/oms-home-summary-today-picker-${width}.png`});await page.keyboard.press('Escape');assert(await panel.isHidden());
+ }
+ await btn.click();await page.locator('#homeEventPicker button').click();assert(await panel.isHidden(),'other icon closes only the dropdown');assert((await items.textContent()).includes('Seoul Nest 업무'));
+ await page.evaluate(()=>{properties=properties.filter(p=>p.property_id!=='p2');advance+=61000;});await page.evaluate(()=>refreshToday());assert.equal(await panel.locator('[data-value="p2"]').count(),0);assert(!(await items.textContent()).includes('Seoul Nest'),'revoked branch disappears');
+ await page.evaluate(()=>sessionStorage.setItem('owner','b'));await boot();assert((await items.textContent()).includes('One Minute 업무'));assert(!(await items.textContent()).includes('Seoul Nest 업무'),'accounts have separate saved choices');
+ await page.evaluate(()=>sessionStorage.setItem('staff','yes'));await boot();await btn.click();assert.equal(await panel.locator('[data-value]').count(),1,'staff stays within their existing task/calendar scope');
+ assert.equal(await page.evaluate(()=>loadError),null);assert.deepEqual(errors,[]);console.log('PASS Today branch picker: authorized options, calendar and To do scope, empty selection, persistence, account isolation, stale requests, revocation and mobile matching circles');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

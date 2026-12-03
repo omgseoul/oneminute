@@ -57,3 +57,7 @@
  #homeSections .today-overview,#homeSections .home-cleaning,#homeSections .home-events{grid-template-columns:32px minmax(0,1fr);column-gap:6px}
  #homeSections .today-overview-label,#homeSections .home-cleaning-icon,#homeSections .home-event-picker .property-picker-button{width:32px;height:32px}
 }
+
+#homeTodayPicker{display:block}
+#homeTodayPicker>.today-overview-label{border:0;font-family:inherit}
+#homeTodayPicker .property-picker-button{font-family:inherit}

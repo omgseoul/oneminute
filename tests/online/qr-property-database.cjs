@@ -1,0 +1,22 @@
+const {setup,id}=require('../bot-briefing/setup.cjs'),fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{
+ const db=await setup();await db.exec(fs.readFileSync('supabase/migrations/038_guest_qr_design.sql','utf8'));
+ const migration=fs.readFileSync('supabase/setup/guest_qr_property_selection.sql','utf8');await db.exec(migration);await db.exec(migration);
+ const own=id(1),shared=id(2),blocked=id(3),owner=id(4),token=id(5);
+ await db.query("insert into properties(id,name,management_number)values($1,'Own',1),($2,'Shared',2),($3,'Blocked',3)",[own,shared,blocked]);
+ await db.query("insert into owners(id,property_id,display_name)values($1,$2,'Owner')",[owner,own]);
+ await db.query("insert into owner_sessions(owner_id,property_id,login_token_hash,token_expires_at)values($1,$2,omg_private.token_hash($3),'infinity')",[owner,own,token]);
+ await db.query("insert into property_share_requests(requester_property_id,target_property_id,requested_permissions,status)values($1,$2,array['property_settings'],'approved'),($1,$3,array['messages'],'approved')",[own,shared,blocked]);
+ const call=async(a,d={},t=token)=>(await db.query('select public.guest_support_rpc($1,$2,$3,null,\'\') v',[a,JSON.stringify(d),t])).rows[0].v;
+ const home=await call('settings');const selected=await call('settings',{property_id:shared});assert.equal(selected.config.property_id,shared);assert.notEqual(selected.config.slug,home.config.slug);assert.deepEqual(selected.accounts,[]);
+ await assert.rejects(()=>call('settings',{property_id:blocked}),/권한/);await assert.rejects(()=>call('settings',{property_id:shared},id(99)),/로그인/);
+ const upload=await call('upload_begin',{property_id:shared,mime:'image/png'});assert(upload.path.startsWith(shared+'/'));
+ await assert.rejects(()=>call('upload_finish',{property_id:own,asset_id:upload.asset_id}),/첨부파일/);
+ await call('upload_finish',{property_id:shared,asset_id:upload.asset_id});
+ const items=[{title:'Shared QR guide',asset_id:upload.asset_id,icon:'01'}];
+ await call('save_settings',{property_id:shared,enabled:true,chat_enabled:true,items});assert.equal((await call('settings',{property_id:shared})).config.items[0].title,items[0].title);assert.equal((await call('settings')).config.items.length,0);
+ await assert.rejects(()=>call('save_settings',{property_id:own,items}),/안내 사진/);
+ await db.query("update property_share_requests set requested_permissions=array['messages'] where requester_property_id=$1 and target_property_id=$2",[own,shared]);
+ for(const a of ['settings','save_settings','upload_begin','upload_finish'])await assert.rejects(()=>call(a,{property_id:shared,mime:'image/png',asset_id:upload.asset_id,items}),/권한/);
+ await db.close();console.log('PASS QR property selection: authorized settings/assets only, own QR unchanged, cross-property assets rejected, revoked permissions rechecked');
+})().catch(e=>{console.error(e);process.exitCode=1;});

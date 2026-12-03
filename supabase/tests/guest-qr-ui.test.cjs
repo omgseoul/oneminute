@@ -15,7 +15,7 @@ const read=f=>fs.readFileSync(f,'utf8'),tick=()=>new Promise(r=>setImmediate(r))
   assert.equal(w.GuestIcons.items.length,50);assert.equal(w.GuestIcons.items[12].label,'휴지');assert.equal(w.GuestIcons.items[48].label,'비상구');d.window.close();
  }
  const d=new JSDOM(read('guest-support-settings.html'),{url:'https://example.test/guest-support-settings.html',runScripts:'outside-only'}),w=d.window;let saved;
- w.omgSession={require:async()=>({sessionKind:'owner',accessToken:'test'})};w.GuestSupport={esc:s=>s,message:()=>{},call:async(a,data)=>{if(a==='save_settings'){saved=data;return{};}return{config:{enabled:true,chat_enabled:true,slug:'test',items:[{title:'Door',asset_id:'asset',icon:'01'}]},assets:[{id:'asset',mime:'image/jpeg'}]};}};
+ w.omgSession={require:async()=>({sessionKind:'owner',accessToken:'test',propertyId:'one'})};w.omgSupabase={rpc:async()=>({data:{ok:true,properties:[{property_id:'one',property_name:'One Minute',is_own:true}]}})};w.GuestSupport={esc:s=>s,message:()=>{},call:async(a,data)=>{if(a==='save_settings'){saved=data;return{};}return{config:{enabled:true,chat_enabled:true,slug:'test',items:[{title:'Door',asset_id:'asset',icon:'01'}]},assets:[{id:'asset',mime:'image/jpeg'}]};}};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};w.HTMLDialogElement.prototype.close=function(){this.open=false};
  w.eval(read('guest-icons.js'));w.eval(read('guest-support-settings.js'));await tick();
  assert.equal(w.document.querySelectorAll('.icon-option').length,50);assert.equal(w.document.getElementById('enabledLabel').textContent,'활성화');

@@ -3,22 +3,32 @@
  document.addEventListener('click',e=>{const b=e.target.closest('.qr-help');if(b){const open=b.getAttribute('aria-expanded')!=='true';closeHelp(b);b.setAttribute('aria-expanded',String(open));document.getElementById(b.getAttribute('aria-controls')).hidden=!open;}else if(!e.target.closest('.qr-help-content'))closeHelp();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHelp();});
  const G=GuestSupport,I=GuestIcons,s=await omgSession.require({allowCompleted:true});if(!s)return;if(s.sessionKind!=='owner'){location.replace('app.html');return;}
- const targetProperty=new URLSearchParams(location.search).get('web_checkin_property')||s.propertyId,shared=!!targetProperty&&targetProperty!==s.propertyId;
+ const {data:shares,error:shareError}=await omgSupabase.rpc('list_property_shares',{p_access_token:s.accessToken});
+ if(shareError||!shares?.ok)throw Error('지점 목록을 불러오지 못했습니다. 다시 열어주세요.');
+ const properties=(shares.properties||[]).filter(p=>p.is_own||(p.permissions||[]).includes('property_settings'));
+ const params=new URLSearchParams(location.search),targetProperty=params.get('property_id')||params.get('web_checkin_property')||s.propertyId;
+ const selected=properties.find(p=>p.property_id===targetProperty);if(!selected)throw Error('이 지점의 QR 설정을 관리할 권한이 없습니다.');
+ let dirty=false,saving=false;const propertySelect=document.getElementById('qrPropertySelect');
+ for(const p of properties)propertySelect.add(new Option(p.property_name,p.property_id));propertySelect.value=targetProperty;
+ propertySelect.onchange=()=>{const next=propertySelect.value;propertySelect.value=targetProperty;if(next===targetProperty)return;if(uploading||saving){G.message('업로드 또는 저장이 끝난 후 지점을 변경해주세요.',true);return;}
+  const move=()=>{const url=new URL(location.href);url.searchParams.delete('web_checkin_property');url.searchParams.set('property_id',next);location.assign(url.href);};
+  if(!dirty){move();return;}const dialog=document.getElementById('qrSwitchDialog');document.getElementById('qrSwitchStay').onclick=()=>dialog.close();document.getElementById('qrSwitchLeave').onclick=()=>{dialog.close();move();};dialog.showModal();
+ };
  let stale=false;
  const current=()=>{const active=omgSession.get?.();return !omgSession.get||active?.accessToken===s.accessToken&&active?.propertyId===s.propertyId;};
- function checkSession(){if(stale||current())return;stale=true;window.WebCheckinSettings?.invalidate();const form=document.getElementById('settings');form.hidden=true;form.inert=true;document.getElementById('webCheckinReservations').replaceChildren();document.querySelector('.web-checkin-dialog')?.close();G.message('로그인 지점이 변경되어 설정을 다시 불러옵니다…');const next=new URL(location.href),active=omgSession.get?.();if(active?.propertyId){next.searchParams.set('web_checkin_property',active.propertyId);if(next.href===location.href)location.reload();else location.replace(next.href);}else location.reload();}
+ function checkSession(){if(stale||current())return;stale=true;window.WebCheckinSettings?.invalidate();const form=document.getElementById('settings');form.hidden=true;form.inert=true;document.getElementById('webCheckinReservations').replaceChildren();document.querySelector('.web-checkin-dialog')?.close();G.message('로그인 지점이 변경되어 설정을 다시 불러옵니다…');const next=new URL(location.href),active=omgSession.get?.();if(active?.propertyId){next.searchParams.delete('web_checkin_property');next.searchParams.set('property_id',active.propertyId);if(next.href===location.href)location.reload();else location.replace(next.href);}else location.reload();}
  for(const event of ['storage','omg:session-changed','pageshow'])window.addEventListener(event,checkSession);
  const assertCurrent=()=>{checkSession();if(stale)throw Error('로그인 지점이 변경되었습니다.');};
- const auth={access_token:s.accessToken},call=async(a,d={})=>{assertCurrent();const result=await G.call(a,d,auth);assertCurrent();if(result.config?.property_id&&s.propertyId&&result.config.property_id!==s.propertyId)throw Error('설정 지점이 일치하지 않습니다. 화면을 다시 열어주세요.');return result;};let state=shared?{config:{items:[],enabled:false,chat_enabled:false},assets:[]}:await call('settings'),items=state.config.items.map(x=>({...x})),uploading=0,selectedItem=null;
+ const auth={access_token:s.accessToken},call=async(a,d={})=>{assertCurrent();const result=await G.call(a,{...d,property_id:targetProperty},auth);assertCurrent();if(result.config?.property_id&&s.propertyId&&result.config.property_id!==targetProperty)throw Error('설정 지점이 일치하지 않습니다. 화면을 다시 열어주세요.');return result;};let state=await call('settings'),items=state.config.items.map(x=>({...x})),uploading=0,selectedItem=null;
  const form=document.getElementById('settings'),list=document.getElementById('items'),picker=document.getElementById('iconPicker'),enabled=document.getElementById('enabled');form.hidden=false;
- document.getElementById('qrPropertyName').textContent=shared?'선택 지점 확인 중…':s.propertyName||'현재 지점';
- if(shared){document.querySelector('h1').textContent='웹체크인 설정 (게스트용)';document.querySelector('.qr-intro').textContent='선택 지점의 예약 연동 · 웹체크인 테스트';for(const el of document.querySelectorAll('.qr-enable-row,.default-item:not(.web-checkin-config),#items,#add'))el.hidden=true;document.getElementById('qr').closest('.card').hidden=true;document.getElementById('save').textContent='웹체크인 설정 저장';}
- const webState=await window.WebCheckinSettings?.mount(s.accessToken,targetProperty,shared?'':s.propertyName);assertCurrent();if(webState?.property_name)document.getElementById('qrPropertyName').textContent=webState.property_name;
+ document.getElementById('qrPropertyName').textContent=selected.property_name;
+ const webState=await window.WebCheckinSettings?.mount(s.accessToken,targetProperty,selected.property_name);assertCurrent();if(webState?.property_name)document.getElementById('qrPropertyName').textContent=webState.property_name;
+ form.addEventListener('input',()=>dirty=true);form.addEventListener('change',()=>dirty=true);propertySelect.disabled=false;
 
  enabled.checked=state.config.enabled;document.getElementById('chatEnabled').checked=state.config.chat_enabled;document.getElementById('chatIcon').innerHTML=I.svg('chat');
  enabled.onchange=()=>document.getElementById('enabledLabel').textContent=enabled.checked?'활성화':'비활성화';enabled.onchange();
  const closePicker=()=>{if(history.state?.qrIcons)history.back();else picker.close();};document.getElementById('closeIcons').onclick=closePicker;picker.addEventListener('cancel',e=>{e.preventDefault();closePicker();});window.addEventListener('popstate',()=>picker.open&&picker.close());
- function chooseIcon(id){if(selectedItem){selectedItem.icon=id;renderItems();}closePicker();}
+ function chooseIcon(id){if(selectedItem){dirty=true;selectedItem.icon=id;renderItems();}closePicker();}
  document.getElementById('noIcon').onclick=()=>chooseIcon(null);
  I.items.forEach(i=>{const b=document.createElement('button');b.type='button';b.className='icon-option';b.dataset.icon=i.id;b.innerHTML=I.svg(i.id)+'<small>'+i.id+'</small><span>'+G.esc(i.label)+'</span>';b.onclick=()=>chooseIcon(i.id);document.getElementById('iconOptions').append(b);});
  function renderItems(){list.replaceChildren();document.getElementById('itemCount').textContent=items.length+' / 9';document.getElementById('add').disabled=items.length>=9;
@@ -26,16 +36,15 @@
    const el=document.createElement('section');el.className='item-editor';const asset=state.assets.find(a=>a.id===item.asset_id),icon=I.svg(item.icon);
    el.innerHTML=`<div class="row between"><b class="item-number">항목 ${index+1}</b><button type="button" class="delete-item" aria-label="항목 ${index+1} 삭제">삭제</button></div><label class="field">메뉴 이름 설정<input maxlength="60" placeholder="예: 도어락 사용법" value="${G.esc(item.title)}" required></label><div class="item-actions"><button type="button" class="btn select-icon">${icon}<span>이모지 설정</span></button><label class="btn attach-file">${asset?'변경':'결과 사진 첨부'}<input type="file" accept="image/*,application/pdf" hidden aria-label="결과 사진 첨부"></label></div>${asset?'<button type="button" class="asset-preview">첨부 '+(asset.mime==='application/pdf'?'PDF':'사진')+' 보기 <span>↗</span></button>':''}`;
    el.querySelector('input[maxlength]').oninput=e=>item.title=e.target.value;
-   el.querySelector('.delete-item').onclick=()=>{items.splice(index,1);renderItems();};
+   el.querySelector('.delete-item').onclick=()=>{dirty=true;items.splice(index,1);renderItems();};
    el.querySelector('.select-icon').onclick=()=>{selectedItem=item;document.querySelectorAll('.icon-option').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.icon===item.icon)));picker.showModal();history.pushState({...history.state,qrIcons:true},'');};
    if(asset)el.querySelector('.asset-preview').onclick=()=>G.viewer(asset,item.title);
-   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;assertCurrent();uploading++;document.getElementById('save').disabled=true;G.message('파일을 올리고 있습니다…');try{const prepared=await G.photo(f),v=await G.call('upload',{},auth,prepared);assertCurrent();item.asset_id=v.asset_id;state.assets.push(...v.assets);renderItems();G.message('첨부했습니다. 안내 설정 저장을 눌러주세요.');}catch(err){G.message(err.message,true);}finally{uploading--;document.getElementById('save').disabled=!!uploading;}};
+   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;assertCurrent();uploading++;document.getElementById('save').disabled=true;G.message('파일을 올리고 있습니다…');try{const prepared=await G.photo(f),v=await G.call('upload',{property_id:targetProperty},auth,prepared);assertCurrent();dirty=true;item.asset_id=v.asset_id;state.assets.push(...v.assets);renderItems();G.message('첨부했습니다. 안내 설정 저장을 눌러주세요.');}catch(err){G.message(err.message,true);}finally{uploading--;document.getElementById('save').disabled=!!uploading;}};
    list.append(el);
   });
  }
- renderItems();document.getElementById('add').onclick=()=>{if(items.length>=9)return;items.push({title:'',asset_id:null,icon:null});renderItems();list.lastChild.querySelector('input').focus();};
- form.onsubmit=async e=>{e.preventDefault();if(uploading)return;const btn=document.getElementById('save');btn.disabled=true;try{if(items.some(i=>!i.asset_id))throw new Error('각 안내 항목에 파일을 첨부해주세요.');if(!shared)await call('save_settings',{enabled:enabled.checked,chat_enabled:document.getElementById('chatEnabled').checked,items});await window.WebCheckinSettings?.save();G.message(shared?'웹체크인 설정을 저장했습니다.':'안내 설정을 저장했습니다.');}catch(err){G.message(err.message,true);}finally{btn.disabled=false;}};
- if(shared){G.message('');return;}
+ renderItems();document.getElementById('add').onclick=()=>{if(items.length>=9)return;dirty=true;items.push({title:'',asset_id:null,icon:null});renderItems();list.lastChild.querySelector('input').focus();};
+ form.onsubmit=async e=>{e.preventDefault();if(uploading||saving)return;saving=true;const btn=document.getElementById('save');btn.disabled=true;try{if(items.some(i=>!i.asset_id))throw new Error('각 안내 항목에 파일을 첨부해주세요.');await call('save_settings',{enabled:enabled.checked,chat_enabled:document.getElementById('chatEnabled').checked,items});await window.WebCheckinSettings?.save();dirty=false;G.message('안내 설정을 저장했습니다.');}catch(err){G.message(err.message,true);}finally{saving=false;btn.disabled=false;}};
  const url=new URL('guest.html',location.href);url.searchParams.set('p',state.config.slug);document.getElementById('url').value=url.href;document.getElementById('preview').href=url.href;
  if(typeof qrcode==='function'){
   const qr=qrcode(0,'M');qr.addData(url.href);qr.make();
@@ -50,7 +59,7 @@
   async function downloadThroughBrowser(){assertCurrent();
    downloadStatus.textContent='QR 다운로드를 준비하고 있습니다…';
    if(!downloadUrl||Date.now()>downloadExpires){
-    const uploaded=await G.call('upload',{},auth,file),asset=uploaded.assets?.find(a=>a.id===uploaded.asset_id);
+    const uploaded=await G.call('upload',{property_id:targetProperty},auth,file),asset=uploaded.assets?.find(a=>a.id===uploaded.asset_id);
     if(!asset?.url)throw new Error('QR 다운로드 주소를 만들지 못했습니다. 다시 눌러주세요.');
     assertCurrent();const link=new URL(asset.url);link.searchParams.set('download',file.name);downloadUrl=link.href;downloadExpires=Date.now()+10*60*1000;
    }

@@ -207,13 +207,6 @@
     if (!staff || !events || session.sessionKind !== 'owner') return;
     const pickerHost = byId('homeEventPicker'), parent = byId('homeSections');
     const panels = Object.fromEntries(Object.entries(sectionIds).map(([key,id]) => [key,byId(id)]));
-    const eventToggle = byId('homeEventsToggle');
-    if (eventToggle) eventToggle.onclick = () => {
-      const expanded = eventToggle.getAttribute('aria-expanded') !== 'true';
-      eventToggle.setAttribute('aria-expanded', String(expanded));
-      eventToggle.setAttribute('aria-label', 'Event log ' + (expanded ? '접기' : '펼치기'));
-      events.classList.toggle('is-expanded', expanded);
-    };
     function applyLayout(data) {
       const order = layoutOrder(data);
       for (const [key,panel] of Object.entries(panels)) if (panel) panel.hidden = !order.includes(key);

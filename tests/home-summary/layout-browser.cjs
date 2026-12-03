@@ -44,7 +44,13 @@ const read=f=>fs.readFileSync(f,'utf8');
  const ids={events:'homeEventsDisplay',today:'todayOverview',cleaning:'homeCleaning',staff:'homeStaffDisplay',menu:'mainMenu'};
  const actual=()=>page.locator('#homeSections > *').evaluateAll(nodes=>nodes.filter(x=>!x.hidden&&x.id!=='workingSection').map(x=>x.id));
  assert.deepEqual(await actual(),order.map(k=>ids[k]),'every section including menu moves in the checked order');
- const list=page.locator('#homeEventsList');assert.equal((await list.boundingBox()).height,52);await page.locator('#homeEventsToggle').click();assert((await list.boundingBox()).height>52);await page.locator('#homeEventsToggle').click();assert.equal((await list.boundingBox()).height,52);
+ const list=page.locator('#homeEventsList');
+ assert.equal(await page.locator('#homeEventsToggle').count(),0,'Event uses scrolling without an expand arrow');
+ assert.equal((await list.boundingBox()).height,52);
+ await list.hover();await page.mouse.wheel(0,140);await page.waitForFunction(()=>document.getElementById('homeEventsList').scrollTop>0);
+ assert.equal((await list.boundingBox()).height,52,'scrolling keeps the two-row height');
+ assert.equal(await list.evaluate(el=>getComputedStyle(el).scrollbarColor),await page.locator('#todayOverviewItems').evaluate(el=>getComputedStyle(el).scrollbarColor),'same scrollbar styling as Today');
+ await list.evaluate(el=>el.scrollTop=0);
  await page.evaluate(()=>{layoutOverride=['today','menu','cleaning','events','staff'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.querySelector('#homeSections').firstElementChild.id==='todayOverview');
  for(const width of [320,360,412,716]){
   await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));

@@ -6,7 +6,9 @@
 .home-event-picker .home-cleaning-icon,.home-event-picker .property-picker-button{display:grid;place-items:center;width:39px;height:39px;min-width:0;padding:0;border:0;border-radius:50%;box-shadow:none;background:#eaf3ff;color:#183153;line-height:1;font-size:10px;font-weight:700;cursor:pointer}
 .home-event-picker .property-picker-button::after{content:none}
 .home-event-picker .home-event-dropdown{position:fixed;inset:auto;box-sizing:border-box;margin:0;padding:8px;border:1px solid #dce6f2;border-radius:14px;background:#fff;opacity:1;color:#183153;z-index:1000;isolation:isolate;overflow:auto}
-.home-events-list{min-width:0;height:52px;overflow:auto;color:#7b8799;font-size:11px;overscroll-behavior:contain;scrollbar-width:thin}
+.home-events-list{min-width:0;height:52px;overflow-y:auto;overflow-x:hidden;color:#7b8799;font-size:11px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c7d6e7 transparent;-webkit-overflow-scrolling:touch}
+.home-events-list::-webkit-scrollbar{width:3px}
+.home-events-list::-webkit-scrollbar-thumb{background:#c7d6e7;border-radius:3px}
 .home-events-list a{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 2.9em minmax(0,1.4fr) 6.15em 13px 34px;align-items:center;gap:4px;height:26px;color:#183153;text-decoration:none}
 .home-event-property,.home-event-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-event-property{font-weight:700}
@@ -43,13 +45,11 @@
 #homeSections .home-cleaning.is-single{justify-content:normal}
 #homeSections .home-cleaning.is-single .home-cleaning-icon svg,#homeSections .home-cleaning.is-single .property-picker-button svg{width:27px;height:27px}
 #homeSections .home-cleaning-inline{justify-content:flex-start;gap:8px;min-width:0;font-size:11px}
-.home-events-content{position:relative;min-width:0;padding-right:17px}
+.home-events-content{min-width:0}
 .home-disclosure{display:grid;place-items:center;flex:none;width:26px;height:30px;padding:0;border:0;background:transparent;color:#183153;font-size:25px;line-height:1;cursor:pointer}
 .home-disclosure[aria-expanded=true]{transform:rotate(90deg)}
 .home-disclosure:disabled{opacity:.35;cursor:default}
 .home-disclosure:focus-visible{outline:2px solid #2467bd;border-radius:6px}
-#homeEventsToggle{position:absolute;right:-6px;top:11px;width:22px}
-.home-events.is-expanded .home-events-list{height:auto;max-height:260px}
 .home-section-option{display:flex;align-items:center;gap:6px}
 .home-section-option>label{flex:1;min-width:0}
 #homeDisplayForm label small{font-size:11px;color:#6d7b90}

@@ -1,8 +1,8 @@
 {
   "package_name": "com.omgworks.focusgate",
-  "version_code": 6,
-  "version_name": "0.1.5",
+  "version_code": 7,
+  "version_name": "0.1.6",
   "min_sdk": 26,
-  "apk_url": "https://omgworks24.com/downloads/FocusGate-0.1.5.apk",
-  "sha256": "0031800dc50cee678e4c9392bd72e446eae5cec01c3bf78fd69c3b9b46025f52"
+  "apk_url": "https://omgworks24.com/downloads/FocusGate-0.1.6.apk",
+  "sha256": "f593a0a8dbe35fd618f5b1cf4d9b05971097276f585674058d05a7c4b2dc7111"
 }

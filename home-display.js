@@ -11,7 +11,7 @@
   };
   const byId = id => document.getElementById(id);
   async function request(session, preference, feed = false, propertyIds = null) {
-    const {data, error} = await omgSupabase.rpc('oms_home_display_v2', {
+    const {data, error} = await omgSupabase.rpc('oms_home_display_v3', {
       p_access_token: session.accessToken,
       p_preferences: preference || null,
       p_feed: feed,
@@ -19,6 +19,14 @@
     });
     if (error || !data?.ok) throw Error(data?.message || '홈화면 정보를 불러오지 못했습니다.');
     return data;
+  }
+
+  const sectionIds = {today:'todayOverview', menu:'mainMenu', cleaning:'homeCleaning', events:'homeEventsDisplay', staff:'homeStaffDisplay'};
+  function layoutOrder(data) {
+    const legacy = [...(data.today_visible === false ? [] : ['today']), 'menu', 'cleaning', ...(data.sections || ['staff'])];
+    const order = [...new Set((data.layout_sections || legacy).filter(key => key in sectionIds))];
+    if (!order.includes('menu')) order.unshift('menu');
+    return order;
   }
 
   async function settings(form) {
@@ -30,10 +38,16 @@
     const sectionFields = [...form.querySelectorAll('[data-home-section]')];
     const categoryFields = byId('homeEventCategories');
     const status = byId('homeDisplayStatus');
-    const today = byId('homeTodayVisible'), help = byId('homeTodayHelp'), description = byId('homeTodayDescription');
+    const help = byId('homeTodayHelp'), description = byId('homeTodayDescription');
     help.onclick = () => {
       description.hidden = !description.hidden;
       help.setAttribute('aria-expanded', String(!description.hidden));
+    };
+    const eventToggle = byId('homeEventSettingsToggle');
+    let eventExpanded = false;
+    eventToggle.onclick = () => {
+      eventExpanded = !eventExpanded;
+      render();
     };
     let order = [];
     for (const [key, label] of Object.entries(categoryLabels)) {
@@ -50,7 +64,11 @@
         input.checked = index >= 0;
         input.closest('label').querySelector('output').textContent = index < 0 ? '' : String(index + 1);
       }
-      categoryFields.hidden = !order.includes('events');
+      eventToggle.disabled = !order.includes('events');
+      if (eventToggle.disabled) eventExpanded = false;
+      categoryFields.hidden = !eventExpanded;
+      eventToggle.setAttribute('aria-expanded', String(eventExpanded));
+      eventToggle.setAttribute('aria-label', 'Event log 항목 ' + (eventExpanded ? '접기' : '펼치기'));
     }
     for (const input of sectionFields) input.onchange = () => {
       order = order.filter(key => key !== input.value);
@@ -58,17 +76,21 @@
       render();
     };
     const data = await request(session);
-    order = data.sections;
-    today.checked = data.today_visible !== false;
+    order = layoutOrder(data);
     for (const input of categoryFields.querySelectorAll('input')) input.checked = data.categories.includes(input.value);
     render();
     form.hidden = false;
     form.onsubmit = async event => {
       event.preventDefault();
+      if (!order.includes('menu')) {
+        status.textContent = '기본메뉴는 반드시 선택해주세요.';
+        form.querySelector('[value="menu"]').focus();
+        return;
+      }
       const button = form.querySelector('button[type=submit]');
       button.disabled = true;
       try {
-        await request(session, {sections:order, today_visible:today.checked, categories:[...categoryFields.querySelectorAll('input:checked')].map(input => input.value)});
+        await request(session, {layout_sections:order, categories:[...categoryFields.querySelectorAll('input:checked')].map(input => input.value)});
         status.textContent = '저장했습니다.';
       } catch (error) { status.textContent = error.message; }
       finally { button.disabled = false; }
@@ -183,7 +205,29 @@
   async function mount(session) {
     const staff = byId('homeStaffDisplay'), events = byId('homeEventsDisplay'), list = byId('homeEventsList');
     if (!staff || !events || session.sessionKind !== 'owner') return;
-    const today = byId('todayOverview'), pickerHost = byId('homeEventPicker');
+    const pickerHost = byId('homeEventPicker'), parent = byId('homeSections');
+    const panels = Object.fromEntries(Object.entries(sectionIds).map(([key,id]) => [key,byId(id)]));
+    const eventToggle = byId('homeEventsToggle');
+    if (eventToggle) eventToggle.onclick = () => {
+      const expanded = eventToggle.getAttribute('aria-expanded') !== 'true';
+      eventToggle.setAttribute('aria-expanded', String(expanded));
+      eventToggle.setAttribute('aria-label', 'Event log ' + (expanded ? '접기' : '펼치기'));
+      events.classList.toggle('is-expanded', expanded);
+    };
+    function applyLayout(data) {
+      const order = layoutOrder(data);
+      for (const [key,panel] of Object.entries(panels)) if (panel) panel.hidden = !order.includes(key);
+      if (!parent) return;
+      const desired = [...order, ...Object.keys(panels).filter(key => !order.includes(key))].map(key => panels[key]).filter(Boolean);
+      const current = [...parent.children].filter(node => Object.values(panels).includes(node));
+      if (desired.some((panel,index) => panel !== current[index])) {
+        const anchor = byId('workingSection');
+        for (const panel of desired) parent.insertBefore(panel, anchor);
+      }
+    }
+    const snapshot = window.OMSHomeSnapshot;
+    const savedLayout = snapshot?.read('homeLayout');
+    if (savedLayout) applyLayout(savedLayout);
     const selectionKey = 'oms:home-event-branches:' + (session.ownerId || '') + ':' + (session.propertyId || '');
     let selected = null;
     try {
@@ -225,15 +269,9 @@
       busy = true;
       try {
         const data = await request(session, null, true, selected);
-        if (today) today.hidden = data.today_visible === false;
+        applyLayout(data);
+        snapshot?.write('homeLayout', {layout_sections:layoutOrder(data)});
         renderPicker(data.branches, data.property_id);
-        const panels = {staff, events};
-        const parent = staff.parentElement;
-        const currentOrder = [...parent.children].filter(node => node === staff || node === events);
-        const desiredOrder = [...data.sections, ...Object.keys(panels).filter(key => !data.sections.includes(key))].map(key => panels[key]);
-        if (desiredOrder.some((panel,index) => panel !== currentOrder[index])) parent.append(...desiredOrder);
-        staff.hidden = !data.sections.includes('staff');
-        events.hidden = !data.sections.includes('events');
         if (events.hidden) picker?.close();
         const next = JSON.stringify(data.events);
         if (next === signature) return;

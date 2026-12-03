@@ -3,7 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
  const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
   window.setInterval=()=>1;window.omgSession={require:async()=>({sessionKind:'owner',ownerId:'owner',propertyId:'home',accessToken:'fixture'})};window.OMG_SUPABASE={url:'https://fixture',publishableKey:'fixture'};
-  window.fetch=async(u,o)=>{const {action}=JSON.parse(o.body);let v={ok:true};
+  window.translationCalls=[];window.sendCalls=[];window.fetch=async(u,o)=>{const {action,data}=JSON.parse(o.body);let v={ok:true};if(action==='translate'){window.translationCalls.push(data);v={ok:true,text:'번역한 답변 <b>원문 유지</b>',target:'ko'};}if(action==='send')window.sendCalls.push(data);
    if(['settings','guest_settings'].includes(action))v={...v,property_id:'home',property_name:'Seoul nest',timezone:'Asia/Seoul',branches:[{id:'home',name:'Seoul nest'}],properties:[],beds_property_id:100};
    if(['thread','sync_messages'].includes(action))v={...v,booking:{guest_name:'Guest',room_name:'202',arrival:'2026-12-01',departure:'2026-12-03',channel:'Booking.com'},messages:[
     {id:1,source:'host',sender_kind:'ai',body:'You’re welcome! We look forward to welcoming you. Have a lovely day!',sent_at:'2026-12-01T00:00:00Z'},
@@ -23,6 +23,17 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   await page.goto('https://omgworks24.com/'+file+'#thread/10?property=home');await page.locator('[data-message="1"]').waitFor();
   for(const [id,label] of [[1,'숙소 AI'],[2,'게스트'],[3,'숙소 직원'],[4,'숙소 직원 · AI 초안'],[5,'숙소 미확인'],[6,'숙소 미확인'],[7,'숙소 관리자'],[8,'숙소 관리자 · AI 초안']])assert((await page.locator(`[data-message="${id}"] .message-meta small`).textContent()).startsWith(label+' · '));
   assert.equal(await page.locator('.message-meta img').count(),0);assert.equal(await page.locator('.sent-original').count(),1);assert.equal(await page.locator('[data-message="2"] [data-translate]').count(),1);
+  assert.equal(await page.locator('#threadMessages [data-translate]').count(),8,'all guest, staff, owner and AI replies have the same translation button');
+  assert.equal(await page.evaluate(()=>window.translationCalls.length),0,'sent replies are not translated automatically');
+  for(const id of [1,3,4,7,8]){
+   const card=page.locator(`[data-message="${id}"]`),body=await card.textContent();
+   await card.locator('[data-translate]').click();await card.locator('.translation-result:not([hidden])').waitFor();
+   assert((await card.locator('.translation-result').textContent()).includes('한국어 · 번역한 답변 <b>원문 유지</b>'));
+   assert.equal(await card.locator('.translation-result b').count(),0,'translation is escaped text');
+   assert.equal((await page.evaluate(()=>window.translationCalls.at(-1))).message_id,id);
+   assert((await card.textContent()).startsWith(body),'original reply remains unchanged above the translation');
+  }
+  assert.equal(await page.evaluate(()=>window.sendCalls.length),0,'reading a translated reply never sends a message');
   assert.equal(await page.locator('#threadMessages .message').first().getAttribute('data-message'),'1','newest message remains first');
   for(const width of [320,360,412]){await page.setViewportSize({width,height:850});await page.locator('#threadMessages').scrollIntoViewIfNeeded();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`/tmp/online-sender-${file}-${width}.png`});}
  }

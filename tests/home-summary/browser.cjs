@@ -48,6 +48,7 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(()=>sessionStorage.setItem('fixture-account','other'));await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.mission,'—');assert(ready.today.includes('불러오는 중'));assert.notEqual(ready.display,'grid');
  // The ready snapshot precedes the entry transition's animation frame.
  await page.locator('#messageMenu').waitFor({state:'visible'});
+ await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().map(animation=>animation.finished.catch(()=>{})));});
  for(const width of [320,360,390,412]){
   await page.setViewportSize({width,height:850});
   const baseline=await page.evaluate(()=>{

@@ -30,3 +30,30 @@
   grid-template-columns:minmax(0,1fr) 4.15em 3.1em minmax(0,1.4fr) 29px 34px;
 }
 .home-event-reply-channel{white-space:nowrap}
+
+/* The three home summaries share one icon column and content start. */
+#homeSections{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+#homeSections>#workingSection{display:contents!important}
+#homeSections>[hidden]{display:none!important}
+#homeSections .today-overview,#homeSections .home-cleaning,#homeSections .home-events{display:grid;grid-template-columns:39px minmax(0,1fr);align-items:center;column-gap:8px;margin:0 3px;padding:0;min-height:52px}
+#homeSections .today-overview-meta{display:block;position:relative}
+#homeSections .today-overview-label{display:grid;place-items:center;width:39px;height:39px;padding:0;border-radius:50%;background:#eaf3ff;color:#183153;font-size:10px;font-weight:700;line-height:1}
+#todayOverviewDate{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#homeSections .home-cleaning-icon,#homeSections .home-event-picker .property-picker-button{width:39px;height:39px;transform:none}
+#homeSections .home-cleaning.is-single{justify-content:normal}
+#homeSections .home-cleaning.is-single .home-cleaning-icon svg,#homeSections .home-cleaning.is-single .property-picker-button svg{width:27px;height:27px}
+#homeSections .home-cleaning-inline{justify-content:flex-start;gap:8px;min-width:0;font-size:11px}
+.home-events-content{position:relative;min-width:0;padding-right:17px}
+.home-disclosure{display:grid;place-items:center;flex:none;width:26px;height:30px;padding:0;border:0;background:transparent;color:#183153;font-size:25px;line-height:1;cursor:pointer}
+.home-disclosure[aria-expanded=true]{transform:rotate(90deg)}
+.home-disclosure:disabled{opacity:.35;cursor:default}
+.home-disclosure:focus-visible{outline:2px solid #2467bd;border-radius:6px}
+#homeEventsToggle{position:absolute;right:-6px;top:11px;width:22px}
+.home-events.is-expanded .home-events-list{height:auto;max-height:260px}
+.home-section-option{display:flex;align-items:center;gap:6px}
+.home-section-option>label{flex:1;min-width:0}
+#homeDisplayForm label small{font-size:11px;color:#6d7b90}
+@media(max-width:350px){
+ #homeSections .today-overview,#homeSections .home-cleaning,#homeSections .home-events{grid-template-columns:32px minmax(0,1fr);column-gap:6px}
+ #homeSections .today-overview-label,#homeSections .home-cleaning-icon,#homeSections .home-event-picker .property-picker-button{width:32px;height:32px}
+}

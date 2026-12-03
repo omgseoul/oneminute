@@ -2,17 +2,19 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>홈화면 설정 · OMS</title>
 <link rel="stylesheet" href="guest-support.css"><link rel="stylesheet" href="top-layout.css?v=20261111-compact-alignment">
-<link rel="stylesheet" href="home-display.css?v=20261127-event-grid"></head><body>
+<link rel="stylesheet" href="home-display.css?v=20261203-home-sections"></head><body>
 <main><div class="top"><a class="back" href="owner-settings.html">‹ Property 설정</a></div><h1>홈화면 설정</h1>
 <section class="card"><form id="homeDisplayForm" hidden>
-<p class="help">근무 현황과 Event log는 체크한 순서대로 표시합니다.</p>
-<div class="home-today-option"><label><input id="homeTodayVisible" type="checkbox">Today</label><button type="button" id="homeTodayHelp" aria-label="Today 도움말" aria-controls="homeTodayDescription" aria-expanded="false">?</button></div>
-<p class="help" id="homeTodayDescription" hidden>홈 로고 바로 아래 두 줄에 오늘 일정과 To do를 표시합니다.</p>
-<label><input type="checkbox" data-home-section value="staff">직원 근무 현황<output></output></label>
-<label><input type="checkbox" data-home-section value="events">Event log<output></output></label>
+<p class="help">체크한 순서대로 홈화면에 표시합니다. 순서를 바꾸려면 체크를 해제한 뒤 원하는 순서로 다시 선택하세요. 기본메뉴는 필수입니다.</p>
+<div class="home-section-option"><label><input id="homeTodayVisible" type="checkbox" data-home-section value="today">Today<output></output></label><button type="button" id="homeTodayHelp" aria-label="Today 도움말" aria-controls="homeTodayDescription" aria-expanded="false">?</button></div>
+<p class="help" id="homeTodayDescription" hidden>오늘 일정과 To do를 두 줄로 표시합니다.</p>
+<label><input type="checkbox" data-home-section value="menu" checked required>기본메뉴 <small>필수</small><output></output></label>
+<label><input type="checkbox" data-home-section value="cleaning">청소일정<output></output></label>
+<div class="home-section-option"><label><input type="checkbox" data-home-section value="events">Event log<output></output></label><button type="button" id="homeEventSettingsToggle" class="home-disclosure" aria-label="Event log 항목 펼치기" aria-controls="homeEventCategories" aria-expanded="false">›</button></div>
 <fieldset id="homeEventCategories" hidden><legend>표시할 이벤트</legend></fieldset>
+<label><input type="checkbox" data-home-section value="staff">직원근무현황<output></output></label>
 <button type="submit" class="btn primary wide">설정 저장</button>
 </form><p id="homeDisplayStatus" role="status"></p></section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js?v=20261116-egress"></script><script src="supabase-client.js"></script><script src="home-display.js?v=20261127-event-grid"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js?v=20261116-egress"></script><script src="supabase-client.js"></script><script src="home-display.js?v=20261203-home-sections"></script>
 </body></html>

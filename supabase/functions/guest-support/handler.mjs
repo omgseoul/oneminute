@@ -59,10 +59,10 @@ export function createGuestSupportHandler({env,fetcher=fetch,cryptoApi=crypto,wa
     const bytes=new Uint8Array(await file.arrayBuffer());
     const mime=bytes[0]===255&&bytes[1]===216&&bytes[2]===255?'image/jpeg':bytes.slice(0,8).join(',')==='137,80,78,71,13,10,26,10'?'image/png':new TextDecoder().decode(bytes.slice(0,4))==='RIFF'&&new TextDecoder().decode(bytes.slice(8,12))==='WEBP'?'image/webp':new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'?'application/pdf':null;
     if(!mime||(data.room_id&&mime==='application/pdf'))throw new Error('사진은 JPG·PNG·WEBP, 안내파일은 PDF도 가능합니다.');
-    const asset=await rpc('upload_begin',{room_id:data.room_id||null,mime},token,guest);
+    const asset=await rpc('upload_begin',{room_id:data.room_id||null,mime,property_id:data.property_id||null},token,guest);
     const stored=await fetcher(base()+'/storage/v1/object/guest-support/'+asset.path,{method:'POST',headers:{...headers(),'Content-Type':mime},body:bytes,signal:AbortSignal.timeout(25000)});
     if(!stored.ok)throw new Error('사진 업로드에 실패했습니다. 다시 선택해주세요.');
-    await rpc('upload_finish',{room_id:data.room_id||null,asset_id:asset.asset_id},token,guest);
+    await rpc('upload_finish',{room_id:data.room_id||null,asset_id:asset.asset_id,property_id:data.property_id||null},token,guest);
     return reply(await sign({ok:true,asset_id:asset.asset_id,assets:[{id:asset.asset_id,path:asset.path,mime}]}));
    }
    if(!ACTIONS.has(action))return reply({ok:false,message:'지원하지 않는 요청입니다.'},400);

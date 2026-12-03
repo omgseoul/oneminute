@@ -7,6 +7,15 @@ import {createTranslation} from './translation.mjs';
 import {buildRequest,validateAnswer} from '../guest-ai/handler.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE='https://beds24.com/api/v2';
+export function draftFailureReason(error,stage,httpStatus){
+ const reasons={invalid_output:'AI 응답에 필수 답변·질문 구분 항목이 없거나 형식이 잘못되었습니다.',invalid_source:'AI가 등록되지 않은 참고 항목을 인용했거나 질문별 근거 형식이 잘못되었습니다.',ungrounded_answer:'답변을 뒷받침하는 매뉴얼 근거가 없어 발송을 중단했습니다.',unsupported_answer:'직원 확인이 필요한 질문을 자동답변하려 해 발송을 중단했습니다.',unread_attachment:'첨부파일 확인이 필요해 자동답변을 중단했습니다.',invalid_alert_kind:'직원 전달 구분 값이 올바르지 않습니다.',incomplete:'AI 답변 생성이 완료되지 않았습니다.'};
+ if(httpStatus)return `AI 서비스 요청 실패 (HTTP ${httpStatus}) · 직접 답변해주세요.`;
+ if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'AI 응답 대기 시간 초과 · 직접 답변해주세요.';
+ if(reasons[error?.message])return reasons[error.message];
+ if(stage==='parse'||stage==='response')return 'AI 응답을 정해진 형식으로 읽을 수 없습니다. · 직접 답변해주세요.';
+ if(stage==='request')return 'AI 서비스 연결 실패 · 직접 답변해주세요.';
+ return 'AI 답변 검증 중 오류가 발생했습니다. · 직접 답변해주세요.';
+}
 export function positive(v){const n=Number(v);if(!Number.isSafeInteger(n)||n<=0)throw Error('예약번호를 확인해주세요.');return n;}
 export function dateRange(d){const valid=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;if(!valid(d.from)||!valid(d.to)||d.to<d.from||(Date.parse(d.to)-Date.parse(d.from))/86400000>92)throw Error('조회 기간은 최대 93일입니다.');if(!['arrival','departure','booked','staying'].includes(d.basis))throw Error('조회 기준을 확인해주세요.');return d;}
 export function revenueImportRange(d){if(typeof d.from!=='string'||typeof d.to!=='string'||!['staying','arrival','booked'].includes(d.basis)||d.from.slice(0,7)!==d.to.slice(0,7)||(Date.parse(d.to)-Date.parse(d.from))/86400000>30)throw Error('예약 불러오기는 한 지점의 같은 달 안에서 최대 31일만 가능합니다.');dateRange(d);return d;}
@@ -121,18 +130,18 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  }
 
  async function draft(property,id,actor){
-  const job=await internal('draft_claim',property,{booking_id:positive(id),actor});if(job.skip)return {ok:true,skip:true};let result={id:job.id},attempted=false,received=false;
+  const job=await internal('draft_claim',property,{booking_id:positive(id),actor});if(job.skip)return {ok:true,skip:true};let result={id:job.id},attempted=false,received=false,stage='prepare';
   try{
    if(job.has_attachment)throw Error('첨부파일은 관리자가 직접 확인해주세요.');
    const provider=await rpc('guest_ai_credentials',{});if(!provider?.enabled||!provider.key)throw Error('운영센터의 AI 연결 상태를 확인해주세요.');
-   attempted=true;const r=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+provider.key,'Content-Type':'application/json'},body:JSON.stringify(buildRequest(job)),signal:AbortSignal.timeout(40000)});received=true;
-   if(!r.ok){result.estimated=r.status>=500;throw Error('AI 서비스가 응답하지 않았습니다.');}
-   result.estimated=true;const output=await r.json();const u=output.usage;
+   attempted=true;stage='request';const r=await fetcher('https://api.openai.com/v1/responses',{method:'POST',headers:{Authorization:'Bearer '+provider.key,'Content-Type':'application/json'},body:JSON.stringify(buildRequest(job)),signal:AbortSignal.timeout(40000)});received=true;
+   if(!r.ok){result.estimated=r.status>=500;result.provider_status=r.status;throw Error('provider_http');}
+   stage='response';result.estimated=true;const output=await r.json();const u=output.usage;
    result={...result,input_tokens:u?.input_tokens||0,output_tokens:u?.output_tokens||0,cached_tokens:u?.input_tokens_details?.cached_tokens||0,cache_write_tokens:u?.input_tokens_details?.cache_write_tokens||0,response_id:output.id,estimated:![u?.input_tokens,u?.output_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)};
-   if(output.status!=='completed')throw Error('AI 답변 생성이 완료되지 않았습니다.');
+   if(output.status!=='completed')throw Error('incomplete');
    const t=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
-   const parsed=JSON.parse(t);result={...result,...validateAnswer(parsed,job),parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,title:x.title})),model:'gpt-6-luna'};
-  }catch(e){result.error=attempted?'AI 초안 생성 또는 검증 실패 · 직접 답변해주세요.':e.message;if(attempted&&!received)result.estimated=true;}
+   stage='parse';const parsed=JSON.parse(t);stage='validation';result={...result,...validateAnswer(parsed,job),parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,title:x.title})),model:'gpt-6-luna'};
+  }catch(e){result.error=attempted?draftFailureReason(e,stage,result.provider_status):e.message;result.failure_stage=stage;if(attempted&&!received)result.estimated=true;}
   const finished=await internal('draft_finish',property,result);
   if(actor==='ai:automatic'&&!finished.skip&&result.disposition==='answer'&&result.alert_kind==='none'){
    return {ok:true,automaticDraft:job.id};

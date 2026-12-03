@@ -116,3 +116,12 @@ for(const options of [{mode:'off'},{mode:'approval'},{skipClaim:true},{stale:tru
 }
 const ambiguous=await testWebhookReply({timeout:true});assert.equal(ambiguous.writes.length,1);assert(ambiguous.events.includes('uncertain'));
 console.log('Webhook AI auto-send: guarded send, manual approval, stale/handoff suppression and ambiguous provider results passed');
+
+const {draftFailureReason}=await import('../../supabase/functions/beds24/handler.mjs');
+assert.match(draftFailureReason(Error('invalid_source'),'validation'),/등록되지 않은 참고 항목/);
+assert.match(draftFailureReason(Error('ungrounded_answer'),'validation'),/매뉴얼 근거/);
+assert.match(draftFailureReason(Error('sensitive raw output'),'parse'),/형식/);
+assert(!draftFailureReason(Error('sensitive raw output'),'parse').includes('sensitive'));
+assert.match(draftFailureReason(new DOMException('timeout','TimeoutError'),'request'),/시간 초과/);
+assert.match(draftFailureReason(Error('provider_http'),'request',429),/429/);
+console.log('AI failures retain safe, specific provider/timeout/format/validation reasons');

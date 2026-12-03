@@ -1,0 +1,23 @@
+(function(root){
+ const labels={online:'예약사이트 메시지',qr:'현장 QR 채팅',test:'답변 테스트',arrival:'도착 시간 분석'};
+ function outcome(h){
+  if(h.error)return '처리 실패';
+  if(['handoff','urgent'].includes(h.disposition)||h.status==='handoff')return h.disposition==='urgent'?'긴급 확인 필요':'자동답변 보류 · 직원 확인 필요';
+  return ({sent:'발송 완료',completed:h.channel==='test'?'테스트 완료':h.channel==='arrival'?'분석 완료':'답변 완료',draft:'답변 생성 완료 · 승인 대기',failed:'처리 실패',rejected:'관리자 반려 · 미발송',stale:'새 메시지·직원 대응으로 미발송',cancelled:'직원 대응·조건 변경',pending:'대기',queued:'발송 대기',sending:'발송 중',generating:'답변 생성 중',leased:'답변 생성 중',running:'분석 중',uncertain:'발송 여부 확인 필요'})[h.status]||h.status;
+ }
+ function needsReview(h){return !!h.error||['handoff','urgent'].includes(h.disposition)||['failed','handoff','uncertain'].includes(h.status);}
+ function render(history,esc,onlyReview=false){
+  const all=Array.isArray(history)?history:[],rows=all.filter(h=>!onlyReview||needsReview(h));
+  if(!rows.length)return '<p class="help">'+(all.length?'최근 내역에 확인이 필요한 건이 없습니다.':'아직 기록된 AI 처리 내역이 없습니다.')+'</p>';
+  const field=(label,text)=>text?`<div class="ai-history-field"><b>${esc(label)}</b><p>${esc(text)}</p></div>`:'';
+  return rows.map(h=>{
+   const sources=Array.isArray(h.sources)?h.sources:[],parts=Array.isArray(h.parts)?h.parts:[];
+   const refs=sources.map(s=>[s.number?`${s.number}번`:s.id?`항목 ${s.id}`:'',s.title].filter(Boolean).join(' · '));
+   const service=parts.flatMap(p=>Array.isArray(p.sources)?p.sources:[]).some(s=>String(s).startsWith('service:'));
+   const refText=refs.length?refs.join('\n'):service?'인사·감사 등 기본 응대 기준':h.channel==='qr'?'이 기록에는 참고 항목이 저장되어 있지 않습니다.':'참고한 매뉴얼 항목이 기록되어 있지 않습니다.';
+   const replyLabel=h.channel==='test'?'테스트 답변 · 실제 발송 없음':['sent','completed','handoff'].includes(h.status)&&h.channel!=='arrival'?'AI 답변':'AI 생성 초안 · 발송 완료 아님';
+   return `<details class="ai-history-item"><summary><span class="ai-history-meta">${esc(new Date(h.created_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}))} · ${esc(labels[h.channel]||'현장 QR 채팅')}</span><strong>${esc(outcome(h))}</strong><span>${esc([h.room_number?'객실 '+h.room_number:'',h.guest_name].filter(Boolean).join(' · '))}</span><small>${Number(h.credits||0).toLocaleString('ko-KR',{maximumFractionDigits:3})} 크레딧${h.estimated?' · 추정 정산':''}</small></summary><div class="ai-history-detail">${field(h.channel==='arrival'?'분석 대상':h.channel==='test'?'테스트 질문':'게스트 질문',h.question||'원문 기록이 없습니다.')}${h.channel==='arrival'?'':field(replyLabel,h.reply||'게스트에게 발송한 AI 답변이 없습니다.')}${field('판단 사유',h.reason||'상세 판단 사유가 저장되어 있지 않습니다.')}${field('오류',h.error)}${parts.map(p=>field(p.needs_human?'직원 확인이 필요한 질문':'판단한 질문',p.question)).join('')}${h.channel!=='arrival'?field('참고 매뉴얼',refText):''}</div></details>`;
+  }).join('');
+ }
+ root.GuestAIHistory={render,outcome,needsReview};
+})(typeof window==='undefined'?globalThis:window);

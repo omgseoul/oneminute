@@ -11,7 +11,7 @@
 #reportMenu .report-icon{display:block;flex:0 0 auto;width:87%;height:87%;max-width:none;max-height:none;margin:0;border-radius:0;object-fit:contain}
 @media(max-width:350px){#mainMenu .quick-card{gap:6px;padding:8px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14px}#mainMenu .quick-card .quick-visual{width:32px;height:32px;flex-basis:32px}#mainMenu .mission-counter{width:32px;height:32px;flex-basis:32px}}
 
-/* Keep both message tiles centered; badges occupy only the space above their labels. */
-#messageMenu .message-counters{position:absolute;top:2px;right:8px;display:flex;align-items:center;gap:4px;pointer-events:none}
-#messageMenu .message-counters .message-counter{position:static;min-width:17px;height:12px;padding:0 4px;border:0;line-height:1;font-size:9px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
-#messageMenu .bot-message-counter{background:#246dcc}
+/* Keep the original red badge geometry; only the bot badge sits to its left. */
+#messageMenu .message-counters{position:absolute;top:8px;right:8px;min-width:25px;height:25px;pointer-events:none}
+#messageMenu .message-counters #messageCounter{position:static}
+#messageMenu .bot-message-counter{top:0;right:calc(100% + 1px);padding:0 2px;background:#246dcc;font-size:9px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}

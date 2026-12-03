@@ -48,8 +48,15 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(()=>sessionStorage.setItem('fixture-account','other'));await page.reload();await page.waitForFunction(()=>readySnapshot);ready=await page.evaluate(()=>readySnapshot);assert.equal(ready.mission,'—');assert(ready.today.includes('불러오는 중'));assert.notEqual(ready.display,'grid');
  // The ready snapshot precedes the entry transition's animation frame.
  await page.locator('#messageMenu').waitFor({state:'visible'});
- for(const width of [320,360,412]){
+ for(const width of [320,360,390,412]){
   await page.setViewportSize({width,height:850});
+  const baseline=await page.evaluate(()=>{
+   const menu=document.querySelector('#messageMenu'),red=document.querySelector('#messageCounter');
+   const reference=red.cloneNode(true);reference.id='originalRedCounter';reference.style.display='grid';reference.textContent='3';menu.append(reference);
+   const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+   const result={red:rect('#originalRedCounter'),copy:rect('#messageMenu .copy'),icon:rect('#messageMenu .quick-visual')};reference.remove();return result;
+  });
+  let botOnlyLeft;
   for(const [staff,bot] of [[3,1],[99,99],[120,150],[0,1],[2,0],[0,0]]){
    await page.evaluate(([staff,bot])=>renderStaffMessageCounts(staff,bot),[staff,bot]);
    assert.equal(await page.locator('#messageCounter').isVisible(),staff>0);
@@ -64,9 +71,13 @@ const read=f=>fs.readFileSync(f,'utf8');
    assert(Math.abs(rects.card.height-67)<1,'message tile uses the standard menu height');
    assert(Math.abs(rects.card.height-rects.aboveCard.height)<0.01,'employee menu matches the button above');
    assert(Math.abs(rects.guestCard.height-rects.card.height)<0.01,'guest menu uses the same standard height');
-   assert(Math.abs(rects.badges.top-rects.card.top-3)<1,'compact badge row stays inside the original tile');
+   assert(Math.abs(rects.badges.top-rects.card.top-9)<1,'badge uses the original inset');
+   assert.equal(rects.copy.x,baseline.copy.x);assert.equal(rects.copy.y,baseline.copy.y);assert.equal(rects.staffIcon.x,baseline.icon.x);assert.equal(rects.staffIcon.y,baseline.icon.y);
+   if(staff===3)assert.deepEqual(rects.staff,baseline.red,'original red counter position and size are unchanged');
+   if(bot){assert.equal(rects.bot.height,baseline.red.height,'blue height equals original red height');assert.equal(rects.bot.top,baseline.red.top);}
+   if(staff===3&&bot===1)botOnlyLeft=rects.bot.left;
+   if(staff===0&&bot===1)assert.equal(rects.bot.left,botOnlyLeft,'blue does not shift into an empty red badge slot');
    if(staff&&bot)assert.equal(rects.bot.top,rects.staff.top,'bot and staff share one badge row');
-   if(staff||bot)assert(rects.badges.bottom<=rects.copy.top,'badges do not cover label');
    if(staff&&bot)assert(rects.bot.right<rects.staff.left,'blue bot is left of red staff');
   }
   await page.evaluate(()=>renderStaffMessageCounts(3,1));

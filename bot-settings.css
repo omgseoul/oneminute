@@ -48,3 +48,8 @@
 .account-fold-toggle:focus-visible{outline:2px solid #2467bd;outline-offset:2px}
 .account-fold-body{border-top:1px solid #e7edf5;margin-top:12px;padding-top:4px}
 .account-fold-body[hidden]{display:none!important}
+
+/* Match the Property menu chevron while keeping in-place disclosure controls. */
+.account-fold-toggle>span,#adminAccounts .cp-chevron{display:inline-block;font-size:0;line-height:1;transition:transform .2s}
+.account-fold-toggle>span::after,#adminAccounts .cp-chevron::after{content:"›";display:block;color:var(--ink,#17243a);font-size:28px;font-weight:400;line-height:1}
+.account-fold-toggle[aria-expanded=true]>span,#adminAccounts .cp-disclosure[aria-expanded=true] .cp-chevron{transform:rotate(90deg)}

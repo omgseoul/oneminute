@@ -4,6 +4,8 @@
  const {data:shares,error}=await omgSupabase.rpc('list_property_shares',{p_access_token:session.accessToken});if(error||!shares?.ok)throw Error('지점 목록을 불러오지 못했습니다.');
  const properties=shares.properties.filter(p=>p.is_own||['property_settings','messages'].every(k=>(p.permissions||[]).includes(k))),propertyId=new URLSearchParams(location.search).get('property_id')||(properties.find(p=>p.is_own)||properties[0])?.property_id;
  if(!properties.some(p=>p.property_id===propertyId))throw Error('이 지점의 도어락 설정 권한이 없습니다.');
+ const loginProperty=properties.find(p=>p.property_id===session.propertyId)||properties.find(p=>p.is_own),loginPropertyName=loginProperty?.property_name||session.propertyName||'';
+ $('iotSensitiveLabel').textContent=`현재 로그인한 ${loginPropertyName?loginPropertyName+' ':''}관리자의 2차 비밀번호`;
  let state,busy=false,dirty=false,rows=[],editingAccount=false;const dirtyGroups=new Set();
  const blankMapping=()=>({kind:'room',lock_id:'',room_name:'',room_id:'',unit_id:''});
  const markDirty=group=>{dirtyGroups.add(group);dirty=true;};

@@ -286,6 +286,7 @@ public class AttendanceActivity extends AppCompatActivity {
                         String route="system".equals(item.optString("sender_type"))&&item.optString("message").startsWith("[OMS-BOOKING:")?"messages.html#bot":"";
                         NativeMessagePopupQueue.offer(AttendanceActivity.this,new Intent(AttendanceActivity.this,MessageAlertActivity.class)
                           .putExtra("alertId",item.getString("message_id")).putExtra("senderLabel",item.optString("sender_label"))
+                          .putExtra("propertyName",item.optString("property_name")).putExtra("priority",item.optString("priority"))
                           .putExtra("notificationAt",item.optString("created_at")).putExtra("message",item.optString("message")).putExtra("messageType",item.optString("message_type")).putExtra("guestContext",context)
                           .putExtra("messageRoute",route).putExtra("notificationId",NativeMessageBadge.id(NativeMessageBadge.guest(item.optString("message_type"),context,route))));
                     }

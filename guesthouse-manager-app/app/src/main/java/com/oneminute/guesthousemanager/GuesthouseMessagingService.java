@@ -193,6 +193,7 @@ public class GuesthouseMessagingService extends FirebaseMessagingService {
                 .putExtra("alertId", id).putExtra("senderLabel", sender).putExtra("message", body)
                 .putExtra("messageType", messageType).putExtra("notificationId", notificationId);
         screen.putExtra("notificationAt",String.valueOf(remote.getSentTime()));
+        screen.putExtra("propertyName",remote.getData().get("propertyName")).putExtra("priority",remote.getData().get("priority"));
         screen.putExtra("guestContext",remote.getData().get("guestContext")).putExtra("messageRoute",remote.getData().get("route"));
         NativeMessagePopupQueue.offer(this,screen);
         PendingIntent fullScreen = PendingIntent.getActivity(this, notificationId, screen,
@@ -256,6 +257,7 @@ public class GuesthouseMessagingService extends FirebaseMessagingService {
                 .putExtra("messageType", messageType)
                 .putExtra("notificationId", requestCode);
         screen.putExtra("notificationAt",String.valueOf(remote.getSentTime()));
+        screen.putExtra("propertyName",remote.getData().get("propertyName")).putExtra("priority",remote.getData().get("priority"));
         screen.putExtra("guestContext",remote.getData().get("guestContext")).putExtra("messageRoute",remote.getData().get("route"));
         NativeMessagePopupQueue.offer(this,screen);
         PendingIntent fullScreen = PendingIntent.getActivity(this, requestCode, screen,

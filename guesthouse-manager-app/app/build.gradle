@@ -27,7 +27,7 @@ android {
         minSdk 26
         targetSdk 35
         versionCode Integer.parseInt(System.getenv('OMS_VERSION_CODE') ?: '35')
-        versionName '0.19.4'
+        versionName '0.19.5'
         testInstrumentationRunner 'com.oneminute.guesthousemanager.UpdateProbe'
     }
 }

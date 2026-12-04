@@ -76,6 +76,9 @@ jobs:
             adb shell am instrument -w -e phase login-ime com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-login-ime.txt"
             adb exec-out run-as com.oneminute.guesthousemanager cat files/native-login-ime.png > "$RUNNER_TEMP/oms-native-login-ime.png"
             grep -q 'oms_login_ime=ok' "$RUNNER_TEMP/oms-login-ime.txt"
+            adb shell am instrument -w -e phase unified-popup com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-unified-popup.txt"
+            grep -q 'oms_unified_popup=ok' "$RUNNER_TEMP/oms-unified-popup.txt"
+            for n in 0 1 2 3 4 5; do adb pull /sdcard/Android/data/com.oneminute.guesthousemanager/files/native-unified-popup-$n.png "$RUNNER_TEMP/oms-native-unified-popup-$n.png"; done
             adb shell am instrument -w -e phase reminder-design com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-reminder-design.txt"
             grep -q 'oms_reminder_design=ok' "$RUNNER_TEMP/oms-reminder-design.txt"
             adb exec-out run-as com.oneminute.guesthousemanager cat files/native-reminder-0.png > "$RUNNER_TEMP/oms-native-reminder-0.png"
@@ -182,13 +185,20 @@ jobs:
             adb install -r guesthouse-manager-app/app/build/outputs/apk/release/app-release.apk
             adb shell am instrument -w -e phase verify com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-verify.txt"
             grep -q 'oms_update=ok' "$RUNNER_TEMP/oms-verify.txt"
+            adb shell am instrument -w -e phase unified-popup com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-unified-popup.txt"
+            grep -q 'oms_unified_popup=ok' "$RUNNER_TEMP/oms-unified-popup.txt"
+            for n in 0 1 2 3 4 5; do adb pull /sdcard/Android/data/com.oneminute.guesthousemanager/files/native-unified-popup-$n.png "$RUNNER_TEMP/oms-native-unified-popup-$n.png"; done
             adb shell am instrument -w -e phase staff-schedule com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/oms-schedule.txt"
             adb pull /sdcard/Android/data/com.oneminute.guesthousemanager/files/staff-schedule-menu.png "$RUNNER_TEMP/staff-schedule-menu.png" || true
             adb pull /sdcard/Android/data/com.oneminute.guesthousemanager/files/staff-schedule-list.png "$RUNNER_TEMP/staff-schedule-list.png" || true
             grep -q 'oms_schedule=ok' "$RUNNER_TEMP/oms-schedule.txt"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: OMS-compact-schedule-preview, path: '${{ runner.temp }}/staff-schedule-*.png'}
+        with:
+          name: OMS-native-preview
+          path: |
+            ${{ runner.temp }}/staff-schedule-*.png
+            ${{ runner.temp }}/oms-native-unified-popup-*.png
       - name: Verify release identity and prepare download
         run: python3 guesthouse-manager-app/scripts/publish-apk.py guesthouse-manager-app/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v4

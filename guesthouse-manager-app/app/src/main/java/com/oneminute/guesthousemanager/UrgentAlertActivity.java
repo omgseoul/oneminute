@@ -136,59 +136,53 @@ public class UrgentAlertActivity extends AppCompatActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(25), dp(20), dp(25), dp(20));
-        card.setMinimumHeight(dp(520));
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+
         scroll.addView(card, new ScrollView.LayoutParams(-1, -2));
 
-        ImageView dog = new ImageView(this);
-        dog.setImageBitmap(dogBitmap());
-        dog.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        card.addView(dog, new LinearLayout.LayoutParams(dp(88), dp(88)));
-
-        String urgentTitle = "사장님".equals(senderLabel)
-                ? "사장님 긴급메세지" : senderLabel + "님의 긴급메세지";
-        TextView title = label("test".equals(mode) ? "긴급알림 테스트" : urgentTitle,
-                27, RED, true, Gravity.CENTER);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
-        titleParams.setMargins(0, dp(3), 0, dp(10));
-        card.addView(title, titleParams);
-        card.addView(label(PopupNotice.time(getIntent().getStringExtra("notificationAt")),12,Color.rgb(112,128,149),false,Gravity.CENTER));
+        PopupAppearance style=PopupAppearance.of(message,"general",senderLabel,"urgent");
+        LinearLayout band=PopupHeader.band(this,style,"");
+        card.addView(band,new LinearLayout.LayoutParams(-1,-2));
+        String urgentTitle=style.tone==PopupAppearance.Tone.GRAY?style.title:"test".equals(mode)?"긴급알림 테스트":"긴급 메시지";
+        LinearLayout header=PopupHeader.row(this,style,urgentTitle,PopupAppearance.sender(senderLabel,""),getIntent().getStringExtra("notificationAt"));
+        header.setPadding(0,dp(10),0,dp(10));card.addView(header,new LinearLayout.LayoutParams(-1,-2));
+        TextView title=header.findViewWithTag("popup-title");
 
         GuestMessageCard guest=GuestMessageCard.parse(getIntent().getStringExtra("guestContext"),message);
         if(guest!=null){title.setText(guest.title());card.addView(guest.view(this),new LinearLayout.LayoutParams(-1,-2));}else{
         BriefingRoster roster=BriefingRoster.parse(message);
-        TextView messageBox = label(message, 20, Color.rgb(55, 58, 64), true, Gravity.CENTER);
-        messageBox.setMinHeight(dp(76));
+        TextView messageBox = label(message, 14, Color.rgb(55, 58, 64), false, Gravity.LEFT);
+
         messageBox.setPadding(dp(16), dp(13), dp(16), dp(13));
         messageBox.setBackground(rounded(Color.rgb(255, 239, 240), 18));
         card.addView(roster!=null?roster.view(this):messageBox, new LinearLayout.LayoutParams(-1, -2));
         }
 
         countdownView = new CountdownView(this);
-        LinearLayout.LayoutParams counterParams = new LinearLayout.LayoutParams(dp(102), dp(102));
+        LinearLayout.LayoutParams counterParams = new LinearLayout.LayoutParams(dp(64), dp(64));
         counterParams.setMargins(0, dp(12), 0, dp(5));
         card.addView(countdownView, counterParams);
 
         countdownCopy = label("60초 안에 미확인 시 알람이 울립니다.",
-                19, RED, true, Gravity.CENTER);
+                14, RED, true, Gravity.CENTER);
         card.addView(countdownCopy, new LinearLayout.LayoutParams(-1, -2));
 
         modeCopy = label("test".equals(mode)
                         ? "테스트 모드 · 지속 알람은 울리지 않습니다."
                         : "긴급메세지는 언제나 즉시 확인하세요.",
-                15, Color.rgb(96, 103, 115), false, Gravity.CENTER);
+                12, Color.rgb(96, 103, 115), false, Gravity.CENTER);
         modeCopy.setPadding(0, dp(5), 0, dp(10));
         card.addView(modeCopy, new LinearLayout.LayoutParams(-1, -2));
 
         Button acknowledge = new Button(this);
         acknowledge.setAllCaps(false);
         acknowledge.setText(GuestChatAlerts.room(this,alertId)!=null ? "채팅방 열기" : "확인했습니다");
-        acknowledge.setTextSize(20);
+        acknowledge.setTextSize(14);
         acknowledge.setTextColor(Color.WHITE);
         acknowledge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         acknowledge.setBackground(rounded(NAVY, 16));
         acknowledge.setOnClickListener(view -> acknowledgeAlert());
-        card.addView(acknowledge, new LinearLayout.LayoutParams(-1, dp(58)));
+        card.addView(acknowledge, new LinearLayout.LayoutParams(-1, dp(44)));
 
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.CENTER);

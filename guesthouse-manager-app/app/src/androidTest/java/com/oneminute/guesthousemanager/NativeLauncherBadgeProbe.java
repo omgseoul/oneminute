@@ -16,7 +16,7 @@ final class NativeLauncherBadgeProbe {
     static void verify(Instrumentation i,Context c,String token)throws Exception{
         instrumentation=i;context=c;
         launcher=c.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0).activityInfo.packageName;
-        NativeMessageBadge.fromWeb(c,token,2);
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,2);
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         Notification current=null;
         for(android.service.notification.StatusBarNotification item:manager.getActiveNotifications())
@@ -31,14 +31,17 @@ final class NativeLauncherBadgeProbe {
         int x=metrics.widthPixels/2,h=metrics.heightPixels;
         shell("input swipe "+x+" "+(h*85/100)+" "+x+" "+(h*20/100)+" 450");
         awaitCount(0);capture("launcher-badge-before.png");
-        NativeMessageBadge.fromWeb(c,token,2);awaitCount(2);capture("launcher-badge-after.png");
-        NativeMessageBadge.fromWeb(c,token,5,6);awaitCount(11);capture("launcher-badge-split.png");
-        NativeMessageBadge.fromWeb(c,token,0,6);awaitCount(6);
-        NativeMessageBadge.fromWeb(c,token,5,0);awaitCount(5);
-        NativeMessageBadge.fromWeb(c,token,1);awaitCount(1);
-        NativeMessageBadge.fromWeb(c,token,0);awaitCount(0);capture("launcher-badge-cleared.png");
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,2);awaitCount(2);capture("launcher-badge-after.png");
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,5,6);awaitCount(11);capture("launcher-badge-split.png");
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,0,6);awaitCount(6);
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,5,0);awaitCount(5);
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,1);awaitCount(1);
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,0);awaitCount(0);capture("launcher-badge-cleared.png");
         System.out.println("PASS: launcher excludes old group header, sums guest 5 + staff 6 = 11, clears each independently, then clears all");
     }
+    // This checks stable launcher counts, not Android's notification burst quota.
+    // Prior probe phases publish many synthetic alerts; allow each state to settle.
+    private static void settleNotificationRate()throws InterruptedException{Thread.sleep(1500);}
     private static void shell(String command)throws Exception{
         ParcelFileDescriptor fd=instrumentation.getUiAutomation().executeShellCommand(command);
         try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){

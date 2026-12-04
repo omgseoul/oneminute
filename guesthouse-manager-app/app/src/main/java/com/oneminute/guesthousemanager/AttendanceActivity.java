@@ -161,12 +161,13 @@ public class AttendanceActivity extends AppCompatActivity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) { if(loginInput!=null)loginInput.started();if(attendanceNfc!=null)attendanceNfc.clear();if(workerProfiles!=null)workerProfiles.clear();recovery.started(url); }
+            @Override public void onPageCommitVisible(WebView view, String url) { recovery.visible(url); }
             @Override public void onPageFinished(WebView view, String url) { recovery.finished(url);view.evaluateJavascript("window.omsNativeChatOpen="+staffChatOpen,null);if(loginInput!=null)loginInput.finished(); }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) recovery.fail(request.getUrl().toString());
+                if (request.isForMainFrame()) recovery.networkError(request.getUrl().toString(), error.getErrorCode());
             }
             @Override public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 400) recovery.fail(request.getUrl().toString());
+                if (request.isForMainFrame() && response.getStatusCode() >= 400) recovery.httpError(request.getUrl().toString(), response.getStatusCode());
             }
 
             @Override

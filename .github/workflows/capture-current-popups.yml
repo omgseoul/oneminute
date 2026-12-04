@@ -1,0 +1,56 @@
+name: Capture unchanged OMS Android popup screens
+on:
+  push:
+    branches: [codex/verify-current-popups-20261204]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Prepare existing application configuration
+        env: {GOOGLE_SERVICES_JSON: '${{ secrets.GOOGLE_SERVICES_JSON }}'}
+        run: |
+          test -n "$GOOGLE_SERVICES_JSON"
+          printf '%s' "$GOOGLE_SERVICES_JSON" > guesthouse-manager-app/app/google-services.json
+      - name: Compile unchanged application and screenshot-only instrumentation
+        working-directory: guesthouse-manager-app
+        env: {OMS_CHAT_TEST_BUILD: debug}
+        run: gradle assembleDebug assembleDebugAndroidTest --stacktrace
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb shell wm size 1080x2316
+            adb shell wm density 440
+            adb shell settings put system font_scale 1.0
+            adb shell svc wifi disable
+            adb shell svc data disable
+            adb install guesthouse-manager-app/app/build/outputs/apk/debug/app-debug.apk
+            adb install -t guesthouse-manager-app/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e phase popup-capture com.oneminute.guesthousemanager.test/com.oneminute.guesthousemanager.UpdateProbe | tee "$RUNNER_TEMP/popup-capture.txt"
+            grep -q 'oms_popup_capture=ok' "$RUNNER_TEMP/popup-capture.txt"
+            mkdir -p "$RUNNER_TEMP/popup-screens"
+            for name in 01-lock 02-auto-failure 03-overdue 04-approval 05-briefing; do adb exec-out run-as com.oneminute.guesthousemanager cat "files/$name.png" > "$RUNNER_TEMP/popup-screens/$name.png"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-oms-popup-screens
+          path: |
+            ${{ runner.temp }}/popup-screens/*.png
+            ${{ runner.temp }}/popup-capture.txt
+          retention-days: 7

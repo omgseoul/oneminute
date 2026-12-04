@@ -1,9 +1,9 @@
 {
-  "version_code": 1279,
-  "version_name": "0.19.5",
-  "apk_url": "https://omgworks24.com/downloads/OMS-0.19.5.apk",
+  "version_code": 1282,
+  "version_name": "0.19.6",
+  "apk_url": "https://omgworks24.com/downloads/OMS-0.19.6.apk",
   "certificate_sha256": "178af6048f210dda0fad77fcbca7aabe99af797f43657104aa7d377b798104eb",
-  "sha256": "3da0f79bb7cc78089b459259c28a6680ff88eb7ad4acabae3c32cc50fbf32273",
-  "published_at": "2026-12-04T09:55:57.742703+00:00",
+  "sha256": "6ca6b171b4137d339b14a984fd2ea742b02d6ea5a680ee9bfe79cc95234f9d3f",
+  "published_at": "2026-12-04T16:01:11.644752+00:00",
   "bootstrap_required": false
 }

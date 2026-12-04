@@ -47,3 +47,14 @@ main .card.iot-section{padding:0;margin:8px 0;border-radius:16px}
 main .iot-section>summary{padding:11px 16px;gap:8px;min-height:0}
 main .iot-section-heading h2{font-size:17px;line-height:1.3}
 main .iot-section-description{margin-top:3px;font-size:11px;line-height:1.35}
+
+/* Connection status stays visible even when the account section is collapsed. */
+.iot-connection-state{flex:none;padding:4px 7px;border-radius:8px;background:#eef0f4;color:#778293;font-size:11px;font-weight:700;white-space:nowrap}
+.iot-connection-state.connected{background:#e7f4ed;color:#287858}
+.iot-account-tools{display:flex;flex:none;align-items:center;gap:5px}
+#iotAccountSection .iot-account-change{padding:4px 1px;border:0;background:transparent;color:var(--blue)}
+#iotAccountSection button:disabled{opacity:.5;cursor:default}
+#iotConnect .help{font-size:10px;line-height:1.4;margin:8px 0 0}
+#iotConnectedActions{gap:6px;margin-top:8px}
+#iotAccountSection [hidden]{display:none!important}
+@media(max-width:380px){.iot-account-tools{gap:3px}#iotAccountSection .iot-account-tools .btn{font-size:10px;padding:5px}.iot-connection-state{font-size:10px}}

@@ -11,6 +11,10 @@
 #botSettingsHost:not(:empty){margin-top:8px}
 .sensitive-trigger{grid-column:2;display:flex;align-items:center;gap:4px;min-width:0;min-height:38px;padding:6px 7px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--navy);font-size:11px;font-weight:700;text-align:left;cursor:pointer}
 .sensitive-trigger span{white-space:nowrap}.sensitive-status{margin-left:auto;color:var(--muted);font-size:11px}.sensitive-status.configured{color:#287858}
+.current.other-account{background:#eef0f4;color:#778293}
+.sensitive-trigger.is-unavailable,.personal-alerts-disabled .chat-pref{background:#f0f2f5;border-color:#dce1e8}
+.sensitive-trigger.is-unavailable,.sensitive-trigger.is-unavailable .sensitive-status,.personal-alerts-disabled .cp-master,.personal-alerts-disabled .cp-saved-state,.personal-alerts-disabled .cp-chevron{color:#85909e!important;cursor:default}
+.sensitive-trigger.is-unavailable .sensitive-status{font-size:10px}
 .oms-action-dialog.sensitive-dialog{width:min(358px,calc(100vw - 32px));padding:16px}
 .sensitive-dialog .oms-action-head{margin-bottom:5px}.sensitive-dialog .oms-action-head h2{font-size:17px}
 .sensitive-dialog .oms-action-note{margin-bottom:10px;font-size:12px}
@@ -125,19 +129,27 @@ sensitiveForm.onsubmit=async event=>{
  button.disabled=true;sensitiveMessage.textContent="";
  try{
   await sensitivePassword({p_login_pin:loginPin.value,p_current_password:currentPassword.value||null,p_new_password:newPassword.value});
-  adminsNode.querySelectorAll(".sensitive-trigger").forEach(el=>showSensitiveStatus(el,true));
+  adminsNode.querySelectorAll(".sensitive-trigger:not(.is-unavailable)").forEach(el=>showSensitiveStatus(el,true));
   sensitiveDialog.close();show("2차 비밀번호를 저장했습니다.");
  }catch(error){sensitiveMessage.textContent=error.message;loginPin.value="";currentPassword.value="";}
  finally{button.disabled=false;close.disabled=false;}
 };
-function adminRow(admin=null){const row=document.createElement("div");row.className="account-row";row.dataset.ownerId=admin?.owner_id||"";row.innerHTML=`<div class="account-head"><span class="account-label">관리자 ${admin?.is_current?'<span class="current">현재 계정</span>':""}</span>${admin?.is_current?"":'<button class="delete-account" type="button" aria-label="계정 삭제">Del</button>'}</div>${profileEditor(admin?.display_name||admin?.login_id,admin?.profile_image)}<label>이름<input class="admin-name" type="text" maxlength="50" placeholder="관리자 이름" value="${esc(admin?.display_name||"")}"></label><label>아이디<input class="admin-login-id" type="text" maxlength="50" autocomplete="off" placeholder="관리자 아이디" value="${esc(admin?.login_id||"admin")}"></label><input class="admin-pin" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" placeholder="${admin?"PIN 변경 시 입력":"PIN 6~8자리"}">`;bindProfileEditor(row,".admin-name");row.querySelector(".delete-account")?.addEventListener("click",async()=>{if(!admin){row.remove();renumber();return;}if(!confirm(`‘${admin.display_name}’ 관리자 계정을 삭제할까요?`))return;try{config=await window.omgWorkConfig.deleteAdministrator(session.accessToken,admin.owner_id,selectedPropertyId!==ownPropertyId?selectedPropertyId:null);load(config);show("관리자 계정이 삭제되었습니다.");}catch(error){show(error.message,false);}});if(admin?.is_current&&!employeeOnly){
+function adminRow(admin=null){const row=document.createElement("div");row.className="account-row";row.dataset.ownerId=admin?.owner_id||"";row.innerHTML=`<div class="account-head"><span class="account-label">관리자 ${admin?.is_current?'<span class="current">현재 계정</span>':admin?'<span class="current other-account">본계정 로그인 필요</span>':""}</span>${admin?.is_current?"":'<button class="delete-account" type="button" aria-label="계정 삭제">Del</button>'}</div>${profileEditor(admin?.display_name||admin?.login_id,admin?.profile_image)}<label>이름<input class="admin-name" type="text" maxlength="50" placeholder="관리자 이름" value="${esc(admin?.display_name||"")}"></label><label>아이디<input class="admin-login-id" type="text" maxlength="50" autocomplete="off" placeholder="관리자 아이디" value="${esc(admin?.login_id||"admin")}"></label><input class="admin-pin" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" placeholder="${admin?"PIN 변경 시 입력":"PIN 6~8자리"}">`;bindProfileEditor(row,".admin-name");row.querySelector(".delete-account")?.addEventListener("click",async()=>{if(!admin){row.remove();renumber();return;}if(!confirm(`‘${admin.display_name}’ 관리자 계정을 삭제할까요?`))return;try{config=await window.omgWorkConfig.deleteAdministrator(session.accessToken,admin.owner_id,selectedPropertyId!==ownPropertyId?selectedPropertyId:null);load(config);show("관리자 계정이 삭제되었습니다.");}catch(error){show(error.message,false);}});if(admin&&!employeeOnly){
  const button=document.createElement("button");button.type="button";button.className="sensitive-trigger";
  button.innerHTML='<span>2차 비번</span><span class="sensitive-status">확인 중</span><span aria-hidden="true">›</span>';
- button.onclick=()=>openSensitivePassword(button);
  row.append(button);
  button.disabled=true;
- sensitivePassword().then(({configured})=>showSensitiveStatus(button,configured))
-  .catch(()=>showSensitiveStatus(button,null)).finally(()=>{button.disabled=false;});
+ if(admin.is_current){
+  button.onclick=()=>openSensitivePassword(button);
+  sensitivePassword().then(({configured})=>showSensitiveStatus(button,configured))
+   .catch(()=>showSensitiveStatus(button,null)).finally(()=>{button.disabled=false;});
+ }else{
+  button.classList.add("is-unavailable");button.setAttribute("aria-disabled","true");
+  button.querySelector(".sensitive-status").textContent="본계정 전용";
+  const alerts=document.createElement("section");alerts.className="cp-settings personal-alerts-disabled";
+  alerts.innerHTML='<div class="chat-pref"><button type="button" class="cp-master cp-disclosure" disabled aria-disabled="true"><span class="cp-title">메시지 알림 설정</span><span class="cp-saved-state">본계정 전용</span><span class="cp-chevron" aria-hidden="true">›</span></button></div>';
+  row.append(alerts);
+ }
  }adminsNode.append(row);renumber();}
 function collect(node,type){if(type==="employee")EmployeeLoginFields.validate(node);return[...node.querySelectorAll(".account-row")].map(row=>type==="employee"?{employee_id:row.dataset.employeeId||null,display_name:row.querySelector(".account-name").value.trim(),login_id:row.querySelector(".employee-login-id").value.trim(),pin:row.querySelector(".account-pin").value.trim(),profile_image:row.querySelector(".profile-editor").dataset.profileImage||null,job_title:row.querySelector(".employee-job").value.trim(),contact_phone:row.querySelector(".employee-contact").value.trim(),bank_account:row.querySelector(".employee-bank-account").value.trim(),scheduled_clock_in:row.querySelector(".employee-clock-in").value||null,scheduled_clock_out:row.querySelector(".employee-clock-out").value||null,lateness_threshold_minutes:row.querySelector(".employee-lateness").value===""?null:Number(row.querySelector(".employee-lateness").value)}:{owner_id:row.dataset.ownerId||null,display_name:row.querySelector(".admin-name").value.trim(),login_id:row.querySelector(".admin-login-id").value.trim(),pin:row.querySelector(".admin-pin").value.trim(),profile_image:row.querySelector(".profile-editor").dataset.profileImage||null}).filter(item=>item.display_name||item.pin);}
 function validate(items,label,idKey){if(idKey==="employee_id")EmployeeLoginFields.validate(employeesNode);if(!items.length)throw new Error(`${label} 계정을 한 개 이상 등록해주세요.`);items.forEach(item=>{if(!item.display_name)throw new Error(`${label} 계정명을 입력해주세요.`);if(!item[idKey]&&!item.pin)throw new Error(`${item.display_name}의 PIN을 입력해주세요.`);if(item.pin&&!/^[0-9]{6,8}$/.test(item.pin))throw new Error(`${item.display_name}의 PIN은 숫자 6~8자리여야 합니다.`);});}

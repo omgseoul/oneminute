@@ -5,6 +5,7 @@ public class UpdateProbe extends Instrumentation {
  private String phase;
  @Override public void onCreate(Bundle args) { super.onCreate(args); phase=args.getString("phase", "verify"); start(); }
  @Override public void onStart() {
+  if("webview-recovery".equals(phase)){WebViewRecoveryProbe.run(this);return;}
   if("unified-popup".equals(phase)){UnifiedPopupProbe.run(this);return;}
   if("staff-schedule".equals(phase)){StaffScheduleProbe.run(this);return;}
   if("chat-queue".equals(phase)){ChatQueueProbe.run(this);return;}

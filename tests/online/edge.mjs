@@ -50,13 +50,16 @@ let trResult=await (await trRequest(token)).json();assert.equal(trResult.text,'ì
 translationCached=true;translationCalls=[];trResult=await (await trRequest(token)).json();assert(trResult.cached);assert(!translationCalls.some(c=>c.url.includes('googleapis')),'repeat translation has no provider call');
 console.log('Translation: tenant authorization, minimal text, no AI credits, cached reuse passed');
 
-// Booking occurrence data shares the booking-time lease and never trusts a client date basis.
+// Booking Data validates the selected basis and shares the matching sync lease.
 limited=false;rateLimit=false;skipSync=false;calls=[];
-r=await request('sync_booking_data',{property_id:id,from:'2026-11-01',to:'2026-11-13',basis:'arrival'});assert.equal(r.status,200);
+r=await request('sync_booking_data',{property_id:id,from:'2026-11-01',to:'2026-11-13',basis:'booked'});assert.equal(r.status,200);
 assert.equal(calls.find(c=>c.a==='begin').body.p_data.scope,'bookings:booked:2026-11-01:2026-11-13');
 assert(calls.some(c=>c.url.includes('/bookings?')&&new URL(c.url).searchParams.has('bookingTimeFrom')));
 assert(!calls.some(c=>c.url.includes('/bookings?')&&new URL(c.url).searchParams.has('arrivalFrom')));
 assert.equal(calls.find(c=>c.a==='booking_data').body.p_data.property_id,id);assert(calls.some(c=>c.a==='push_pending'),'booking sync drains newly created same-day alerts');
+for(const basis of ['arrival','departure']){calls=[];r=await request('sync_booking_data',{from:'2026-12-04',to:'2026-12-04',basis});assert.equal(r.status,200);assert.equal(calls.find(c=>c.a==='begin').body.p_data.scope,'bookings:'+basis+':2026-12-04:2026-12-04');assert(calls.some(c=>c.url.includes('/bookings?')&&new URL(c.url).searchParams.has(basis+'From')));}
+for(const unknown of [false,true]){calls=[];r=await request('sync_booking_data',{from:'2026-12-04',to:'2026-12-04',basis:'cancelled',cancellation_date_unknown:unknown});const value=await r.json();assert.equal(r.status,200);assert(value.history_only);assert(calls.some(c=>c.a==='booking_data'&&c.body.p_data.basis==='cancelled'));assert(!calls.some(c=>c.url.startsWith('https://beds24.com')),'cancellation history never initiates a provider-wide scan');}
+for(const data of [{basis:'bad'},{basis:'cancelled',from:'2026-01-01',to:'2026-12-04'}]){calls=[];r=await request('sync_booking_data',{from:'2026-12-04',to:'2026-12-04',...data});assert.equal(r.status,400);assert(!calls.some(c=>c.url.startsWith('https://beds24.com')));}
 skipSync=true;calls=[];r=await request('sync_booking_data',{from:'2026-11-01',to:'2026-11-13'});assert((await r.json()).cached);assert(!calls.some(c=>c.url.startsWith('https://beds24.com')));assert(calls.some(c=>c.a==='booking_data'));
 for(const action of ['booking_data','booking_data_count','save_booking_alert','save_auto_translation','save_message_alert_draft','save_message_alert']){calls=[];r=await request(action,{property_id:id});assert.equal(r.status,200);assert.equal(calls.at(-1).body.p_data.property_id,id);assert(!calls.some(c=>c.url.startsWith('https://beds24.com')));}
 calls=[];r=await request('booking_data_count',{property_id:id},p);assert.equal(r.status,400);assert(!calls.some(c=>c.a==='booking_data_count'),'unauthorized caller cannot read booking counts');

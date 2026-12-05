@@ -11,7 +11,7 @@ function fixture(){
  const booking=(p='home')=>({id:101,property_id:p,guest_name:'Sutas <img src=x>',room_name:'105',arrival:'2026-12-05',departure:'2026-12-11',booked_at:'2026-12-04T03:00:00Z',status:'confirmed',channel:'Booking.com',data:{numAdult:2,price:128000,currency:'KRW'}});
  window.fetch=async(u,o)=>{const b=JSON.parse(o.body);window.calls.push(b);const p=b.data.property_id||'home';let v={ok:true};
   if(['settings','guest_settings'].includes(b.action))v={ok:true,property_id:p,property_name:p==='home'?'Lazybear':'Other',timezone:'Asia/Seoul',branches:[{id:'home',name:'Lazybear'},{id:'other',name:'Other'}],properties:[],beds_property_id:100,synced_at:new Date().toISOString()};
-  if(['thread','sync_messages'].includes(b.action))v={ok:true,booking:booking(p),messages:[],outbox:[]};
+  if(['thread','sync_messages'].includes(b.action))v={ok:true,booking:window.missingBooking?null:booking(p),messages:[],outbox:[]};
   if(b.action==='booking_detail')v={ok:true,detail:{id:101,country:'KR',reference:'5228222557',password:'0799',price:288000,currency:'KRW',phone:'+82 2-123-4567'}};
   if(['booking_data','sync_booking_data'].includes(b.action))v={ok:true,bookings:[booking(p)],warnings:[],synced_at:new Date().toISOString()};
   if(b.action==='booking_data_count')v={ok:true,count:1};if(b.action==='inbox')v={ok:true,threads:[]};return {ok:true,json:async()=>v};
@@ -39,6 +39,7 @@ function fixture(){
  await page.screenshot({path:'/tmp/oms-booking-controls.png',fullPage:true});
  const sent=await page.evaluate(()=>calls.filter(c=>c.rpc==='guest_booking_controls'&&c.p_action==='early'));assert.equal(sent.length,1);assert.equal(sent[0].p_data.hours,2);assert.equal(sent[0].p_property_id,'home');
  await page.evaluate(()=>location.hash='thread/101?property=other');await page.waitForTimeout(150);await page.locator('#guestMeta').click();await page.getByText('TTLock 자동발급 연동이 필요합니다.',{exact:true}).waitFor();assert(await page.locator('[data-apply=early]').isDisabled());assert(await page.getByRole('button',{name:'레이트 체크아웃 1시간 추가'}).isDisabled());
+ await page.evaluate(()=>{window.missingBooking=true;location.hash='thread/999?property=home';});await page.locator('#guestMeta').filter({hasText:'예약정보를 가져옵니다'}).waitFor();assert.equal(await page.locator('.thread-reservation-body [data-apply]').count(),0,'missing reservation never retains prior guest controls');
  await page.goto('https://omgworks24.com/online.html#booking-data');await page.locator('.booking-data-item summary').click();await page.locator('.booking-data-lock').getByText('도어락 시간',{exact:true}).waitFor();assert.equal(await page.locator('.booking-data-lock [data-ai-toggle]').count(),0);
  assert.deepEqual(errors,[]);await browser.close();console.log('Booking controls browser: compact summary, reservation/PIN, AI toggle, nonnegative hours, pending/confirmed validity, inactive TTLock, 320/360/412px, Booking DATA passed');
 })().catch(e=>{console.error(e);process.exit(1)});

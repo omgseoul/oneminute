@@ -8,24 +8,24 @@
 .reservation-summary-price{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .reservation-chevron{font-size:22px;line-height:1;flex:0 0 12px;text-align:right;color:#718195}
 .thread-reservation[open] .reservation-chevron{transform:rotate(90deg)}
-.thread-reservation-body{padding:10px 0 0;font-size:13px;min-width:0}
+:is(.thread-reservation-body,.reservation-detail-body){padding:10px 0 0;font-size:13px;min-width:0}
 .reservation-tabs{display:flex;padding:3px;border:1px solid #d5dfed;background:#eaf0f8;border-radius:10px;margin:0 0 9px;gap:3px}
 .reservation-tabs button{flex:1;border:0;border-radius:7px;font:inherit;font-weight:650;padding:8px 4px;color:#38526d;background:transparent;box-shadow:none}
 .reservation-tabs button[aria-selected=true]{background:#2869bb;color:#fff;box-shadow:0 1px 3px #1839571a}
 .reservation-panel{background:#fff;border:1px solid #dae3ef;border-radius:12px;padding:12px;min-width:0}
-.reservation-panel[hidden],.booking-help[hidden],.thread-reservation-body[hidden]{display:none!important}
-.thread-reservation-body .booking-contact-details{display:grid;grid-template-columns:1fr 1fr;padding:0;gap:10px 14px}
-.thread-reservation-body .booking-detail-field{margin:0;font-size:12px;min-width:0;overflow-wrap:anywhere;line-height:1.5}
-.thread-reservation-body .booking-detail-field>span{color:#7a8795;display:block;font-size:11px}
-.thread-reservation-body .booking-detail-field>strong{font-size:13px;color:#203b52;font-weight:600}
-.thread-reservation-body .booking-detail-wide{grid-column:1/-1}
-.thread-reservation-body .booking-detail-field.booking-detail-wide{display:flex;align-items:center;gap:8px}
-.thread-reservation-body .booking-pin-field{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:11px;color:#718195}
-.thread-reservation-body .booking-pin-field .pin-history{border:1px solid #cce8d7;border-radius:20px;background:#f0faf3;color:#397650;font:inherit;padding:3px 8px;box-shadow:none}
-.thread-reservation-body .booking-pin-field small{font-size:10px}
-.thread-reservation-body .booking-full-dates{margin:0 0 12px;font-size:11px;color:#718195}
-.thread-reservation-body .booking-data-price{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;padding-top:10px;border-top:1px solid #e3e9f1;font-size:12px;color:#718195}
-.thread-reservation-body .booking-data-price strong{font-size:16px;color:#1e3a52}
+.reservation-panel[hidden],.booking-help[hidden],:is(.thread-reservation-body,.reservation-detail-body)[hidden]{display:none!important}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-contact-details{display:grid;grid-template-columns:1fr 1fr;padding:0;gap:10px 14px}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-detail-field{margin:0;font-size:12px;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-detail-field>span{color:#7a8795;display:block;font-size:11px}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-detail-field>strong{font-size:13px;color:#203b52;font-weight:600}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-detail-wide{grid-column:1/-1}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-detail-field.booking-detail-wide{display:flex;align-items:center;gap:8px}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-pin-field{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:11px;color:#718195}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-pin-field .pin-history{border:1px solid #cce8d7;border-radius:20px;background:#f0faf3;color:#397650;font:inherit;padding:3px 8px;box-shadow:none}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-pin-field small{font-size:10px}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-full-dates{margin:0 0 12px;font-size:11px;color:#718195}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-data-price{display:flex;justify-content:space-between;align-items:center;margin:12px 0 0;padding-top:10px;border-top:1px solid #e3e9f1;font-size:12px;color:#718195}
+:is(.thread-reservation-body,.reservation-detail-body) .booking-data-price strong{font-size:16px;color:#1e3a52}
 .reservation-load-state{font-size:11px;color:#718195;margin:6px 0 0}
 .reservation-load-state:empty{display:none}
 .booking-controls{font-size:12px;color:#29475e;min-width:0}
@@ -65,3 +65,14 @@
 .booking-control-error{font-size:11px;color:#b13e46;white-space:pre-wrap;margin:6px 0 0!important;overflow-wrap:anywhere}
 .booking-control-error:empty{display:none}
 @media(max-width:350px){.reservation-panel{padding:9px}.booking-control-row{gap:3px}.booking-control-row>strong{font-size:11px}.booking-control-row button[data-apply]{padding:4px 6px}.booking-hour-stepper button{width:25px}.booking-hour-stepper output{min-width:32px}.reservation-summary-price{font-size:12px}.reservation-summary-text strong{font-size:13px}}
+
+.reservation-detail-body.booking-data-details{padding:10px;border-top:1px solid #e3e9f1;background:#f4f7fc;line-height:1.5}
+.reservation-list-heading{display:flex;align-items:center;gap:9px;padding:10px 12px;margin-bottom:10px;background:#fff;border:1px solid #dae3ef;border-radius:12px;color:#203c54}
+.reservation-list-heading .reservation-summary-text small{display:block;margin:3px 0 0}
+.reservation-list-heading .status-tag{font-size:9px;padding:1px 4px;margin-left:3px;vertical-align:middle}
+.reservation-detail-body .booking-contact-details{margin:0}
+.reservation-detail-body .booking-detail-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:9px}
+.reservation-detail-body .booking-detail-actions .text-link{display:block;padding:8px 4px;border:1px solid #d7e0ed;background:#fff;border-radius:8px;text-align:center;font-size:11px;line-height:1.4;color:#2c659e;text-decoration:none;margin:0}
+.reservation-detail-body .booking-detail-actions a{grid-column:1/-1}
+.reservation-detail-body .booking-detail-actions [hidden]{display:none!important}
+.reservation-panel .booking-arrival-time{font-size:11px;color:#718195;margin:6px 0 0}

@@ -223,7 +223,12 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    const scoped=(action,data=d)=>owner(b.access_token,action,{...data,property_id:p});
    const requestedAction=b.action;
    if(b.action==='booking_detail'||b.action==='pin_external'){
-    const id=positive(d.booking_id),c=await credentials(p);
+    const id=positive(d.booking_id);
+    if(requestedAction==='booking_detail'&&d.refresh!==true){
+     const cached=await rpc('booking_detail_cache',{p_action:'get',p_property:p,p_booking:id}).catch(()=>null);
+     if(cached&&Number(cached.id)===id){cached.pin_delivery=(await pinCtl('state',p,{booking_id:id})).pin_delivery;return reply({ok:true,detail:cached});}
+    }
+    const c=await credentials(p);
     const path='/bookings?id='+id+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';
     let v=await api(path,{token:c.secret.token});
     if(Array.isArray(v.data)&&!v.data.length)v=await api(path+'&status=cancelled',{token:c.secret.token});
@@ -262,6 +267,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
      detail.pin_delivery=tracked.pin_delivery;
     }else detail.pin_delivery=(await pinCtl('state',p,{booking_id:id})).pin_delivery;
     if(requestedAction==='pin_external'&&detail.warning)throw Error('비밀번호를 확인한 뒤 직접 전달 완료로 기록해주세요.');
+    if(requestedAction==='booking_detail'&&!detail.warning)await rpc('booking_detail_cache',{p_action:'set',p_property:p,p_booking:id,p_detail:detail}).catch(()=>{});
     return reply({ok:true,detail});
    }
    if(b.action==='guest_settings')return reply(await scoped('guest_settings'));

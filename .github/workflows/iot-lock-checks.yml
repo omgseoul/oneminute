@@ -1,10 +1,10 @@
 name: IOT doorlock integration
 on:
   pull_request:
-    paths: ['booking-controls.*', 'supabase/setup/booking_conversation_controls.sql', 'supabase/setup/booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_conversation_controls.sql', 'tests/booking-controls/**', 'iot-lock*', 'platform-iot.*', 'owner-settings.html', 'platform-admin.html', 'supabase/functions/iot-locks/**', 'supabase/setup/iot*.sql', 'supabase/migrations/*iot*.sql', 'tests/iot-locks/**', '.github/workflows/iot-lock-checks.yml']
+    paths: ['booking-cache.js', 'supabase/setup/booking_shared_cache_events.sql', 'supabase/migrations/*booking_shared_cache_events.sql', 'booking-controls.*', 'supabase/setup/booking_conversation_controls.sql', 'supabase/setup/booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_conversation_controls.sql', 'tests/booking-controls/**', 'iot-lock*', 'platform-iot.*', 'owner-settings.html', 'platform-admin.html', 'supabase/functions/iot-locks/**', 'supabase/setup/iot*.sql', 'supabase/migrations/*iot*.sql', 'tests/iot-locks/**', '.github/workflows/iot-lock-checks.yml']
   push:
     branches: [main]
-    paths: ['booking-controls.*', 'supabase/setup/booking_conversation_controls.sql', 'supabase/setup/booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_conversation_controls.sql', 'tests/booking-controls/**', 'iot-lock*', 'platform-iot.*', 'supabase/functions/iot-locks/**', 'supabase/setup/iot*.sql', 'tests/iot-locks/**', '.github/workflows/iot-lock-checks.yml']
+    paths: ['booking-cache.js', 'supabase/setup/booking_shared_cache_events.sql', 'supabase/migrations/*booking_shared_cache_events.sql', 'booking-controls.*', 'supabase/setup/booking_conversation_controls.sql', 'supabase/setup/booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_controls_rpc_permissions.sql', 'supabase/migrations/*booking_conversation_controls.sql', 'tests/booking-controls/**', 'iot-lock*', 'platform-iot.*', 'supabase/functions/iot-locks/**', 'supabase/setup/iot*.sql', 'tests/iot-locks/**', '.github/workflows/iot-lock-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -19,11 +19,15 @@ jobs:
       - name: Verify credentials, tenancy, existing Lock info, retries and mobile UI
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
+          node --check booking-cache.js
+          node tests/booking-controls/cache.cjs
+          cmp supabase/setup/booking_shared_cache_events.sql supabase/migrations/20261205033929_booking_shared_cache_events.sql
           node --check booking-controls.js
           cmp supabase/setup/booking_conversation_controls.sql supabase/migrations/20261205022930_booking_conversation_controls.sql
           cmp supabase/setup/booking_controls_rpc_permissions.sql supabase/migrations/20261205025941_booking_controls_rpc_permissions.sql
           node tests/booking-controls/database.cjs
           node tests/booking-controls/ui.cjs
+          node tests/booking-controls/polling.cjs
           node --check iot-lock-settings.js
           node --check platform-iot.js
           cmp supabase/setup/iot_doorlocks.sql supabase/migrations/20261126061127_iot_doorlocks.sql

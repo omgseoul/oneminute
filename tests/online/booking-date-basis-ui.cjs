@@ -1,0 +1,33 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
+(async()=>{const browser=await chromium.launch({headless:true});try{
+ const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  window.calls=[];window.setInterval=()=>1;window.omgSession={require:async()=>({sessionKind:'owner',ownerId:'owner',accessToken:'fixture',propertyId:'home'})};window.OMG_SUPABASE={url:'https://fixture.test',publishableKey:'public'};
+  const base={room_name:'405',arrival:'2027-01-10',departure:'2027-01-12',booked_at:'2026-08-01T03:00Z',channel:'Booking.com',data:{apiReference:'55667788',price:185000,currency:'KRW'}};
+  window.fetch=async(u,o)=>{const {action,data:d={}}=JSON.parse(o.body);window.calls.push({action,data:d});let v={ok:true};
+   if(action==='settings')v={...v,property_id:'home',property_name:'One Minute',timezone:'Asia/Seoul',branches:[{id:'home',name:'One Minute'}],properties:[],beds_property_id:100};
+   if(['booking_data','sync_booking_data'].includes(action))v={...v,bookings:d.basis==='cancelled'?[{...base,id:d.cancellation_date_unknown?102:101,guest_name:d.cancellation_date_unknown?'Unknown date guest':'Cancelled old reservation',status:'cancelled',cancellation_observed_at:d.cancellation_date_unknown?null:'2026-12-04T13:30Z'}]:[{...base,id:103,guest_name:'Confirmed guest',status:'confirmed'}]};
+   if(action==='booking_detail')v={...v,detail:{id:d.booking_id,status:d.booking_id===103?'confirmed':'cancelled',price:185000,currency:'KRW',reference:'55667788'}};
+   if(action==='booking_data_count')v={...v,count:0};return {ok:true,json:async()=>v};
+  };
+ });
+ const keep=new Set(['property-selector.js','select-picker.js','online.js']),html=fs.readFileSync('online.html','utf8').replace(/<script src="([^"]+)"[^>]*><\/script>/g,(all,url)=>keep.has(url.split('?')[0])?all:'');
+ await page.route('**/*',r=>{const file=new URL(r.request().url()).pathname.slice(1);if(file==='online.html')return r.fulfill({contentType:'text/html',body:html});if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return r.fulfill({path:file});return r.fulfill({status:204,body:''});});
+ await page.goto('https://omgworks24.com/online.html#booking-data');await page.locator('.booking-data-item').waitFor();
+ const open=async()=>{if(await page.locator('#bookingPeriodPanel').isHidden())await page.locator('#bookingPeriodButton').click();};
+ const basis=async value=>{await open();await page.locator('[data-booking-basis='+value+']').click();await page.waitForFunction(v=>calls.some(c=>c.action==='booking_data'&&c.data.basis===v),value);};
+ await basis('cancelled');assert.equal(await page.locator('#bookingDataStatusSelectedCount').textContent(),'1');const checked=page.locator('#bookingDataStatusFilters input:checked');assert.equal(await checked.getAttribute('data-reservation-status'),'cancelled');assert(await checked.isDisabled());
+ await page.locator('#bookingCustomPeriodButton').click();await page.locator('[data-booking-period-type=dates]').click();await page.locator('#bookingMessageFrom').fill('2026-12-04');await page.locator('#bookingMessageTo').fill('2026-12-04');await page.locator('#bookingMessagePeriodForm button[type=submit]').click();
+ await page.waitForFunction(()=>calls.some(c=>c.action==='booking_data'&&c.data.basis==='cancelled'&&c.data.from==='2026-12-04'&&c.data.to==='2026-12-04'));
+ assert.equal(await page.locator('.booking-data-booked').textContent(),'12.04');assert((await page.locator('#bookingDataFreshness').textContent()).includes('OMS 확인일'));
+ await page.locator('.booking-data-item summary').click();await page.locator('.booking-cancellation-date').waitFor();assert((await page.locator('.booking-cancellation-date').textContent()).includes('OMS 확인 기준'));assert((await page.locator('.booking-contact-details').textContent()).includes('예약일'));
+ await page.locator('#bookingSearchButton').click();await page.locator('#bookingSearchInput').fill('cancelled OLD');await page.locator('#bookingSearchInput').press('Enter');assert.equal(await page.locator('.booking-data-item').count(),1);await page.locator('#clearBookingSearch').click();
+ for(const width of [320,360,412]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await open();assert(await page.locator('#bookingPeriodPanel').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&e.scrollWidth<=e.clientWidth;}));await page.screenshot({path:'/tmp/online-date-basis-filter-'+width+'.png'});await page.keyboard.press('Escape');}
+ await open();await page.locator('#bookingCancellationUnknown').check();await page.waitForFunction(()=>document.querySelector('.booking-data-name')?.textContent==='Unknown date guest');assert.equal(await page.locator('.booking-data-booked').textContent(),'미확인');assert((await page.locator('#bookingDataFreshness').textContent()).includes('전체 기간'));await open();assert(await page.locator('#bookingCustomPeriodButton').isDisabled());assert(await page.locator('[data-booking-days="7"]').isDisabled());await page.keyboard.press('Escape');
+ await page.locator('#refreshBookingData').click();await page.waitForFunction(()=>!document.querySelector('#refreshBookingData').disabled);assert(await page.evaluate(()=>calls.filter(c=>c.action==='sync_booking_data').at(-1).data.cancellation_date_unknown));
+ await page.reload();await page.locator('.booking-data-item').waitFor();assert.equal(await page.locator('.booking-data-booked').textContent(),'미확인','basis and unknown filter persist');
+ await basis('arrival');await page.keyboard.press('Escape');assert.equal(await page.locator('#bookingDataStatusSelectedCount').textContent(),'4','normal status choices retained');assert.equal(await page.locator('.booking-data-booked').textContent(),'01.10');assert(!(await page.evaluate(()=>calls.filter(c=>c.action==='booking_data').at(-1).data)).cancellation_date_unknown);
+ await basis('departure');await page.keyboard.press('Escape');assert.equal(await page.locator('.booking-data-booked').textContent(),'01.12');
+ await basis('booked');await page.keyboard.press('Escape');assert.equal(await page.locator('.booking-data-booked').textContent(),'08.01');
+ assert.deepEqual(errors,[]);console.log('Booking date basis UI: all four bases, custom cancellation day, locked/restored statuses, unknown-date mode, persistence, search and narrow mobile layouts passed');
+ }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

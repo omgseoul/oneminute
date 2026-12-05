@@ -288,7 +288,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     const props=[];await pages('/properties?includeAllRooms=true&includeUnitDetails=true',{token:t.token},async items=>props.push(...items.map(selectProperty)));await internal('connect',p,{secret,properties:props,actor:a.actor});return reply(await scoped('settings'));
    }
    if(['sync_messages','sync_bookings','sync_booking_data','sync_revenue'].includes(b.action)){
-    const revenueSync=b.action==='sync_revenue',bookingData=b.action==='sync_booking_data',bookingsSync=b.action==='sync_bookings'||bookingData||revenueSync;if(bookingData)d.basis='booked';
+    const revenueSync=b.action==='sync_revenue',bookingData=b.action==='sync_booking_data',bookingsSync=b.action==='sync_bookings'||bookingData||revenueSync;if(bookingData){d.basis=d.basis||'booked';if(!['booked','arrival','departure','cancelled'].includes(d.basis))throw Error('조회 기준을 확인해주세요.');if(d.basis==='cancelled'){dateRange({...d,basis:'booked'});return reply({...await scoped('booking_data'),cached:true,history_only:true});}}
     const id=b.action==='sync_messages'&&d.booking_id?positive(d.booking_id):null;
     if(revenueSync){if(a.kind!=='owner')throw Error('관리자 로그인이 필요합니다.');revenueImportRange(d);}else if(bookingsSync)dateRange(d);
     const scope=bookingsSync?'bookings:'+d.basis+':'+d.from+':'+d.to:id?'thread:'+id:'inbox',read=bookingData?'booking_data':bookingsSync?'bookings':id?'thread':'inbox';

@@ -149,3 +149,15 @@ body[data-view=inbox] .inbox-heading-actions{display:flex}
 .booking-data-actions .icon-refresh{position:static;display:grid;width:36px;height:36px;padding:7px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#2f66a4}
 #bookingSearchButton.search-active{color:#174c8c}
 @media(max-width:360px){.booking-data-actions{gap:2px}.booking-data-actions .icon-refresh{width:32px;height:36px;padding:5px}.booking-data-toolbar>.filter-anchor>button{gap:5px;padding:8px}}
+
+/* Date basis stays inside the existing compact period filter. */
+#bookingPeriodPanel{width:300px;max-width:calc(100vw - 32px);left:0;right:auto;max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}
+.booking-date-basis{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#edf3fb;border-radius:10px;padding:4px;margin-bottom:8px}
+.filter-popover .booking-date-basis button{justify-content:center;background:transparent;border-radius:7px;font-size:12px;padding:9px 4px}
+.filter-popover .booking-date-basis button:after{content:none}
+.filter-popover .booking-date-basis button[aria-pressed=true]{background:#fff;color:#2869bb}
+#bookingCancellationOptions label{display:flex;align-items:center;gap:7px;margin:8px 3px;font-size:12px;font-weight:400}
+#bookingCancellationOptions input{width:16px;height:16px;margin:0;accent-color:#2869bb}
+#bookingPeriodButton{font-size:12px;gap:4px;padding:8px 9px}
+.booking-cancellation-date{color:#7a7f88;font-size:11px;margin:-4px 0 12px}
+@media(max-width:360px){#bookingPeriodButton{font-size:11px;padding:8px 6px}.booking-data-toolbar{gap:4px}.booking-data-toolbar>#bookingDataStatusButton{font-size:11px}}

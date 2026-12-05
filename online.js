@@ -222,28 +222,39 @@
  }
  const pinLabels={scheduled:'발송 예정',sent:'발송 완료',unsent:'미발송',failed:'발송 실패',unknown:'확인 필요',resend:'재발송 필요',excluded:'발송 제외'};
  function pinLabel(v){return pinLabels[v?.state]||'확인 필요';}
- async function reservationControl(b,action='get',data={}){
-  const {data:value,error}=await omgSupabase.rpc('guest_booking_controls',{p_access_token:session.accessToken,p_property_id:b.property_id,p_booking_id:b.id,p_action:action,p_data:data});
-  if(error||!value?.ok)throw Error(error?.message||value?.message||'예약별 설정을 확인하지 못했습니다.');return value;
+ const bookingVersion=b=>JSON.stringify([b.arrival,b.departure,b.status,b.room_name,b.data?.price,b.data?.apiReference,b.pin_delivery?.configured,b.pin_delivery?.state,b.pin_delivery?.sent_at]);
+ async function getReservationDetail(b,force=false){
+  const load=async()=>{const v=await call('booking_detail',{booking_id:b.id,...(force?{refresh:true}:{})},b.property_id);if(!v.detail)throw Error('예약 상세정보를 불러오지 못했습니다.');return v.detail;};
+  const cached=bookingDetails.get(rowKey(b));
+  const detail=window.OMSBookingCache?await OMSBookingCache.read({token:session.accessToken,kind:'detail',id:rowKey(b),version:bookingVersion(b),force,load}):!force&&cached&&cached.version===bookingVersion(b)&&Date.now()-cached.at<300000?cached.detail:await load();
+  bookingDetails.set(rowKey(b),{at:Date.now(),version:bookingVersion(b),detail});return detail;
  }
- function mountReservationControls(host,b,editable=false){if(!window.OMSBookingControls||!host)return null;return OMSBookingControls.mount(host,{editable,read:()=>reservationControl(b),write:(action,data)=>reservationControl(b,action,data)});}
- let expandedBookingKey='',threadDetailLoading=false,threadDetailRequest=0;
+ async function reservationControl(b,action='get',data={},force=false){
+  const request=async()=>{const {data:value,error}=await omgSupabase.rpc('guest_booking_controls',{p_access_token:session.accessToken,p_property_id:b.property_id,p_booking_id:b.id,p_action:action,p_data:data});if(error||!value?.ok)throw Error(error?.message||value?.message||'예약별 설정을 확인하지 못했습니다.');return value;};
+  if(!window.OMSBookingCache)return request();const context={token:session.accessToken,kind:'controls',id:rowKey(b),version:bookingVersion(b),ttl:30000};
+  if(action==='get')return OMSBookingCache.read({...context,force,load:request});
+  const value=await request();await OMSBookingCache.save({...context,value});return value;
+ }
+ function mountReservationControls(host,b,editable=false){if(!window.OMSBookingControls||!host)return null;return OMSBookingControls.mount(host,{editable,detail:bookingDetails.get(rowKey(b))?.detail||{},read:force=>reservationControl(b,'get',{},force),write:(action,data)=>reservationControl(b,action,data),watch:(topic,onChange,onStatus)=>{if(!omgSupabase.channel)return null;const channel=omgSupabase.channel(topic,{config:{private:false}}).on('broadcast',{event:'changed'},onChange).subscribe(status=>onStatus(status==='SUBSCRIBED'));return ()=>{omgSupabase.removeChannel(channel);};}});}
+ let expandedBookingKey='',threadDetailLoading=false,threadDetailRequest=0,threadControls=null;
  function threadReservation(b,refresh=false){
   const item=$('threadReservation');if(!item)return;const host=item.querySelector('.thread-reservation-body'),key=rowKey(b);
-  if(expandedBookingKey!==key){expandedBookingKey=key;threadDetailRequest++;threadDetailLoading=false;item.open=false;host.hidden=true;host.replaceChildren();}
+  if(expandedBookingKey!==key){threadControls?.destroy();threadControls=null;expandedBookingKey=key;threadDetailRequest++;threadDetailLoading=false;item.open=false;host.hidden=true;host.replaceChildren();delete host.dataset.booking;}
   async function load(force=false){
    if(!item.open||threadDetailLoading)return;host.hidden=false;
-   if(host.dataset.booking===key&&!force){mountReservationControls(host.querySelector('.booking-controls'),b,true)?.refresh();return;}
-   threadDetailLoading=true;const request=++threadDetailRequest;
-   host.innerHTML='<p class="booking-full-dates">체크인 '+escape(b.arrival||'미정')+' → 체크아웃 '+escape(b.departure||'미정')+'</p><div class="booking-contact-details">'+bookingDetailMarkup(b)+'</div><p class="booking-data-price">예약 금액 <strong>'+escape(bookingPriceLabel(b))+'</strong></p><p class="reservation-load-state" role="status">예약 상세정보 확인 중…</p><div class="booking-controls"></div>';
-   host.dataset.booking=key;mountReservationControls(host.querySelector('.booking-controls'),b,true);
-   try{const result=await call('booking_detail',{booking_id:b.id},b.property_id);if(request!==threadDetailRequest||expandedBookingKey!==key)return;
-    if(!result.detail)throw Error('예약정보를 불러오지 못했습니다.');const detail=result.detail;bookingDetails.set(key,{at:Date.now(),detail});host.querySelector('.booking-contact-details').innerHTML=bookingDetailMarkup(b,detail);host.querySelector('.reservation-load-state').textContent='';host.querySelector('.booking-data-price strong').textContent=bookingPriceLabel({data:{...b.data,...detail}});
+   if(host.dataset.booking!==key){
+    host.innerHTML='<div class="reservation-tabs" role="tablist" aria-label="예약 상세"><button type="button" id="reservationInfoTab" role="tab" aria-selected="false" aria-controls="reservationInfoPanel" tabindex="-1">예약정보</button><button type="button" id="reservationLockTab" role="tab" aria-selected="true" aria-controls="reservationLockPanel">도어락·AI</button></div><section id="reservationInfoPanel" class="reservation-panel" role="tabpanel" aria-labelledby="reservationInfoTab" hidden><p class="booking-full-dates">체크인 '+escape(b.arrival||'미정')+' → 체크아웃 '+escape(b.departure||'미정')+'</p><div class="booking-contact-details">'+bookingDetailMarkup(b)+'</div><p class="booking-data-price">예약 금액 <strong>'+escape(bookingPriceLabel(b))+'</strong></p></section><section id="reservationLockPanel" class="reservation-panel reservation-lock-panel" role="tabpanel" aria-labelledby="reservationLockTab"><div class="booking-controls"></div></section><p class="reservation-load-state" role="status"></p>';
+    host.dataset.booking=key;threadControls=mountReservationControls(host.querySelector('.booking-controls'),b,true);
+    const tabs=[...host.querySelectorAll('[role=tab]')];const activate=tab=>{for(const t of tabs){const on=t===tab;t.setAttribute('aria-selected',String(on));t.tabIndex=on?0:-1;host.querySelector('#'+t.getAttribute('aria-controls')).hidden=!on;}if(tab.id==='reservationLockTab')threadControls?.show();else threadControls?.hide();};
+    tabs.forEach((tab,i)=>{tab.onclick=()=>activate(tab);tab.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const target=tabs[e.key==='Home'?0:e.key==='End'?1:1-i];activate(target);target.focus();}};});
+   }else if(!force&&host.dataset.version===bookingVersion(b)){threadControls?.show();return;}
+   threadDetailLoading=true;const request=++threadDetailRequest;host.querySelector('.reservation-load-state').textContent='예약 상세정보 확인 중…';
+   try{const detail=await getReservationDetail(b,force);if(request!==threadDetailRequest||expandedBookingKey!==key)return;host.dataset.version=bookingVersion(b);host.querySelector('.booking-contact-details').innerHTML=bookingDetailMarkup(b,detail);host.querySelector('.reservation-load-state').textContent='';host.querySelector('.booking-data-price strong').textContent=bookingPriceLabel({data:{...b.data,...detail}});item.querySelector('.reservation-summary-price').textContent=bookingPriceLabel({data:{...b.data,...detail}});threadControls?.setDetail(detail);if(force)threadControls?.refresh(true);
     const history=host.querySelector('.pin-history');if(history)history.onclick=()=>showPinHistory(b,detail);
    }catch(e){if(request===threadDetailRequest){const note=host.querySelector('.reservation-load-state');note.innerHTML=escape(e.message)+' <button type="button" class="text-link">다시 확인</button>';note.querySelector('button').onclick=()=>load(true);}}
    finally{if(request===threadDetailRequest)threadDetailLoading=false;}
   }
-  item.ontoggle=()=>{host.hidden=!item.open;if(item.open)load();};if(item.open&&(refresh||!host.dataset.booking))load(refresh);
+  item.ontoggle=()=>{host.hidden=!item.open;if(item.open)load();else threadControls?.hide();};if(item.open&&(refresh||!host.dataset.booking||host.dataset.version!==bookingVersion(b)))load(refresh);
  }
  function bookingDetailMarkup(b,d={}){
   const value=(v,fallback)=>v!==null&&v!==undefined&&String(v).trim()?v:fallback;
@@ -278,10 +289,10 @@
    const b=rows.find(x=>rowKey(x)===item.dataset.booking),key=rowKey(b),host=item.querySelector('.booking-contact-details');let loading=false;
    if(refresh)bookingDetails.delete(key);
    const show=detail=>{if(detail.status){b.status=detail.status;b.data={...b.data,status:detail.status};for(const [cacheKey,value] of resultCache){const [property]=JSON.parse(cacheKey);if(property===b.property_id)for(const row of value.bookings||[])if(String(row.id)===String(b.id)){row.status=detail.status;row.data={...row.data,status:detail.status};}}item.querySelector('.status-tag').textContent=reservationStates[detail.status]||'미확인';if(detail.status==='cancelled'){let flag=item.querySelector('summary .booking-day-tag');if(!flag){flag=document.createElement('span');item.querySelector('summary').prepend(flag);}flag.className='booking-day-tag cancelled';flag.textContent='취소';}if(detail.status==='black'){item.remove();return;}}host.innerHTML=bookingDetailMarkup(b,detail);const history=host.querySelector('.pin-history');if(history)history.onclick=()=>showPinHistory(b,detail);for(const button of item.querySelectorAll('.pin-send,.pin-external'))button.hidden=!detail.pin_delivery?.active;if(detail.pin_delivery)b.pin_delivery=detail.pin_delivery;if(Object.hasOwn(detail,'price')){const price=item.querySelector('.booking-data-price strong');if(price)price.textContent=bookingPriceLabel({data:detail});}};
-   const cached=bookingDetails.get(key);if(cached&&Date.now()-cached.at<300000)show(cached.detail);
-   async function load(){if(!item.open||loading)return;const cached=bookingDetails.get(key);if(cached&&Date.now()-cached.at<300000){show(cached.detail);return;}
+   const cached=bookingDetails.get(key);if(cached&&cached.version===bookingVersion(b)&&Date.now()-cached.at<300000)show(cached.detail);
+   async function load(){if(!item.open||loading)return;const cached=bookingDetails.get(key);if(cached&&cached.version===bookingVersion(b)&&Date.now()-cached.at<300000){show(cached.detail);return;}
     loading=true;host.innerHTML=bookingDetailMarkup(b)+'<p role="status">예약 상세정보 확인 중…</p>';
-    try{const v=await call('booking_detail',{booking_id:b.id},b.property_id);if(!v.detail)throw Error('예약 상세정보를 불러오지 못했습니다.');bookingDetails.set(key,{at:Date.now(),detail:v.detail});if(item.isConnected)show(v.detail);}
+    try{const detail=await getReservationDetail(b,refresh);refresh=false;if(item.isConnected)show(detail);}
     catch(e){if(item.isConnected){host.innerHTML=bookingDetailMarkup(b)+`<p class="error">${escape(e.message)}</p><button type="button" class="text-link booking-detail-retry">다시 확인</button>`;host.querySelector('.booking-detail-retry').onclick=load;}}
     finally{loading=false;}
    }
@@ -299,7 +310,7 @@
      }catch(e){note.textContent=e.message;}
      send.onclick=async()=>{const t=templates.find(x=>x.rule_id===select.value);if(!t)return;send.disabled=true;select.disabled=true;
       try{const result=await call('auto_message_booking_template',{action:'queue',booking_id:b.id,rule_id:t.rule_id,revision:t.revision,delivery_id:t.delivery_id,retry_count:t.retry_count},b.property_id);
-       note.textContent=result.message||'자동메시지 발송을 접수했습니다.';if(result.queued){send.textContent='발송 접수됨';bookingDetails.delete(key);await load();}else{send.disabled=false;select.disabled=false;}
+       note.textContent=result.message||'자동메시지 발송을 접수했습니다.';if(result.queued){send.textContent='발송 접수됨';bookingDetails.delete(key);await window.OMSBookingCache?.remove({token:session.accessToken,kind:'detail',id:key});refresh=true;await load();}else{send.disabled=false;select.disabled=false;}
       }catch(e){note.textContent=e.message;send.disabled=false;select.disabled=false;}};
      return;
     }
@@ -308,21 +319,21 @@
     document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();const id=crypto.randomUUID();
     dialog.querySelector('.pin-confirm').onclick=async ev=>{ev.target.disabled=true;const note=dialog.querySelector('.pin-feedback');try{
      await call('pin_external',{booking_id:b.id,id,expected_password:d.password},b.property_id);
-     bookingDetails.delete(key);await load();dialog.close();
+     bookingDetails.delete(key);await window.OMSBookingCache?.remove({token:session.accessToken,kind:'detail',id:key});refresh=true;await load();dialog.close();
     }catch(e){note.textContent=e.message;ev.target.disabled=false;}};
    }
    item.querySelector('.pin-send').onclick=()=>deliver(false);item.querySelector('.pin-external').onclick=()=>deliver(true);
-   item.addEventListener('toggle',()=>{load();if(item.open)mountReservationControls(item.querySelector('.booking-data-lock'),b)?.refresh();});if(item.open){load();mountReservationControls(item.querySelector('.booking-data-lock'),b);}
+   item.addEventListener('toggle',()=>{load();if(item.open)mountReservationControls(item.querySelector('.booking-data-lock'),b)?.refresh(false);});if(item.open){load();mountReservationControls(item.querySelector('.booking-data-lock'),b);}
   }
  }
- async function loadBookingData(refresh=false){
+ async function loadBookingData(refresh=false,refreshDetails=refresh){
   const n=version,d=bookingRange();if(!d.from||!d.to||d.to<d.from)throw Error('조회 기간을 확인해주세요.');const v=await collect(refresh?'sync_booking_data':'booking_data',d);if(n!==version)return;
   const list=$('bookingDataList'),opened=new Set([...list.querySelectorAll('details[open]')].map(el=>el.dataset.booking)),params=new URLSearchParams(location.hash.split('?')[1]||'');
   const rows=v.bookings.filter(b=>selectedStatuses.has(b.status||'unknown')).sort((a,b)=>String(b.booked_at||'').localeCompare(String(a.booked_at||''))||Number(b.id)-Number(a.id));$('bookingDataCount').textContent='예약 '+rows.length+'건';
-  list.innerHTML=rows.length?rows.map(b=>{const property=b.property_name||branchName(b.property_id),name=b.guest_name||'이름 미등록',key=rowKey(b),flag=b.status==='cancelled'?'<span class="booking-day-tag cancelled">취소</span>':b.same_day?'<span class="booking-day-tag same-day">당일</span>':b.next_day?'<span class="booking-day-tag next-day">내일</span>':'';return `<details class="booking-data-item" data-booking="${escape(key)}" ${opened.has(key)||params.get('booking')===String(b.id)&&params.get('property')===String(b.property_id)?'open':''}><summary aria-label="${escape(name)} 예약 상세">${flag}<span class="booking-data-name" title="${escape(name)}">${escape(name)}</span><span class="booking-data-booked" title="예약일 ${escape(time(b.booked_at))}">${escape(b.booked_at?shortDate(new Intl.DateTimeFormat('en-CA',{timeZone:settingsCache.get(b.property_id)?.timezone||'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(b.booked_at))):'—')}</span><span class="booking-data-separator" aria-hidden="true">/</span><span class="booking-data-room" title="${escape(b.room_name||'객실 미정')}">${escape(b.room_name||'—')}</span><span class="booking-data-separator" aria-hidden="true">/</span><span class="booking-data-dates">${escape(shortDate(b.arrival)+'~'+shortDate(b.departure))}</span><span class="booking-data-property" title="${escape(property)}">${escape(Array.from(property).slice(0,3).join(''))}</span>${channelMarkup(b,'bookingdata')}<span class="inbox-chevron" aria-hidden="true">⌄</span></summary>${reservationDetailsMarkup(b)}</details>`;}).join(''):'<div class="empty">선택 기간에 접수된 예약이 없습니다.</div>';bindChannelButtons(list);bindBookingDetails(list,rows,refresh);
+  list.innerHTML=rows.length?rows.map(b=>{const property=b.property_name||branchName(b.property_id),name=b.guest_name||'이름 미등록',key=rowKey(b),flag=b.status==='cancelled'?'<span class="booking-day-tag cancelled">취소</span>':b.same_day?'<span class="booking-day-tag same-day">당일</span>':b.next_day?'<span class="booking-day-tag next-day">내일</span>':'';return `<details class="booking-data-item" data-booking="${escape(key)}" ${opened.has(key)||params.get('booking')===String(b.id)&&params.get('property')===String(b.property_id)?'open':''}><summary aria-label="${escape(name)} 예약 상세">${flag}<span class="booking-data-name" title="${escape(name)}">${escape(name)}</span><span class="booking-data-booked" title="예약일 ${escape(time(b.booked_at))}">${escape(b.booked_at?shortDate(new Intl.DateTimeFormat('en-CA',{timeZone:settingsCache.get(b.property_id)?.timezone||'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(b.booked_at))):'—')}</span><span class="booking-data-separator" aria-hidden="true">/</span><span class="booking-data-room" title="${escape(b.room_name||'객실 미정')}">${escape(b.room_name||'—')}</span><span class="booking-data-separator" aria-hidden="true">/</span><span class="booking-data-dates">${escape(shortDate(b.arrival)+'~'+shortDate(b.departure))}</span><span class="booking-data-property" title="${escape(property)}">${escape(Array.from(property).slice(0,3).join(''))}</span>${channelMarkup(b,'bookingdata')}<span class="inbox-chevron" aria-hidden="true">⌄</span></summary>${reservationDetailsMarkup(b)}</details>`;}).join(''):'<div class="empty">선택 기간에 접수된 예약이 없습니다.</div>';bindChannelButtons(list);bindBookingDetails(list,rows,refreshDetails);
   $('bookingDataFreshness').textContent=v.warnings.length?v.warnings.join(' · '):v.synced_at?'최근 동기화 '+time(v.synced_at):'예약 발생일 기준 · 최신순';await loadBookingCount();
  }
- async function maybeSyncBookingData(){const key=JSON.stringify([selectedProperties,bookingRange().from,bookingRange().to]);if(Date.now()-(bookingDataChecked.get(key)||0)<300000)return;bookingDataChecked.set(key,Date.now());await task($('refreshBookingData'),()=>loadBookingData(true));}
+ async function maybeSyncBookingData(){const key=JSON.stringify([selectedProperties,bookingRange().from,bookingRange().to]);if(Date.now()-(bookingDataChecked.get(key)||0)<300000)return;bookingDataChecked.set(key,Date.now());await task($('refreshBookingData'),()=>loadBookingData(true,false));}
  function shortDate(v){const m=String(v||'').match(/^\d{4}-(\d{2})-(\d{2})/);return m?m[1]+'.'+m[2]:'—';}
  function bookingChannel(value){
   const raw=String(value||'').trim(),key=raw.toLowerCase();
@@ -534,9 +545,9 @@
  function renderThread(v,refresh=false){const b=v.booking;const guestName=b?.guest_name||'예약 #'+bookingId;$('guestName').textContent=guestName;$('guestName').title=guestName;
   if(b){
    const property=branchName(threadProperty),channel=bookingChannel(b.channel||'직접 예약');
-   $('guestMeta').innerHTML=`<span class="reservation-summary-text">예약정보 · ${escape(property)} · ${escape(b.room_name||'객실 미정')} · ${escape(shortDate(b.arrival))}~${escape(shortDate(b.departure))} · ${escape(channel.name)}</span><span class="reservation-chevron" aria-hidden="true">›</span>`;
+   $('guestMeta').innerHTML=`<span class="reservation-summary-text"><strong>${escape(property)} · ${escape(b.room_name||'객실 미정')}</strong><small>${escape(shortDate(b.arrival))}–${escape(shortDate(b.departure))} · ${escape(channel.name)}</small></span><b class="reservation-summary-price">${escape(bookingPriceLabel(b))}</b><span class="reservation-chevron" aria-hidden="true">›</span>`;
    threadReservation({...b,id:b.id||bookingId,property_id:threadProperty},refresh);
-  }else {const item=$('threadReservation');if(item){item.open=false;const host=item.querySelector('.thread-reservation-body');host.hidden=true;host.replaceChildren();delete host.dataset.booking;}expandedBookingKey='';threadDetailRequest++;threadDetailLoading=false;$('guestMeta').textContent='대화를 새로고침하면 예약정보를 가져옵니다.';}const messages=[...(v.messages||[])].sort((a,b)=>(Date.parse(b.sent_at)||0)-(Date.parse(a.sent_at)||0));const failures=(v.outbox||[]).filter(d=>d.status==='failed');
+  }else {threadControls?.destroy();threadControls=null;const item=$('threadReservation');if(item){item.open=false;const host=item.querySelector('.thread-reservation-body');host.hidden=true;host.replaceChildren();delete host.dataset.booking;}expandedBookingKey='';threadDetailRequest++;threadDetailLoading=false;$('guestMeta').textContent='대화를 새로고침하면 예약정보를 가져옵니다.';}const messages=[...(v.messages||[])].sort((a,b)=>(Date.parse(b.sent_at)||0)-(Date.parse(a.sent_at)||0));const failures=(v.outbox||[]).filter(d=>d.status==='failed');
   const timeline=[...messages.map(m=>({message:m,at:Date.parse(m.sent_at)||0})),...failures.map(d=>{const original=messages.find(m=>m.source==='guest'&&String(m.id)===String(d.based_on));return {failure:d,unlinked:!original,at:Date.parse(d.updated_at||d.created_at)||(original?(Date.parse(original.sent_at)||0)+1:0)};})].sort((a,b)=>b.at-a.at);
   const container=$('threadMessages'),markup=timeline.length?timeline.map(entry=>{if(entry.failure)return failureNotice(entry.failure,entry.unlinked);const m=entry.message;const parsed=parseMessageAttachments(m.body),hasAttachments=parsed.attachments.length>0,target=incomingTarget(threadProperty),cache=hasAttachments?null:cachedIncoming(threadProperty,m.id,m.body),visible=cache&&!cache.same_language&&cache.text&&cache.text!==m.body;return `<div class="message ${escape(m.source==='host'?'host':m.source==='guest'?'guest':'system')}" data-message="${escape(m.id)}">${m.original_body?`<div class="sent-original"><small>원문</small>${renderMessageAttachments(parseMessageAttachments(m.original_body))}</div><small>보낸 번역본</small>`:''}${renderMessageAttachments(parsed)}${m.attachment_name&&!hasAttachments?`<p class="note">첨부: ${escape(m.attachment_name)} · 원본은 Beds24에서 확인</p>`:''}<div class="message-meta"><small>${escape(messageSenderLabel(m))} · ${time(m.sent_at)}</small>${['guest','host'].includes(m.source)&&m.body&&!hasAttachments?translationControl():''}</div><p class="translation-result" ${visible?'':'hidden'}>${visible?escape((languageNames[target]||target)+' · '+cache.text):''}</p></div>`;}).join(''):'<div class="empty">저장된 메시지가 없습니다. 대화를 새로고침하세요.</div>';
   if(renderedThreadMarkup.get(container)!==markup){

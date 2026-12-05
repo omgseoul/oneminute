@@ -123,23 +123,29 @@ body[data-view=inbox] .inbox-heading-actions{display:flex}
 .inbox-toolbar .direction-tabs button{flex:1;min-width:0}
 #inboxView #statusPanel,#inboxView #stayPanel{right:0}
 #inboxSearchButton.search-active{color:#174c8c;background:transparent}
-#inboxSearchSummary{display:flex;align-items:center;gap:8px;padding:7px 10px;margin:5px 0 10px;background:#e8f2ff;border-radius:11px;color:#2f66a4;font-size:12px}
-#inboxSearchLabel{flex:1;min-width:0;overflow-wrap:anywhere}
-#clearInboxSearch{flex:none;background:transparent;border:0;padding:5px 2px;font-size:12px}
-#inboxSearchDialog{width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow-y:auto;border:1px solid #d5e0ee;border-radius:20px;padding:20px;color:#1c334e;background:#fff;box-shadow:0 16px 60px #18315330}
-#inboxSearchDialog::backdrop{background:#152c4559}
+:is(#inboxSearchSummary,#bookingSearchSummary){display:flex;align-items:center;gap:8px;padding:7px 10px;margin:5px 0 10px;background:#e8f2ff;border-radius:11px;color:#2f66a4;font-size:12px}
+:is(#inboxSearchLabel,#bookingSearchLabel){flex:1;min-width:0;overflow-wrap:anywhere}
+:is(#clearInboxSearch,#clearBookingSearch){flex:none;background:transparent;border:0;padding:5px 2px;font-size:12px}
+:is(#inboxSearchDialog,#bookingSearchDialog){width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow-y:auto;border:1px solid #d5e0ee;border-radius:20px;padding:20px;color:#1c334e;background:#fff;box-shadow:0 16px 60px #18315330}
+:is(#inboxSearchDialog,#bookingSearchDialog)::backdrop{background:#152c4559}
 .inbox-search-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 .inbox-search-heading h2{margin:0;font-size:18px}
-#closeInboxSearch{padding:0;width:32px;height:32px;background:transparent;border:0;color:#718297;font-size:25px}
+:is(#closeInboxSearch,#closeBookingSearch){padding:0;width:32px;height:32px;background:transparent;border:0;color:#718297;font-size:25px}
 .inbox-search-fields{display:flex;gap:4px;border:0;background:#edf3fb;padding:4px;border-radius:12px;margin:0 0 14px}
 .inbox-search-fields label{position:relative;flex:1;margin:0;cursor:pointer;font-size:14px}
 .inbox-search-fields input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
 .inbox-search-fields span{display:block;text-align:center;padding:10px 6px;border-radius:9px;color:#778596}
 .inbox-search-fields input:checked+span{background:#fff;color:#2f66a4;box-shadow:0 2px 8px #1831530a}
 .inbox-search-fields input:focus-visible+span{outline:2px solid #97c4f4}
-#inboxSearchInput{font-size:16px}
-#inboxSearchDialog .note{font-size:12px;margin:10px 0 0;line-height:1.6}
-#inboxSearchForm>.primary{margin-top:18px}
+:is(#inboxSearchInput,#bookingSearchInput){font-size:16px}
+:is(#inboxSearchDialog,#bookingSearchDialog) .note{font-size:12px;margin:10px 0 0;line-height:1.6}
+:is(#inboxSearchForm,#bookingSearchForm)>.primary{margin-top:18px}
 .inbox-search-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 .pin-dialog .pin-template{width:100%;min-width:0;box-sizing:border-box;margin:8px 0}
+
+/* Reservation Data reuses the unboxed message actions and search dialog. */
+.booking-data-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.booking-data-actions .icon-refresh{position:static;display:grid;width:36px;height:36px;padding:7px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#2f66a4}
+#bookingSearchButton.search-active{color:#174c8c}
+@media(max-width:360px){.booking-data-actions{gap:2px}.booking-data-actions .icon-refresh{width:32px;height:36px;padding:5px}.booking-data-toolbar>.filter-anchor>button{gap:5px;padding:8px}}

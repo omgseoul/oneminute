@@ -20,7 +20,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
   if(u.pathname.endsWith('/delete')){locks.set(lock,rows.filter(x=>x.keyboardPwdId!==Number(p.get('keyboardPwdId'))));return Response.json({errcode:0});}
   throw Error('unexpected '+url);
  };
- const svc=createIotService({rpc,fetcher,now:()=>now});const run=async(attempt=1)=>svc.process({id,property_id:id,booking_id:12345,settings,timezone:'Asia/Seoul',state:current,lease:id,attempt});
+ const svc=createIotService({rpc,fetcher,now:()=>now});const run=async(attempt=1,overrides={})=>svc.process({id,property_id:id,booking_id:12345,settings,timezone:'Asia/Seoul',state:current,lease:id,attempt,...overrides});
  return {run,calls,finishes,locks,book,settings,deletion,get state(){return current;}};
 }
 test('Korean local schedule uses exact time and PIN strategies preserve zeros',()=>{
@@ -120,4 +120,16 @@ test('verified deleted booking removes only owned codes without recreating or up
 for(const mode of ['unverified','error','malformed','partial','foreign','restored'])test('missing booking does not delete grants when '+mode,async()=>{
  const f=fixture();await f.run();f.calls.length=0;f.deletion.missing=true;if(mode==='unverified')f.deletion.verified=false;else f.deletion[mode]=true;
  await f.run(3);assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8).length,1);assert(!f.calls.some(x=>x[0].endsWith('/delete')));
+});
+
+test('reservation offsets persist across retries, booking changes and original checkout expiry',async()=>{
+ const f=fixture();await f.run();const original=f.state.applied_from;
+ await f.run(1,{early_hours:2,late_hours:3});
+ for(const lock of [7,8]){assert.equal(f.locks.get(lock)[0].startDate,localTime(f.book.arrival,'13:00','Asia/Seoul'));assert.equal(f.locks.get(lock)[0].endDate,localTime(f.book.departure,'14:00','Asia/Seoul'));}
+ assert.notEqual(f.state.applied_from,original);const count=f.calls.filter(x=>x[0].endsWith('/change')).length;
+ await f.run(1,{early_hours:2,late_hours:3});assert.equal(f.calls.filter(x=>x[0].endsWith('/change')).length,count,'retry does not accumulate offset');
+ f.book.departure='2026-11-29';await f.run(1,{early_hours:2,late_hours:3});assert.equal(f.state.applied_until,new Date(localTime('2026-11-29','14:00','Asia/Seoul')).toISOString());
+ await f.run(1,{early_hours:0,late_hours:0});assert.equal(f.state.applied_from,original,'zero restores baseline');
+ const extended=fixture({booking:{arrival:'2026-11-25',departure:'2026-11-26'}});await extended.run(1,{late_hours:3});assert.equal(extended.finishes.at(-1).status,'done','12:00 now is after original 11:00 checkout but before extended 14:00');
+ extended.book.status='cancelled';await extended.run(1,{late_hours:3});assert.equal(extended.finishes.at(-1).status,'revoked','cancellation still revokes extended code');
 });

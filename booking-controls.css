@@ -1,0 +1,36 @@
+.thread-reservation{grid-column:1/-1;min-width:0;width:100%;margin:4px 0 0}
+.thread-reservation>summary{list-style:none;cursor:pointer;display:flex!important;align-items:center;gap:5px;min-width:0;padding:6px 0!important;color:#27475d;font-size:13px}
+.thread-reservation>summary::-webkit-details-marker{display:none}
+.thread-reservation>summary .reservation-summary-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reservation-chevron{font-size:23px;line-height:1;flex:0 0 12px;text-align:right}
+.thread-reservation[open] .reservation-chevron{transform:rotate(90deg)}
+.thread-reservation-body{border-top:1px solid #dce3ed;padding:8px 0 2px;font-size:13px;min-width:0}
+.thread-reservation-body .booking-contact-details{display:grid;grid-template-columns:1fr 1fr;padding:0;gap:5px 10px}
+.thread-reservation-body .booking-detail-field{margin:0;font-size:12px;overflow-wrap:anywhere}
+.thread-reservation-body .booking-detail-wide{grid-column:1/-1}
+.thread-reservation-body .booking-data-price{margin:7px 0;font-size:13px}
+.thread-reservation-body .booking-data-price strong{font-size:15px}
+.booking-controls{margin-top:8px;border-top:1px solid #dce3ed;padding-top:7px;font-size:12px;color:#29475e}
+.booking-lock-title{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.booking-lock-title>span{margin-left:auto;font-size:11px;color:#748090}
+.booking-lock-title>button{border:0;background:transparent;padding:0 4px;color:#3372ac;font-size:20px;line-height:24px;box-shadow:none;min-width:24px}
+.booking-lock-times{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.booking-lock-times span{display:flex;flex-direction:column;gap:1px;color:#788491}
+.booking-lock-times b{font-size:12px;color:#29475e;font-variant-numeric:tabular-nums}
+.booking-lock-pending{margin:5px 0;font-size:11px;color:#7c6840;line-height:1.4}
+.booking-control-row{display:flex;align-items:center;gap:5px;min-width:0;margin-top:7px}
+.booking-control-row>strong{flex:1;min-width:0;font-size:12px;white-space:nowrap}
+.booking-control-row button{font:inherit;border:1px solid #d7e0ed;border-radius:8px;background:#f4f8ff;color:#2c659e;padding:5px 8px;min-height:30px;box-shadow:none;white-space:nowrap;flex-shrink:0}
+.booking-control-row button:disabled{opacity:.42;cursor:default;pointer-events:none}
+.booking-control-row .booking-ai-toggle{min-width:55px;background:#e5e9ee;color:#72808d;font-weight:700}
+.booking-control-row .booking-ai-toggle.is-on{background:#2869bb;border-color:#2869bb;color:white}
+.booking-hour-stepper{display:flex;align-items:center;gap:3px}
+.booking-hour-stepper button{padding:2px 0;width:29px;font-size:18px}
+.booking-hour-stepper output{min-width:37px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.booking-hour-stepper small{font-size:10px;margin-left:2px;font-weight:400}
+.booking-controls-hint{margin:4px 0 0!important;font-size:10px;line-height:1.4;color:#84909c}
+.booking-control-error{font-size:11px;color:#b13e46;white-space:pre-wrap;margin:4px 0 0!important;overflow-wrap:anywhere}
+.booking-control-error:empty{display:none}
+@media(max-width:350px){.booking-control-row{gap:3px}.booking-control-row>strong{font-size:11px}.booking-control-row button[data-apply]{padding:4px 6px}.booking-hour-stepper button{width:25px}.booking-hour-stepper output{min-width:32px}}
+
+.thread-reservation-body .booking-full-dates{margin:0 0 7px;font-size:12px;color:#748090}

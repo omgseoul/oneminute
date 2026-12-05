@@ -11,8 +11,8 @@ revoke all on omg_private.booking_detail_cache from public,anon,authenticated;
 create function omg_private.booking_detail_cache(p_action text,p_property uuid,p_booking bigint,p_detail jsonb default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare fingerprint text;v jsonb;begin
- select md5(jsonb_build_array(b.arrival,b.departure,b.status,b.data,c.password_source,j.state->>'pin')::text) into fingerprint
- from omg_private.online_bookings b left join omg_private.online_connections c on c.property_id=b.property_id
+ select md5(jsonb_build_array(b.arrival,b.departure,b.status,b.data,c.source,j.state->>'pin')::text) into fingerprint
+ from omg_private.online_bookings b left join omg_private.web_checkin_settings c on c.property_id=b.property_id
  left join omg_private.iot_jobs j on j.property_id=b.property_id and j.booking_id=b.id
  where b.property_id=p_property and b.id=p_booking;
  if fingerprint is null then return null;end if;

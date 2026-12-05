@@ -137,7 +137,9 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    };
    const codes=async lock=>{lock=positive(lock);if(!live.has(lock))live.set(lock,await list('/v3/lock/listKeyboardPwd',p,token,{lockId:lock}));return live.get(lock);};
    const remove=async(lock,item)=>{await gate();await tt('/v3/keyboardPwd/delete',p,{accessToken:token,lockId:lock,keyboardPwdId:positive(item.keyboardPwdId),deleteType:2});live.delete(Number(lock));};
-   const start=localTime(b.arrival,s.start_time,j.timezone),end=localTime(b.departure,s.end_time,j.timezone);
+   const early=Number(j.early_hours||0),late=Number(j.late_hours||0);
+   if(!Number.isInteger(early)||early<0||early>720||!Number.isInteger(late)||late<0||late>720)throw Error('예약별 도어락 시간을 확인해주세요.');
+   const start=localTime(b.arrival,s.start_time,j.timezone)-early*3600000,end=localTime(b.departure,s.end_time,j.timezone)+late*3600000;
    const removeGrants=async keep=>{for(const g of [...state.grants]){if(keep.has(Number(g.lock_id)))continue;const matches=(await codes(g.lock_id)).filter(x=>owns(x,g.lock_id));for(const x of matches)await remove(g.lock_id,x);state.grants=state.grants.filter(x=>x.lock_id!==g.lock_id);await checkpoint();}};
    if(!['new','confirmed'].includes(b.status)||end<=now()){
     // Recover an add that succeeded remotely before its response/checkpoint was lost.
@@ -147,7 +149,7 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
     await finish('revoked');return;
    }
    if(end<=start)throw Error('비밀번호 사용 종료 시간이 시작 시간보다 빠릅니다.');
-   const date=new Date(b.arrival+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-s.days_before);const due=localTime(date.toISOString().slice(0,10),s.create_time,j.timezone);
+   const date=new Date(b.arrival+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-s.days_before);const due=Math.min(localTime(date.toISOString().slice(0,10),s.create_time,j.timezone),start);
    if(due>now()){
     for(const lock of state.planned_locks||[])if(!state.grants.some(g=>Number(g.lock_id)===Number(lock)))state.grants.push({lock_id:lock});
     await removeGrants(new Set());
@@ -176,7 +178,7 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    if(!old.length){state.beds_write_intent=true;await checkpoint();await gate();const result=await bedsRequest(p,'/bookings',bc.secret.token,pinUpdate(fresh,state.pin));if(!Array.isArray(result)||result.length!==1||result[0].success!==true)throw Error('Beds24 LOCK_PIN 저장 결과를 확인하지 못했습니다. 예약정보 쓰기 권한을 확인해주세요.');}
    const verified=await getBooking(p,bc,b.id),items=lockPinItems(verified);
    if(bookingVersion(verified)!==bookingVersion(b)||items.length!==1||items[0].text!==state.pin)throw Error('Beds24 비밀번호가 다른 값으로 변경되었습니다. Beds24 TTLock 자동발급 중지 여부를 확인해주세요.');
-   await removeGrants(new Set(locks));await checkpoint();await finish('done');
+   await removeGrants(new Set(locks));state.applied_from=new Date(start).toISOString();state.applied_until=new Date(end).toISOString();await checkpoint();await finish('done');
   }catch(e){const message=e.message||'도어락 처리에 실패했습니다.';await finish(message===CONFLICT||j.attempt>=3?'failed':'waiting',message).catch(()=>{});}
  }
  return {connect,reload,process,records,ctl};

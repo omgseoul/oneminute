@@ -52,6 +52,18 @@
   root.querySelector('.guest-popup-card')?.remove();const guest=window.OMSGuestMessageCard?.read(active),original=document.getElementById('messageArrivalBody');root.classList.toggle('is-briefing',guest?.kind==='briefing');original.hidden=!!guest;document.getElementById('messageArrivalSender').hidden=!!guest;
   if(guest){root.querySelector('strong').textContent=window.OMSGuestMessageCard.title(guest);original.after(window.OMSGuestMessageCard.render(active));}
   if(guest?.kind==='same_day'){document.getElementById('messageArrivalDog').src='oms-dog-celebration.webp';original.textContent='';document.getElementById('messageArrivalSender').textContent='';}
+  root.querySelector('.auto-message-report')?.remove();
+  const report=!guest&&!active.report?window.OMSAutoMessageReport?.parse(active.message):null;
+  root.classList.toggle('is-auto-report',!!report);root.classList.toggle('is-auto-report-complete',!!report?.complete);
+  if(report){
+   original.hidden=true;original.after(window.OMSAutoMessageReport.render(report));
+   root.querySelector('strong').textContent=report.title;
+   const sender=document.getElementById('messageArrivalSender'),name=String(active.sender_label||'OMS 알림').replace(/ · (브리핑|도어락|자동메시지)$/,'');
+   sender.hidden=false;sender.textContent=name.endsWith(' · '+report.property)||name===report.property?name:name+' · '+report.property;
+   const dog=document.getElementById('messageArrivalDog');dog.src=report.complete?'guesthouse-manager-app/app/src/main/res/drawable-nodpi/oms_dog_office.webp':'guesthouse-manager-app/app/src/main/res/drawable-nodpi/oms_dog_tired.webp';dog.alt=report.complete?'안경 쓴 회사원 시바견':'피곤한 표정의 시바견';
+   banner.hidden=false;banner.firstElementChild.textContent=report.complete?'처리 알림':'확인 필요';banner.lastElementChild.textContent='';
+   open.hidden=false;open.textContent='메시지 보기';open.onclick=()=>{const href='messages.html?message_id='+encodeURIComponent(active.message_id);confirm();location.href=href;};
+  }
   if(!popupDeadline){popupDeadline=Date.now()+POPUP_DURATION;popupTimer=setTimeout(expire,POPUP_DURATION);}
   root.hidden=false;if(guest?.kind==='same_day')requestAnimationFrame(()=>window.OMSGuestMessageCard?.fit?.(root));root.querySelector('button').focus({preventScroll:true});
  }

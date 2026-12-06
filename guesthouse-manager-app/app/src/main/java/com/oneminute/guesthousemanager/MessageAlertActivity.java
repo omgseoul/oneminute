@@ -82,6 +82,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         PopupAppearance style=PopupAppearance.of(message,type,sender,intent.getStringExtra("priority"));
         ReminderPopup reminder=ReminderPopup.parse(message,sender);
         BriefingRoster roster=BriefingRoster.parse(message);
+        AutoMessageReport autoReport=AutoMessageReport.parse(message);
         GuestMessageCard guest=GuestMessageCard.parse(intent.getStringExtra("guestContext"),message);
         boolean approval="attendance_approval".equals(type)||"property_share_approval".equals(type)||"holiday_approval".equals(type);
         String property=intent.getStringExtra("propertyName");
@@ -99,6 +100,7 @@ public class MessageAlertActivity extends AppCompatActivity {
         android.view.View body;
         if(roster!=null)body=roster.view(this);
         else if(guest!=null)body=guest.view(this);
+        else if(autoReport!=null)body=AutoMessageReportView.build(this,autoReport);
         else if(reminder!=null){
             LinearLayout details=new LinearLayout(this);details.setOrientation(LinearLayout.VERTICAL);details.setPadding(dp(12),dp(10),dp(12),dp(10));details.setBackground(rounded(Color.rgb(244,247,252),14));
             details.addView(label(reminder.title,18,NAVY,true,Gravity.LEFT));

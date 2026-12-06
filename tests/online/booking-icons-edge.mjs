@@ -29,3 +29,12 @@ const handler=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPABAS
 }});
 const denied=await handler(new Request('https://fixture/beds24',{method:'POST',body:JSON.stringify({action:'booking_icon_set',access_token:'00000000-0000-0000-0000-000000000001',data:{property_id:'00000000-0000-0000-0000-000000000002',booking_id:10,code:'CHECKIN',enabled:true}})}));
 assert.equal(denied.status,400);assert.equal(providerCalls,0);
+
+// Existing properties without a separately registered OMS catalog retain the known key option.
+wrong=false;
+const defaultSvc=createBookingIcons({api,credentials:async()=>({beds_property_id:100,secret:{token:'token'}}),rpc:async()=>({room_history:[],icon_presets:[]}),saveBookings:async()=>{}});
+const defaults=await defaultSvc.metadata('home',10);
+assert.equal(defaults.using_default_presets,true);assert.deepEqual(defaults.icon_presets,[{code:'PINSET',icon:'key',label:'비밀번호 설정'}]);
+assert.equal((await svc.metadata('home',10)).using_default_presets,false,'custom catalogs are retained');
+const keyResult=await defaultSvc.run('booking_icon_set','home',10,{code:'PINSET',enabled:true,sensitive_password:'secret'},'owner');assert.deepEqual(keyResult.selected,['PINSET']);assert.equal(records.find(x=>x.code==='LOCK_PIN').text,'0123');
+console.log('Empty catalog: known PINSET fallback selectable and verified without modifying the password; configured catalogs preserved');

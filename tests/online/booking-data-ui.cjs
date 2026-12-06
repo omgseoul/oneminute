@@ -17,10 +17,10 @@ function fixture(){
  let item=$('.booking-data-item');item.querySelector('[data-channel]').click();assert(!item.open);assert(!item.querySelector('.channel-popover').hidden);item.open=true;await tick();await tick();assert.match(item.querySelector('.booking-contact-details').textContent,/예약번호 : 5228222557/);assert.match(item.querySelector('.booking-contact-details').textContent,/비밀번호 : 0473/);assert.equal(item.querySelector('.reservation-summary-price').textContent,'288,000원','live detail replaces stale price');assert.match(item.querySelector('.booking-contact-details').textContent,/모바일 : \+82 10-1234-5678/);assert.match(item.querySelector('.booking-contact-details').textContent,/국적 : 대한민국 \(KR\)/);const empty=[...w.document.querySelectorAll('.booking-data-item')].find(x=>x.querySelector('.booking-data-name').textContent==='Tomorrow Guest');empty.open=true;await tick();for(const text of ['비밀번호 : 미설정','전화번호 : 없음','모바일 : 없음','국적 : -'])assert(empty.querySelector('.booking-contact-details').textContent.includes(text));item.querySelector('a').click();await tick();await tick();assert(w.location.hash.includes('from=booking-data'));$('#onlineBack').click();await tick();await tick();assert.equal(w.document.body.dataset.view,'booking-data');
  const summary=$('.booking-data-item summary');assert(!summary.querySelector('.pin-badge'));
  const detail=$('.booking-data-item[data-booking="home:101"] .booking-contact-details');
- assert.deepEqual([...detail.children].slice(0,3).map(el=>el.firstElementChild.textContent),['예약번호 :','Beds24 예약번호 :','비밀번호 발송 :']);
- assert([...detail.children].slice(0,3).every(el=>el.classList.contains('booking-detail-wide')));
+ assert.deepEqual([...detail.querySelectorAll('.booking-reference-numbers>*,.booking-pin-field')].map(el=>el.firstElementChild.textContent),['예약번호 :','Beds24 예약번호 :','비밀번호 발송 :']);
+ assert([...detail.children].slice(0,2).every(el=>el.classList.contains('booking-detail-wide')));
  assert.match(detail.querySelector('.booking-pin-field small').textContent,/09:00/);
- assert.match(detail.children[4].textContent,/예약일 : .*12:00/);
+ assert.match(detail.children[3].textContent,/예약일 : .*12:00/);
  assert.deepEqual([...detail.children].slice(-2).map(el=>el.firstElementChild.textContent),['국적 :','인원 :']);
  // Both lists render identical details and keep live lookups scoped to the booking's branch.
  const expected=new Map([...w.document.querySelectorAll('.booking-data-item')].map(e=>[e.dataset.booking,e.querySelector('.booking-data-details').textContent]));

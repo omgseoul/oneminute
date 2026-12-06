@@ -1,4 +1,5 @@
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
+import {createBookingIcons} from './booking-icons.mjs';
 import {createPinCalendar,isPinSentWrite} from './pin-calendar.mjs';
 import {createAutoMessages,includesPin,messageLanguage,renderAutoMessage} from './auto-messages.mjs';
 import {createWebCheckin,accessCode,assignedUnit} from './web-checkin.mjs';
@@ -28,6 +29,8 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  async function rpc(name,args){const r=await fetcher(url()+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key(),Authorization:'Bearer '+key(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});const v=await r.json();if(!r.ok)throw Error(v.code==='P0001'?v.message:'서버 처리에 실패했습니다. 다시 시도해주세요.');return v;}
  const translation=createTranslation({rpc,fetcher});
  const reconciliation=createBookingReconciliation({rpc,api,saveBookings});
+ const bookingIcons=createBookingIcons({rpc,api,credentials,saveBookings});
+ const annotations=async(p,id)=>{try{return await bookingIcons.metadata(p,id);}catch{return {history_warning:'객실 이력을 불러오지 못했습니다.'};}};
  const autoMessages=createAutoMessages({rpc,credentials,api,saveBookings,messages,dispatchNotice:async id=>{const r=await fetcher(url()+'/functions/v1/dispatch-briefing',{method:'POST',headers:{'Content-Type':'application/json','x-webhook-secret':env('PUSH_ADMIN_SECRET')||''},body:JSON.stringify({message_id:id}),signal:AbortSignal.timeout(20000)});return r.ok&&(await r.json()).ok===true;}});
  const pinCalendar=createPinCalendar({rpc,credentials,api,saveBookings});
  const webCheckin=createWebCheckin({rpc,credentials,api,readDocument:createDocumentReader({rpc,fetcher})});
@@ -219,14 +222,18 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     return reply(result);
    }
    if(['auto_message_list','auto_message_save','auto_message_toggle','auto_message_retry'].includes(b.action))return reply(await rpc('auto_message_owner',{p_token:b.access_token,p_action:b.action.slice(13),p_data:d}));
-   const a=await owner(b.access_token,'auth',{property_id:d.property_id,request_action:b.action==='booking_detail'?'booking_data':b.action==='pin_external'?'send':b.action}),p=a.property_id;
+   const a=await owner(b.access_token,'auth',{property_id:d.property_id,request_action:['booking_detail','booking_icon_options'].includes(b.action)?'booking_data':b.action==='pin_external'?'send':b.action}),p=a.property_id;
    const scoped=(action,data=d)=>owner(b.access_token,action,{...data,property_id:p});
    const requestedAction=b.action;
+   if(['booking_icon_options','booking_icon_set','booking_icon_presets'].includes(b.action)){
+    const canEdit=b.action!=='booking_icon_options'||await owner(b.access_token,'auth',{property_id:p,request_action:'booking_icon_set'}).then(()=>true,()=>false);
+    return reply({...await bookingIcons.run(b.action,p,positive(d.booking_id),d,b.access_token),can_edit:canEdit});
+   }
    if(b.action==='booking_detail'||b.action==='pin_external'){
     const id=positive(d.booking_id);
     if(requestedAction==='booking_detail'&&d.refresh!==true){
      const cached=await rpc('booking_detail_cache',{p_action:'get',p_property:p,p_booking:id}).catch(()=>null);
-     if(cached&&Number(cached.id)===id){cached.pin_delivery=(await pinCtl('state',p,{booking_id:id})).pin_delivery;return reply({ok:true,detail:cached});}
+     if(cached&&Number(cached.id)===id){cached.pin_delivery=(await pinCtl('state',p,{booking_id:id})).pin_delivery;return reply({ok:true,detail:{...cached,...await annotations(p,id)}});}
     }
     const c=await credentials(p);
     const path='/bookings?id='+id+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';
@@ -268,7 +275,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     }else detail.pin_delivery=(await pinCtl('state',p,{booking_id:id})).pin_delivery;
     if(requestedAction==='pin_external'&&detail.warning)throw Error('비밀번호를 확인한 뒤 직접 전달 완료로 기록해주세요.');
     if(requestedAction==='booking_detail'&&!detail.warning)await rpc('booking_detail_cache',{p_action:'set',p_property:p,p_booking:id,p_detail:detail}).catch(()=>{});
-    return reply({ok:true,detail});
+    return reply({ok:true,detail:{...detail,...await annotations(p,id)}});
    }
    if(b.action==='guest_settings')return reply(await scoped('guest_settings'));
    if(b.action==='settings'){const v=await scoped('settings'),t=await translation.ctl('status',p);return reply({...v,translation:t.usage,translation_connected:!!(t.usage?.platform_ready||t.usage?.personal_connected)});}

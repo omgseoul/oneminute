@@ -22,5 +22,5 @@
    document.body.append(d);d.querySelector('button').onclick=()=>d.close();d.addEventListener('click',e=>{if(e.target===d)d.close();});d.addEventListener('close',()=>d.remove());d.showModal();
   }
  };
- document.addEventListener('pointerdown',e=>document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target))d.open=false;}));
+ document.addEventListener('pointerdown',e=>{if(e.target.closest('dialog'))return;document.querySelectorAll('details[open]').forEach(d=>{if(!d.contains(e.target))d.open=false;});});
 })();

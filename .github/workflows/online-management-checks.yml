@@ -52,6 +52,8 @@ jobs:
           node supabase/tests/guest-qr-ui.test.cjs
           node tests/online/booking-price-edge.mjs
           node tests/online/booking-details-edge.mjs
+          node tests/online/booking-icons-edge.mjs
+          node tests/online/booking-room-history-database.cjs
           node tests/online/booking-reconciliation-edge.mjs
           node tests/online/booking-reconciliation-ui.cjs
           node tests/online/arrival-edge.mjs
@@ -67,6 +69,7 @@ jobs:
           node tests/message-popup-queue/web.cjs
           node tests/online/ui.cjs
           node tests/online/booking-data-ui.cjs
+          node tests/online/booking-compact-ui.cjs
           node tests/online/followup-ui.cjs
           node tests/online/filter-memory-ui.cjs
           node tests/online/checkin-list-ui.cjs

@@ -1,0 +1,15 @@
+const {PGlite}=require('@electric-sql/pglite'),fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{const db=new PGlite(),home='00000000-0000-0000-0000-000000000001',other='00000000-0000-0000-0000-000000000002';
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema omg_private;create table public.properties(id uuid primary key);insert into public.properties values('${home}'),('${other}');create table omg_private.online_bookings(property_id uuid,id bigint,room_name text,data jsonb,primary key(property_id,id));insert into omg_private.online_bookings values('${home}',1,'201','{"roomId":20,"unitId":1}');`);
+ await db.exec(fs.readFileSync('supabase/setup/booking_room_history_icons.sql','utf8'));
+ const read=async(prop=home)=>(await db.query('select omg_private.booking_annotations($1,1) v',[prop])).rows[0].v;
+ let v=await read();assert.equal(v.room_history[0].observed_at,null,'old assignment date never fabricated');
+ await db.exec(`update omg_private.online_bookings set data=data||'{"price":200}' where property_id='${home}';`);assert.equal((await read()).room_history.length,1);
+ await db.exec(`update omg_private.online_bookings set room_name='202',data=data||'{"unitId":2}' where property_id='${home}';`);v=await read();assert.deepEqual(v.room_history.map(x=>x.room),['201','202']);assert(v.room_history[1].observed_at);
+ await db.exec(`update omg_private.online_bookings set room_name='201',data=data||'{"unitId":1}' where property_id='${home}';insert into omg_private.online_bookings values('${other}',1,'R1','{"roomId":30,"unitId":1}');`);
+ assert.deepEqual((await read()).room_history.map(x=>x.room),['201','202','201']);assert.deepEqual((await read(other)).room_history.map(x=>x.room),['R1']);
+ await db.query('select omg_private.booking_annotations($1,1,$2)',[home,JSON.stringify([{code:'CHECKIN',icon:'bell',label:'체크인'}])]);assert.equal((await read()).icon_presets.length,1);assert.equal((await read(other)).icon_presets.length,0);
+ await assert.rejects(()=>db.query('select omg_private.booking_annotations($1,1,$2)',[home,'[{"code":"LOCK_PIN","icon":"key"}]']));
+ for(const role of ['anon','authenticated'])assert.equal((await db.query("select has_function_privilege($1,'public.booking_annotations(uuid,bigint,jsonb)','execute') allowed",[role])).rows[0].allowed,false);
+ await db.close();console.log('Room history: baseline unknown, only assignment transitions, return moves, property isolation and protected metadata passed');
+})().catch(e=>{console.error(e);process.exit(1)});

@@ -305,8 +305,7 @@
   const deliveryDate=tracked?.state==='sent'?tracked.sent_at:tracked?.state==='scheduled'?tracked.due_at:null;
   const deliveryLabel=tracked?.state==='sent'?'발송일':'발송예정';
   const pin=tracked?.active?`<div class="booking-pin-field booking-detail-wide"><span>비밀번호 발송 :</span> <button type="button" class="text-link pin-history">${escape(pinLabel(tracked))}</button>${deliveryDate?`<small>${deliveryLabel} : ${escape(dateTime(deliveryDate))}</small>`:''}</div>`:'';
-  return field('예약번호',d.reference||b.data?.apiReference||'-',true)
-   +field('Beds24 예약번호',d.id||b.id,true)+pin
+  return `<div class="booking-reference-block booking-detail-wide"><div class="booking-reference-numbers">${field('예약번호',d.reference||b.data?.apiReference||'-',true)}${field('Beds24 예약번호',d.id||b.id,true)}</div>${window.OMSBookingAnnotations?.iconPicker(b)||''}</div>`+pin
    +field('비밀번호',value(d.password,tracked?.configured===false||d.id&&!d.warning?'미설정':'확인 필요'))
    +field('예약일',dateTime(b.booked_at))
    +field('전화번호',value(d.phone,'없음'))+field('모바일',value(d.mobile,'없음'))

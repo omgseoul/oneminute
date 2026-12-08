@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {buildRequest,validateAnswer} from '../../supabase/functions/guest-ai/handler.mjs';
+const job={room_number:'304',data:[{id:'1',title:'변기 막힘',rooms:'전체',answer:'도구 위치 안내',action:'즉시 To do'},{id:'2',title:'난방',rooms:'401',answer:'다른 객실',action:'즉시 To do'},{id:'3',title:'TV',rooms:'전체',answer:'',action:'미해결 시 To do'}],history:[{role:'user',content:'The toilet is blocked'}]};
+const value={reply:'도구 위치 안내',reason:'변기 점검 요청',disposition:'answer',alert_kind:'none',parts:[{question:'변기',sources:['1'],needs_human:false}],followups:[{source:'1',state:'requested',summary:'변기 막힘 확인'}]};
+assert.equal(validateAnswer(value,job).followups[0].action,'즉시 To do');
+assert(buildRequest(job).text.format.schema.required.includes('followups'));
+assert.throws(()=>validateAnswer({...value,followups:[{...value.followups[0],source:'2'}]},job),/invalid_followup_source/);
+assert.throws(()=>validateAnswer({...value,parts:[{question:'TV',sources:['3'],needs_human:false}]},job),/ungrounded_answer/);
+assert.equal(validateAnswer({...value,reply:'',disposition:'handoff',parts:[{question:'TV',sources:['3'],needs_human:true}],followups:[{source:'3',state:'unresolved',summary:'TV 확인 요청'}]},job).followups[0].state,'unresolved');
+const old={...job,data:job.data.map(r=>({...r,action:'답변만'}))};assert(!buildRequest(old).text.format.schema.required.includes('followups'));assert.equal(validateAnswer(value,old).followups,undefined);
+assert.throws(()=>validateAnswer({...value,followups:[...value.followups,...value.followups]},job),/invalid_followup_source/);
+console.log('PASS: grounded action classification, cross-room rejection, blank-answer safeguard, unchanged answer-only behavior, duplicate source rejection');

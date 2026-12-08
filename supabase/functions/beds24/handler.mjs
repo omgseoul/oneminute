@@ -143,7 +143,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    result={...result,input_tokens:u?.input_tokens||0,output_tokens:u?.output_tokens||0,cached_tokens:u?.input_tokens_details?.cached_tokens||0,cache_write_tokens:u?.input_tokens_details?.cache_write_tokens||0,response_id:output.id,estimated:![u?.input_tokens,u?.output_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)};
    if(output.status!=='completed')throw Error('incomplete');
    const t=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
-   stage='parse';const parsed=JSON.parse(t);stage='validation';result={...result,...validateAnswer(parsed,job),parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,title:x.title})),model:'gpt-6-luna'};
+   stage='parse';const parsed=JSON.parse(t);stage='validation';result={...result,...validateAnswer(parsed,job),parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,number:x.number,title:x.title})),model:'gpt-6-luna'};
   }catch(e){result.error=attempted?draftFailureReason(e,stage,result.provider_status):e.message;result.failure_stage=stage;if(attempted&&!received)result.estimated=true;}
   const finished=await internal('draft_finish',property,result);
   if(actor==='ai:automatic'&&!finished.skip&&result.disposition==='answer'&&result.alert_kind==='none'){

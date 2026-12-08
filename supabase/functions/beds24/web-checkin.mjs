@@ -48,6 +48,8 @@ export function assignedUnit(booking,property){
  return {room:rooms[0],unit:units[0]};
 }
 const cleanCode=value=>typeof value==='string'&&/^[A-Za-z0-9*#-]{4,32}$/.test(value.trim())?value.trim():null;
+// The confirmation key is display-only; stored PINs and delivery evidence stay unchanged.
+export function displayAccessCode(code,suffix){return ['#','*'].includes(suffix)?code.replace(/[#*]+$/,'')+suffix:code;}
 export function accessCode(booking,assigned,source){
  if(!assigned)return null;
  if(/^unit:name[2-8]$/.test(source||''))return cleanCode(assigned.unit[source.slice(5)]);
@@ -89,7 +91,7 @@ export function createWebCheckin({rpc,credentials,api,readDocument=async()=>{thr
    const h=[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
    const scope=h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20,32);
    const isolatedRpc=async(name,args)=>{
-    if(name==='web_checkin_gate')return {ok:true,property_id:admin.property_id,beds_property_id:c.beds_property_id,day:admin.day,source:admin.source};
+    if(name==='web_checkin_gate')return {ok:true,property_id:admin.property_id,beds_property_id:c.beds_property_id,day:admin.day,source:admin.source,code_suffix:admin.code_suffix};
     if(name==='web_checkin_flow')return rpc('web_checkin_preview_flow',{...args,p_property:scope});
     if(name==='web_checkin_release')return args.p_property===admin.property_id&&args.p_source===admin.source&&args.p_day===admin.day;
     throw Error('지원하지 않는 테스트 요청입니다.');
@@ -127,7 +129,7 @@ export function createWebCheckin({rpc,credentials,api,readDocument=async()=>{thr
   const property=await inventory(c),assigned=assignedUnit(booking,property),code=accessCode(booking,assigned,gate.source);
   if(!code)return staff(!assigned?'예약 확인은 통과했으나 객실 배정을 확인하지 못했습니다.':'예약 확인은 통과했으나 설정된 출입 비밀번호가 없거나 충돌합니다.');const finalState=await flow('read');if(!finalState.ok||finalState.stage!=='verified')return staff('최종 확인 상태가 유효하지 않습니다.');
   if(!await rpc('web_checkin_release',{p_property:gate.property_id,p_source:gate.source,p_day:booking.arrival}))return staff('현재 지점의 비밀번호 공개 설정 또는 허용 시간을 확인해주세요.');
-  return {ok:true,stage:'complete',greeting:'안녕하세요. 예약이 확인되었습니다. 편안한 숙박 되세요!',property:gate.name||String(property.name||'숙소'),room:String(assigned.unit.name).slice(0,80),access_code:code,check_in:booking.arrival,check_out:booking.departure};
+  return {ok:true,stage:'complete',greeting:'안녕하세요. 예약이 확인되었습니다. 편안한 숙박 되세요!',property:gate.name||String(property.name||'숙소'),room:String(assigned.unit.name).slice(0,80),access_code:displayAccessCode(code,gate.code_suffix),check_in:booking.arrival,check_out:booking.departure};
   }
   let state,booking;
   if(['reference','unknown','resume'].includes(data.step)){

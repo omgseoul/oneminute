@@ -10,11 +10,11 @@ export function localTime(date,time,zone){
 }
 const DAY=86400000;
 const cleanLabel=v=>String(v??'').replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim();
-export function passcodeName(b){
+export function passcodeName(b,pin){
  const guest=cleanLabel([b.firstName,b.lastName].filter(Boolean).join(' '))||'이름 미등록';
- let site=cleanLabel(b.apiSource)||cleanLabel(b.referer)||'사이트 미등록';
- if(/booking/i.test(site))site='Booking.com';else if(/airbnb/i.test(site))site='Airbnb';else if(/agoda/i.test(site))site='Agoda';else if(/expedia/i.test(site))site='Expedia';
- return 'OMS '+Array.from(guest).slice(0,80).join('')+' '+Array.from(site).slice(0,35).join('');
+ const mmdd=date=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(date||''))throw Error('숙박 날짜를 확인해주세요.');return date.slice(5).replace('-','');};
+ if(!/^\d{4,9}$/.test(pin||''))throw Error('비밀번호를 확인해주세요.');
+ return pin+' '+Array.from(guest).slice(0,80).join('')+' '+mmdd(b.arrival)+'-'+mmdd(b.departure);
 }
 export function bookingVersion(b){return JSON.stringify([b.id,b.propertyId,b.roomId,b.unitId,b.arrival,b.departure,b.status]);}
 export function lockPinItems(b){return (b.infoItems||[]).filter(x=>x.code==='LOCK_PIN'&&(!x.bookingId||Number(x.bookingId)===Number(b.id)));}
@@ -124,10 +124,10 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    const token=(await credentials(p)).accessToken;
    // Keep every attempted lock until it is reconciled, including a timed-out add before a room move.
    for(const lock of state.planned_locks||[])if(!state.grants.some(g=>Number(g.lock_id)===Number(lock)))state.grants.push({lock_id:lock});
-   // Existing jobs retain their UUID label. New labels are frozen before any write.
+   // Preserve labels already used by existing jobs, including legacy UUID labels.
    const legacy=!state.pwd_name&&(state.pin||state.planned_locks?.length||state.grants.length||state.beds_write_intent);
-   state.pwd_name ||= legacy?'OMS '+j.id:passcodeName(b);
-   const name=state.pwd_name,live=new Map();
+   if(legacy)state.pwd_name='OMS '+j.id;
+   let name=state.pwd_name;const live=new Map();
    const owns=(x,lock)=>{
     if(name==='OMS '+j.id)return x.keyboardPwdName===name;
     const grant=state.grants.find(g=>Number(g.lock_id)===Number(lock)&&g.pwd_id);
@@ -161,6 +161,8 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    const locks=[...new Set([mapping[0],...s.mappings.filter(x=>x.kind==='common')].map(x=>positive(x.lock_id)))];
    const all=[];for(const lock of locks)all.push(...await codes(lock));
    if(!state.pin){state.pin=choosePin(b,new Set(all.map(x=>String(x.keyboardPwd))),s);}
+   // The final PIN may be a collision fallback. Freeze its label before any write.
+   state.pwd_name ||= passcodeName(b,state.pin);name=state.pwd_name;
    // Detect collisions before touching any door. Never reuse another reservation's PIN.
    if(locks.some(lock=>live.get(lock).some(x=>String(x.keyboardPwd)===state.pin&&!owns(x,lock))))throw Error('같은 비밀번호가 다른 출입정보에 사용 중입니다. 수동 확인이 필요합니다.');
    state.planned_locks=locks;state.booking_version=bookingVersion(b);await checkpoint();

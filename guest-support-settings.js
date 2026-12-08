@@ -23,7 +23,7 @@
  const form=document.getElementById('settings'),list=document.getElementById('items'),picker=document.getElementById('iconPicker'),enabled=document.getElementById('enabled');form.hidden=false;
  document.getElementById('qrPropertyName').textContent=selected.property_name;
  const webState=await window.WebCheckinSettings?.mount(s.accessToken,targetProperty,selected.property_name);assertCurrent();if(webState?.property_name)document.getElementById('qrPropertyName').textContent=webState.property_name;
- form.addEventListener('input',()=>dirty=true);form.addEventListener('change',()=>dirty=true);propertySelect.disabled=false;
+ form.addEventListener('input',()=>dirty=true);form.addEventListener('change',()=>dirty=true);propertySelect.disabled=false;window.omgSelectPicker.mount(propertySelect,{title:'지점 선택'});
 
  enabled.checked=state.config.enabled;document.getElementById('chatEnabled').checked=state.config.chat_enabled;document.getElementById('chatIcon').innerHTML=I.svg('chat');
  enabled.onchange=()=>document.getElementById('enabledLabel').textContent=enabled.checked?'활성화':'비활성화';enabled.onchange();

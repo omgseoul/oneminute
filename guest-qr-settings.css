@@ -31,7 +31,7 @@ main .qr-settings-card{padding:10px 14px}
 .web-checkin-config #webCheckinProbe{flex-shrink:0;min-height:36px;padding:4px 10px;font-size:12px;color:var(--blue);border-color:#c4d9ef;border-radius:9px}
 .web-checkin-config .wc-time-range{gap:8px;margin-top:0}
 .web-checkin-config .wc-time-range .field{font-size:12px;color:#64768a;gap:4px}
-.web-checkin-config input[type=time]{font-size:19px;font-weight:700;min-height:40px;padding:4px;background:#fff;border:1px solid #dce4ed;border-radius:10px}
+.web-checkin-config input[type=time]{font-size:17px;font-weight:700;min-height:40px;padding:4px;background:#fff;border:1px solid #dce4ed;border-radius:10px}
 .web-checkin-config #webCheckinStatus{font-size:11px;line-height:1.5;margin:4px 0;color:#77889b}
 .web-checkin-config #webCheckinStatus:empty{display:none}
 .web-checkin-config .wc-reservations{margin:10px 0;background:#f6f9fd;border-radius:8px;padding:8px;font-size:12px}
@@ -50,3 +50,8 @@ main .qr-settings-card{padding:10px 14px}
 .qr-settings-card #itemCount{margin-left:auto;white-space:nowrap}
 .qr-settings-card #save{min-height:44px;padding:8px 12px;border-radius:10px;font-size:16px}
 @media(max-width:370px){.qr-settings-card .qr-enable-row h2{font-size:16px}.wc-settings-section h3{font-size:15px}.wc-password-settings{gap:3px 8px;grid-template-columns:minmax(0,1fr) 92px;font-size:10px}.wc-connection{font-size:10px}.wc-suffix-options label{min-width:42px}}
+
+/* Shared in-page branch picker, aligned with other settings headers. */
+#qrPropertySelectPickerHost{width:auto;max-width:48%;margin-left:auto;min-width:0}
+#qrPropertySelectPickerHost .property-picker-panel{left:auto;right:0;width:min(250px,calc(100vw - 28px));max-width:none}
+#qrPropertySelectPickerHost .property-picker-button{max-width:100%}

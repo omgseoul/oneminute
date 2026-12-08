@@ -7,44 +7,46 @@ main .card{padding:14px;margin:10px 0;border-radius:18px}main h1{margin-bottom:6
 .wc-password-settings{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;margin-top:10px;font-size:11px;font-weight:700;color:#6e8298}.wc-password-settings>select{width:100%;min-width:0;margin:0;text-overflow:ellipsis;color:#173551}.wc-password-settings>span{white-space:nowrap}.wc-suffix-options{display:flex;align-items:center;gap:10px;min-height:36px}.wc-suffix-options label{display:flex;align-items:center;gap:4px;min-height:36px;color:#173551;font-size:15px;cursor:pointer}.wc-suffix-options input[type=checkbox]{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:#3175b7}.wc-suffix-options input:disabled{cursor:default}
 
 /* One-page QR settings: open sections, shared dividers, no nested cards. */
-.qr-settings-card .qr-enable-row{align-items:center;padding:4px 0 16px;border-bottom:1px solid var(--line)}
+main .qr-settings-card{padding:10px 14px}
+.qr-settings-card .qr-enable-row{align-items:center;padding:0 0 4px;border-bottom:1px solid var(--line)}
 .qr-settings-card .qr-enable-row h2{font-size:17px;letter-spacing:-.5px}
 .qr-settings-card .qr-switch{margin:0;min-height:44px;min-width:44px;justify-content:center}
 .qr-settings-card .qr-switch input{width:44px;height:44px;margin:0;cursor:pointer}
 .qr-settings-card .switch-track{pointer-events:none}
 .qr-settings-card .qr-switch input:disabled+.switch-track{opacity:.5}
 .qr-settings-card #enabledLabel{display:none}
-.qr-feature-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.qr-feature-row{padding:0;border-bottom:1px solid var(--line)}
 .qr-settings-card .qr-built-in{min-height:44px;font-size:15px;gap:9px}
-.web-checkin-config>.qr-built-in{padding:10px 0;border-bottom:1px solid var(--line)}
-.wc-settings-section{padding:18px 0;border-bottom:1px solid var(--line)}
-.wc-settings-section h3{margin:0 0 12px;font-size:16px;letter-spacing:-.4px}
-.wc-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.web-checkin-config{margin:0;padding:0}
+.web-checkin-config>.qr-built-in{padding:0;border-bottom:1px solid var(--line)}
+.wc-settings-section{padding:8px 0;border-bottom:1px solid var(--line)}
+.wc-settings-section h3{margin:0 0 6px;font-size:16px;letter-spacing:-.4px}
+.wc-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 .wc-section-heading h3{margin:0}.wc-section-heading .qr-title-help{gap:2px}
 .wc-connection{font-size:11px;line-height:1.5;padding:4px 7px;border-radius:7px;color:#697d92;background:#f0f4f8;white-space:nowrap}
 .wc-connection[data-state=connected]{color:#19704b;background:#eaf7ef}
 .wc-connection[data-state=error]{color:#a64040;background:#fff0f0}
 .wc-connection-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 #webCheckinProperty{min-width:0;color:#64768a;font-size:13px;overflow-wrap:anywhere}
-.web-checkin-config #webCheckinProbe{flex-shrink:0;min-height:40px;padding:7px 12px;font-size:12px;color:var(--blue);border-color:#c4d9ef;border-radius:9px}
+.web-checkin-config #webCheckinProbe{flex-shrink:0;min-height:36px;padding:4px 10px;font-size:12px;color:var(--blue);border-color:#c4d9ef;border-radius:9px}
 .web-checkin-config .wc-time-range{gap:8px;margin-top:0}
 .web-checkin-config .wc-time-range .field{font-size:12px;color:#64768a;gap:4px}
-.web-checkin-config input[type=time]{font-size:19px;font-weight:700;min-height:46px;padding:8px;background:#fff;border:1px solid #dce4ed;border-radius:10px}
-.web-checkin-config #webCheckinStatus{font-size:11px;line-height:1.6;margin:8px 0;color:#77889b}
+.web-checkin-config input[type=time]{font-size:19px;font-weight:700;min-height:40px;padding:4px;background:#fff;border:1px solid #dce4ed;border-radius:10px}
+.web-checkin-config #webCheckinStatus{font-size:11px;line-height:1.5;margin:4px 0;color:#77889b}
 .web-checkin-config #webCheckinStatus:empty{display:none}
 .web-checkin-config .wc-reservations{margin:10px 0;background:#f6f9fd;border-radius:8px;padding:8px;font-size:12px}
 .wc-reservations summary{cursor:pointer;color:#41688c}.wc-reservations[hidden]{display:none}
-.wc-password-settings{margin-top:16px;grid-template-columns:minmax(0,1fr) 96px;gap:6px 12px;font-size:11px;color:#64768a}
+.wc-password-settings{margin-top:8px;grid-template-columns:minmax(0,1fr) 96px;gap:3px 12px;font-size:11px;color:#64768a}
 .wc-password-settings>select{height:44px;margin:0;padding:8px;font-size:13px;font-weight:650;background:white;border:1px solid #dce4ed;border-radius:10px}
 .wc-suffix-options{gap:4px;min-height:44px;justify-content:space-between}
 .wc-suffix-options label{min-width:44px;min-height:44px;font-size:18px;gap:4px}
 .wc-suffix-options input[type=checkbox]{width:18px;height:18px}
-.wc-display-example{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px;padding:12px;border-radius:10px;background:#edf5ff;color:#244b76;font-size:12px;font-weight:650}
+.wc-display-example{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px;padding:6px 10px;border-radius:10px;background:#edf5ff;color:#244b76;font-size:12px;font-weight:650}
 .wc-display-example output{font-size:22px;font-weight:800;letter-spacing:.3px}
 .wc-integration{border-bottom:0;padding-bottom:0}
-.wc-preview-entry{margin:16px 0}
+.wc-preview-entry{margin:8px 0}
 .web-checkin-config #webCheckinPreview{min-height:44px;font-size:14px;border-color:#9abde3;color:var(--blue);border-radius:10px}
-.qr-settings-card #add{min-height:46px;justify-content:flex-start;font-size:14px;border-radius:10px;margin-top:0}
+.qr-settings-card #add{min-height:42px;padding:8px 12px;justify-content:flex-start;font-size:14px;border-radius:10px;margin-top:0}
 .qr-settings-card #itemCount{margin-left:auto;white-space:nowrap}
-.qr-settings-card #save{min-height:48px;border-radius:10px;font-size:16px}
-@media(max-width:370px){.qr-settings-card .qr-enable-row h2{font-size:16px}.wc-settings-section h3{font-size:15px}.wc-password-settings{gap:6px 8px;grid-template-columns:minmax(0,1fr) 92px;font-size:10px}.wc-connection{font-size:10px}.wc-suffix-options label{min-width:42px}}
+.qr-settings-card #save{min-height:44px;padding:8px 12px;border-radius:10px;font-size:16px}
+@media(max-width:370px){.qr-settings-card .qr-enable-row h2{font-size:16px}.wc-settings-section h3{font-size:15px}.wc-password-settings{gap:3px 8px;grid-template-columns:minmax(0,1fr) 92px;font-size:10px}.wc-connection{font-size:10px}.wc-suffix-options label{min-width:42px}}

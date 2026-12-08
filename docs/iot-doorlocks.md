@@ -38,7 +38,7 @@ Every attempted TTLock request reserves one count atomically before it is sent; 
 - `node --test tests/iot-locks/worker.test.mjs`
 - `NODE_PATH=tests/attendance-nfc/node_modules node tests/iot-locks/ui.cjs`
 
-Live account authentication and physical-door validation require the operator-entered Client ID/Secret, property account and an enabled mapped room. Tests use simulated provider responses, not a production guest reservation. New jobs freeze labels as `OMS {guest name} {booking site}` before their first write; pre-existing jobs retain UUID labels. Equal display names never establish ownership by themselves. Response-loss retries recover only the exact journaled add, then retain its provider ID.
+Live account authentication and physical-door validation require the operator-entered Client ID/Secret, property account and an enabled mapped room. Tests use simulated provider responses, not a production guest reservation. New jobs freeze labels as `{issued PIN} {guest name} {MMDD-MMDD}` after selecting the final PIN and before their first write (for example, `0056 Guest Kim 1217-1219`). Leading zeros and the configured PIN length are preserved. Existing jobs retain their recorded guest/site or legacy UUID labels; no historical labels or PINSET records are backfilled. Equal display names never establish ownership by themselves. Response-loss retries recover only the exact journaled add, then retain its provider ID.
 
 ## Door lock logs
 

@@ -85,14 +85,30 @@ test('log reads stay within mapped property, paginate and count each TTLock requ
  const result=await svc.records(id,{lock_id:7,page:2});assert.equal(result.more,true);assert.equal(result.records[0].passcode,'0056');assert.equal(result.records[0].operator,'Guest');assert.equal(result.start_date,now-7*86400000);assert.equal(requests[0][0].searchParams.get('pageSize'),'200');assert.equal(Number(requests[0][0].searchParams.get('startDate')),now-7*86400000);assert.equal(result.records[0].secret,undefined);assert.equal(result.records[0].at,now);assert.equal(actions.filter(a=>a==='api_reserve').length,1);assert.equal(requests[0][0].pathname,'/v3/lockRecord/list');assert.equal(requests[0][0].searchParams.get('pageNo'),'2');assert.equal(requests[0][1].method,'GET');
 });
 
-test('new labels include guest and site; duplicate guest names never confer ownership',async()=>{
- assert.equal(passcodeName({firstName:' Heamin ',lastName:'Lee',apiSource:'airbnb.com'}),'OMS Heamin Lee Airbnb');
- assert.equal(passcodeName({firstName:'김민수',referer:'Booking.com'}),'OMS 김민수 Booking.com');
- assert.equal(passcodeName({}),'OMS 이름 미등록 사이트 미등록');
+test('new labels include final PIN, guest and MMDD dates; equal names never confer ownership',async()=>{
+ const dates={arrival:'2026-12-17',departure:'2026-12-19'};
+ assert.equal(passcodeName({...dates,firstName:' Heamin ',lastName:'Lee',apiSource:'airbnb.com'},'0056'),'0056 Heamin Lee 1217-1219');
+ assert.equal(passcodeName({arrival:'2026-12-31',departure:'2027-01-02',firstName:'김민수'},'123456'),'123456 김민수 1231-0102');
+ assert.equal(passcodeName(dates,'1234'),'1234 이름 미등록 1217-1219');
  const f=fixture({booking:{lastName:'Kim',apiSource:'Booking.com'}});
- f.locks.get(7).push({keyboardPwdId:99,keyboardPwdName:'OMS Guest Kim Booking.com',keyboardPwd:'2222'});
- await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7)[1].keyboardPwdName,'OMS Guest Kim Booking.com');
+ f.locks.get(7).push({keyboardPwdId:99,keyboardPwdName:'6789 Guest Kim 1126-1128',keyboardPwd:'2222'});
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7)[1].keyboardPwdName,'6789 Guest Kim 1126-1128');
  f.book.status='cancelled';await f.run();assert.deepEqual(f.locks.get(7).map(x=>x.keyboardPwdId),[99]);
+});
+test('label uses collision fallback PIN on every door and preserves leading zeros',async()=>{
+ for(const collision of [false,true]){
+  const f=fixture({booking:{phone:'01012340056'}});
+  if(collision)f.locks.get(7).push({keyboardPwdId:99,keyboardPwdName:'Other',keyboardPwd:'0056'});
+  await f.run();assert.equal(f.finishes.at(-1).status,'done');
+  const pin=f.book.infoItems[0].text;if(collision)assert.notEqual(pin,'0056');else assert.equal(pin,'0056');
+  for(const rows of f.locks.values())assert.equal(rows.at(-1).keyboardPwdName,pin+' Guest 1126-1128');
+ }
+});
+test('existing guest/site label survives retry without renaming or duplicating codes',async()=>{
+ const f=fixture({state:{pwd_name:'OMS Guest Booking.com'},failAdd:true});
+ await f.run();await f.run(2);assert.equal(f.finishes.at(-1).status,'done');
+ for(const rows of f.locks.values()){assert.equal(rows.length,1);assert.equal(rows[0].keyboardPwdName,'OMS Guest Booking.com');}
+ f.calls.length=0;await f.run();assert(!f.calls.some(x=>x[0].endsWith('/add')||x[0].endsWith('/change')));
 });
 test('legacy jobs retain labels and reconcile an interrupted old add',async()=>{
  const f=fixture({state:{pin:'6789',planned_locks:[7]}});
@@ -102,7 +118,7 @@ test('legacy jobs retain labels and reconcile an interrupted old add',async()=>{
 test('lost add then changed booking dates recovers exact intent before updating the owned ID',async()=>{
  const f=fixture({failAdd:true});await f.run();f.book.departure='2026-11-29';f.book.firstName='Changed';
  await f.run(2);assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7).length,1);
- assert.equal(f.locks.get(7)[0].keyboardPwdName,'OMS Guest 사이트 미등록');assert.equal(f.locks.get(7)[0].endDate,localTime('2026-11-29','11:00','Asia/Seoul'));
+ assert.equal(f.locks.get(7)[0].keyboardPwdName,'6789 Guest 1126-1128');assert.equal(f.locks.get(7)[0].endDate,localTime('2026-11-29','11:00','Asia/Seoul'));
 });
 test('invalid and oversized log ranges are rejected before any provider call',async()=>{
  const svc=createIotService({now:()=>now,rpc:async()=>{throw Error('unexpected RPC');}});

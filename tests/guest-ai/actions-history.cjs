@@ -10,6 +10,7 @@ const {setup,id}=require('../bot-briefing/setup.cjs'),assert=require('node:asser
  await db.query("insert into owner_sessions(owner_id,property_id,login_token_hash,token_expires_at)values($1,$2,omg_private.token_hash($3),'infinity')",[owner,p,token]);
  await db.query("insert into omg_private.ai_settings(property_id,data)values($1,$2)",[p,JSON.stringify([{number:'1',category:'시설',title:'변기 막힘',rooms:'전체',answer:'안내'}])]);
  const sql=fs.readFileSync('supabase/migrations/20261208013022_ai_actions_history_icons.sql','utf8');await db.exec(sql);
+ await db.exec(fs.readFileSync('supabase/migrations/20261208052434_ai_manual_test_todos.sql','utf8'));
  const q=async(s,a=[])=>(await db.query(s,a)).rows;
  const first=async(s,a=[])=>(await q(s,a))[0];
  const call=async(action,data={},t=token)=>(await first('select public.guest_ai_owner($1,$2,$3) v',[t,action,JSON.stringify({property_id:p,...data})])).v;

@@ -1,7 +1,7 @@
 name: Verify guest AI support handoff
 on:
   pull_request:
-    paths: ['supabase/functions/guest-ai/**', 'supabase/setup/guest_ai*.sql', 'guest-ai*.js', 'guest-ai-settings.*', 'guest-ai.css', 'notification-bot.js', 'messages.html', 'tests/guest-ai/**', '.github/workflows/guest-ai-support-checks.yml']
+    paths: ['supabase/migrations/*ai_manual_test_todos.sql', 'supabase/functions/guest-ai/**', 'supabase/setup/guest_ai*.sql', 'guest-ai*.js', 'guest-ai-settings.*', 'guest-ai.css', 'notification-bot.js', 'messages.html', 'tests/guest-ai/**', '.github/workflows/guest-ai-support-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,8 @@ jobs:
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
           node tests/guest-ai/actions-history.cjs
+          node tests/guest-ai/manual-test-todos.cjs
+          node tests/guest-ai/manual-test-todos-browser.cjs
           node tests/guest-ai/actions-edge.mjs
           node tests/guest-ai/history-pages.cjs
           node tests/guest-ai/usage-history.cjs

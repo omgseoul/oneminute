@@ -23,12 +23,11 @@ export function parseIconPresets(text){
  if(result.length>100)throw Error('아이콘은 최대 100개입니다.');return result;
 }
 export function createBookingIcons({api,credentials,rpc,saveBookings}){
- // PINSET/I-key is the existing, operator-confirmed Beds24 preset. Other
- // account-specific mappings must still be supplied explicitly, never invented.
+ const defaults=[{code:'CHECKIN',icon:'sign-in-alt',label:'체크인'},{code:'CHECKOUT',icon:'sign-out-alt',label:'체크아웃'},{code:'UPGRADE',icon:'arrow-up',label:'업그레이드'},{code:'PINSET',icon:'key',label:'비밀번호 설정'},{code:'MIDCLEAN',icon:'broom',label:'중간청소'}];
  const metadata=async(property,id,presets=null)=>{
   const meta=await rpc('booking_annotations',{p_property:property,p_booking:id,p_presets:presets});
   const fallback=!meta.icon_presets?.length;
-  return {...meta,using_default_presets:fallback,icon_presets:fallback?[{code:'PINSET',icon:'key',label:'비밀번호 설정'}]:meta.icon_presets};
+  return {...meta,using_default_presets:fallback,icon_presets:fallback?defaults:meta.icon_presets};
  };
  async function run(action,property,id,data,accessToken){
   if(action==='booking_icon_presets')return {ok:true,...await metadata(property,id,parseIconPresets(data.presets))};

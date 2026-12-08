@@ -1,0 +1,61 @@
+const {setup,id}=require('../bot-briefing/setup.cjs'),assert=require('node:assert/strict'),fs=require('node:fs');
+(async()=>{
+ const db=await setup({monthly:true});
+ for(const n of ['guest_ai_property_selection','guest_ai_manual_rooms','guest_ai_manual_test','beds24_arrival_estimates','guest_ai_usage_history'])await db.exec(fs.readFileSync('supabase/setup/'+n+'.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261127034904_beds24_ai_auto_reply.sql','utf8'));
+ await db.exec(`create table public.mission_completions(id uuid primary key default gen_random_uuid(),mission_id uuid,completed_at timestamptz);create table omg_private.booking_icon_presets(property_id uuid primary key,presets jsonb,updated_at timestamptz);create table omg_private.booking_ai_controls(property_id uuid,booking_id bigint,enabled boolean);alter table public.missions add column if not exists completion_mode text default 'all';alter table public.missions add column if not exists owner_completed_at timestamptz;`);
+ const p=id(1),p2=id(2),owner=id(3),token=id(4);
+ await db.query("insert into properties(id,name,management_number)values($1,'Own',1),($2,'Other',2)",[p,p2]);
+ await db.query("insert into owners(id,property_id,display_name)values($1,$2,'Owner')",[owner,p]);
+ await db.query("insert into owner_sessions(owner_id,property_id,login_token_hash,token_expires_at)values($1,$2,omg_private.token_hash($3),'infinity')",[owner,p,token]);
+ await db.query("insert into omg_private.ai_settings(property_id,data)values($1,$2)",[p,JSON.stringify([{number:'1',category:'시설',title:'변기 막힘',rooms:'전체',answer:'안내'}])]);
+ const sql=fs.readFileSync('supabase/migrations/20261208013022_ai_actions_history_icons.sql','utf8');await db.exec(sql);
+ const q=async(s,a=[])=>(await db.query(s,a)).rows;
+ const first=async(s,a=[])=>(await q(s,a))[0];
+ const call=async(action,data={},t=token)=>(await first('select public.guest_ai_owner($1,$2,$3) v',[t,action,JSON.stringify({property_id:p,...data})])).v;
+ assert.equal((await first('select data from omg_private.ai_settings where property_id=$1',[p])).data[0].action,'답변만');
+ assert.equal((await first('select jsonb_array_length(presets) n from omg_private.booking_icon_presets where property_id=$1',[p])).n,5);
+ await assert.rejects(()=>call('history',{property_id:p2}),/권한/);
+ await db.exec('set role anon');await assert.rejects(()=>q('select omg_private.ai_action_process()'),/permission/);await assert.rejects(()=>q('select * from omg_private.ai_history_records'),/permission/);await db.exec('reset role');
+ const topic={id:'1',number:'1',category:'시설',title:'변기 막힘',rooms:'전체',answer:'안내',action:'즉시 To do'};
+ await db.query("update omg_private.ai_settings set enabled=true,online_enabled=true,data=$2 where property_id=$1",[p,JSON.stringify([topic])]);
+ await db.query("insert into omg_private.online_bookings(property_id,id,guest_name,room_name,status,data)values($1,10,'Guest','304','confirmed','{}')",[p]);
+ let seq=10;
+ async function event({action='즉시 To do',state='requested',actor='ai:automatic',disposition='answer',title=topic.title}={}){
+ const n=++seq,followups=[{source:'1',title,rooms:'전체',action,state,summary:'변기 막힘 확인'}];
+ await db.query("insert into omg_private.online_messages(property_id,id,booking_id,source,body,sent_at)values($1,$2,10,'guest','Toilet blocked',now())",[p,n]);
+ await db.query("insert into omg_private.online_outbox(id,property_id,booking_id,body,kind,status,based_on,actor)values($1,$2,10,'','ai','generating',$3,$4)",[id(n),p,n,actor]);
+ await db.query("update omg_private.online_outbox set status='draft',result=$2 where id=$1",[id(n),JSON.stringify({followups,disposition,reply:'안내',reason:'시설 확인',parts:[],sources:[]})]);
+ return id(n);
+ }
+ const process=()=>q('select omg_private.ai_action_process()');const tasks=()=>q('select * from missions');
+ await event({actor:'owner:test'});await process();assert.equal((await tasks()).length,0,'manual drafts never create work');
+ const e=await event();await process();assert.equal((await tasks()).length,1);assert.equal((await tasks())[0].completion_mode,'any');assert((await tasks())[0].description.includes('guest-messages.html#thread/10'));
+ await event();await process();assert.equal((await tasks()).length,1,'same issue deduplicates');
+ await db.query("update omg_private.online_outbox set status='sent' where id=$1",[e]);await process();assert.equal((await tasks()).length,1,'sending never repeats workflow');
+ await event({state:'resolved'});await process();assert.equal((await tasks())[0].owner_completed_at,null,'guest resolution does not complete staff work');
+ await db.exec("update missions set owner_completed_at=now()");
+ topic.action='미해결 시 To do';await db.query('update omg_private.ai_settings set data=$2 where property_id=$1',[p,JSON.stringify([topic])]);
+ await event({action:topic.action});await process();assert.equal((await tasks()).length,1,'wait before confirmation task');
+ await event({action:topic.action,state:'resolved'});await process();await db.exec("update omg_private.ai_action_issues set due_at=now()-interval '1 minute'");await process();assert.equal((await tasks()).length,1,'resolved waiting issue never creates a task');
+ await event({action:topic.action});await process();await db.exec("update omg_private.ai_action_issues set due_at=now()-interval '1 minute' where state='waiting'");await process();assert.equal((await tasks()).length,2,'30 minute check creates confirmation task');
+ await db.exec("update missions set owner_completed_at=now()");
+ await event({action:topic.action,state:'unresolved'});await process();assert.equal((await tasks()).length,3,'explicit unresolved skips wait');
+ topic.action='답변만';await db.query('update omg_private.ai_settings set data=$2 where property_id=$1',[p,JSON.stringify([topic])]);await event();await process();assert.equal((await tasks()).length,3,'disabled action cancels stale model decisions');
+ // QR results enqueue through the same durable workflow. Failed task registration retries.
+ topic.action='즉시 To do';await db.query('update omg_private.ai_settings set data=$2 where property_id=$1',[p,JSON.stringify([topic])]);
+ await db.query("insert into guest_chat_rooms(id,property_id,guest_name,check_in,check_out,room_number,token_hash,expires_at,ip_hash)values($1,$2,'QR Guest',current_date,current_date+1,'304','fixture-token','infinity','fixture-ip')",[id(100),p]);
+ await db.query("insert into guest_chat_messages(id,room_id,client_id,sender_key,sender_name,sender_kind,body)values($1,$2,$1,'guest:fixture','Guest','guest','Toilet blocked')",[id(101),id(100)]);
+ await db.query("insert into omg_private.ai_jobs(id,message_id,room_id,property_id,status)values($1,$2,$3,$4,'leased') on conflict(message_id)do update set status='leased'",[id(102),id(101),id(100),p]);
+ await db.exec("create function public.fixture_task_failure() returns trigger language plpgsql as $$begin raise exception 'fixture notification temporarily unavailable';end$$;create trigger fixture_task_failure before insert on missions for each row execute function public.fixture_task_failure();");
+ await db.query("update omg_private.ai_jobs set status='handoff',result=$2 where message_id=$1",[id(101),JSON.stringify({disposition:'handoff',followups:[{...topic,source:'1',state:'requested',summary:'변기 확인'}]})]);
+ await process();assert((await q('select error from omg_private.ai_action_events')).some(x=>x.error?.includes('fixture notification')));assert.equal((await tasks()).length,3);
+ await db.exec('drop trigger fixture_task_failure on missions;update omg_private.ai_action_events set next_attempt_at=now() where processed_at is null');await process();assert.equal((await tasks()).length,4);assert((await tasks()).some(x=>x.description.includes('guest-chat.html?room=')));
+ // 1,005 newly created logs are retained as 1,000; source delivery rows stay intact.
+ await db.query("insert into omg_private.online_outbox(id,property_id,booking_id,body,kind,status,created_at)select gen_random_uuid(),$1,10,'','ai','sent',now()+make_interval(secs=>n) from generate_series(1,1005)n",[p]);
+ const h=await call('history');assert.equal(h.history.length,20);assert.equal(h.history_meta.total,1000);assert.equal(h.history_meta.pages,50);
+ const h2=await call('history',{page:2});assert(!h.history.some(a=>h2.history.some(b=>a.id===b.id)));
+ assert.equal((await call('history_export')).history.length,1000);assert(Number((await first('select count(*) n from omg_private.online_outbox')).n)>1000);
+ assert.equal((await first('select count(*) n from omg_private.ai_action_events where error is not null')).n,0);
+ console.log('PASS: migration, authorization, default Actions/icons, live-result workflow, manual-draft exclusion, dedupe, wait/resolution/timeout, 1000 retention, pagination, all-row export');await db.close();
+})().catch(e=>{console.error(e.message,e.stack);process.exitCode=1});

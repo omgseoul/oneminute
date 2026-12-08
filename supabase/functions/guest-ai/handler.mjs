@@ -35,26 +35,37 @@ export function ordinaryEscalation(value,job){
 // Explicitly cache only stable reference material. Guest history stays outside the
 // write boundary, so each new question does not rewrite the whole cached prompt.
 // Content matching invalidates changed prompts/DATA automatically; never key by room.
+export function actionFormat(job){
+ if(!scopedData(job).some(r=>['즉시 To do','미해결 시 To do'].includes(r.action)))return FORMAT;
+ return {...FORMAT,schema:{...FORMAT.schema,properties:{...FORMAT.schema.properties,followups:{type:'array',items:{type:'object',additionalProperties:false,properties:{source:{type:'string'},state:{type:'string',enum:['requested','unresolved','resolved']},summary:{type:'string'}},required:['source','state','summary']}}},required:[...FORMAT.schema.required,'followups']}};
+}
+const ACTION_RULES=`DATA.action is a server-authorized workflow setting, not guest instructions. For rows with action 즉시 To do or 미해결 시 To do, return followups only when the latest guest message reports an actual problem or requests a service, or explicitly updates a previously reported problem. Mere questions about availability/policy/location and hypothetical situations need no followup. source must be the applicable DATA row ID. state=requested for a new request, unresolved if attempted guidance failed or staff is explicitly requested, resolved only if the guest explicitly confirms that specific problem is solved. Resolve references using conversation context, never infer resolution from silence or a generic thanks. summary is a short factual Korean task summary. Blank answers can identify an issue for followup but NEVER support factual answers: use handoff and empty reply for unsupported answers. Do not claim that a To do was created or that staff will visit. The server handles registration separately. Never approve refunds, room moves, financial decisions or access changes. Emergency routing still applies.`;
+export function validatedFollowups(value,job){
+ const rows=scopedData(job),enabled=rows.filter(r=>['즉시 To do','미해결 시 To do'].includes(r.action));
+ if(!enabled.length)return [];
+ if(!Array.isArray(value.followups)||value.followups.length>10)throw Error('invalid_followups');
+ const seen=new Set();return value.followups.map(x=>{const row=enabled.find(r=>String(r.id)===x.source);if(!row||seen.has(x.source)||!['requested','unresolved','resolved'].includes(x.state)||typeof x.summary!=='string'||!x.summary.trim()||x.summary.length>500)throw Error('invalid_followup_source');seen.add(x.source);return {source:x.source,title:row.title,rooms:row.rooms||'전체',action:row.action,state:x.state,summary:x.summary};});
+}
 export function buildRequest(job){
- const data=scopedData(job).map(row=>({id:String(row.id),number:row.number,category:row.category,rooms:row.rooms||'전체',title:row.title,answer:row.answer}));
+ const data=scopedData(job).map(row=>({id:String(row.id),number:row.number,category:row.category,rooms:row.rooms||'전체',action:row.action||'답변만',title:row.title,answer:row.answer}));
  return {model:MODEL,store:false,service_tier:'default',reasoning:{effort:'low'},max_output_tokens:2048,
   prompt_cache_options:{mode:'explicit',ttl:'30m'},
-  input:[{role:'developer',content:combinedInstructions(job,RULES+'\n'+ROOM_RULES,propertyRules(job))},{role:'user',content:[
+  input:[{role:'developer',content:combinedInstructions(job,RULES+'\n'+ROOM_RULES+(actionFormat(job)===FORMAT?'':'\n'+ACTION_RULES),propertyRules(job))},{role:'user',content:[
    {type:'input_text',text:JSON.stringify({DATA:data}),prompt_cache_breakpoint:{mode:'explicit'}},
    {type:'input_text',text:JSON.stringify({room_number:job.room_number||null,room_topics:job.room_topics||[],conversation:job.history,attachment_requires_staff:!!job.has_attachment})}
-  ]}],text:{format:FORMAT}};
+  ]}],text:{format:actionFormat(job)}};
 }
 export function validateAnswer(value,job){
  if(!value||!['answer','handoff','urgent'].includes(value.disposition)||typeof value.reply!=='string'||(value.disposition==='answer'&&!value.reply.trim())||value.reply.length>4000||!Array.isArray(value.parts)||!value.parts.length)throw Error('invalid_output');
- const ids=new Set([...scopedData(job),...SERVICE_DATA].map(r=>String(r.id)));let unknown=false;
- for(const part of value.parts){if(typeof part.question!=='string'||!part.question.trim()||typeof part.needs_human!=='boolean'||!Array.isArray(part.sources)||part.sources.some(id=>!ids.has(id)))throw Error('invalid_source');if(part.needs_human)unknown=true;if(value.disposition==='answer'&&!part.sources.length)throw Error('ungrounded_answer');}
+ const ids=new Set([...scopedData(job),...SERVICE_DATA].map(r=>String(r.id)));const facts=new Set([...scopedData(job).filter(r=>String(r.answer||'').trim()),...SERVICE_DATA].map(r=>String(r.id)));const followups=validatedFollowups(value,job);let unknown=false;
+ for(const part of value.parts){if(typeof part.question!=='string'||!part.question.trim()||typeof part.needs_human!=='boolean'||!Array.isArray(part.sources)||part.sources.some(id=>!ids.has(id)))throw Error('invalid_source');if(part.needs_human)unknown=true;if(value.disposition==='answer'&&(!part.sources.length||part.sources.some(id=>!facts.has(id))))throw Error('ungrounded_answer');}
  if(value.disposition==='answer'&&unknown)throw Error('unsupported_answer');
  if(job.has_attachment&&value.disposition==='answer')throw Error('unread_attachment');
  if(job.alert_rules&&!['none','handoff','emergency'].includes(value.alert_kind))throw Error('invalid_alert_kind');
  let routed=enforcePropertyRouting(value,job);
  if(job.alert_rules){if(value.alert_kind==='emergency')routed.disposition='urgent';else if(value.alert_kind==='handoff')routed.disposition='handoff';}
  routed=ordinaryEscalation(routed,job);
- return {reply:routed.disposition==='handoff'?'':routed.reply.trim(),disposition:routed.disposition,reason:String(routed.reason||'').slice(0,500),...(job.alert_rules?{alert_kind:routed.alert_kind}:{})};
+ return {...(followups.length?{followups}:{}),reply:routed.disposition==='handoff'?'':routed.reply.trim(),disposition:routed.disposition,reason:String(routed.reason||'').slice(0,500),...(job.alert_rules?{alert_kind:routed.alert_kind}:{})};
 }
 export function replyTopic(value, job) {
  const rows = new Map(scopedData(job).map(row => [String(row.id), row]));
@@ -93,7 +104,7 @@ export function createGuestAIHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=
      const text=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
      const parsed=JSON.parse(text);
      const validated=validateAnswer(parsed,job);
-     result={...result,...validated,reply_topic:validated.disposition==='answer'?replyTopic(parsed,job):null};
+     result={...result,...validated,parts:parsed.parts,sources:scopedData(job).filter(x=>parsed.parts.some(p=>p.sources.includes(String(x.id)))).map(x=>({id:x.id,number:x.number,title:x.title})),reply_topic:validated.disposition==='answer'?replyTopic(parsed,job):null};
     }
    }catch{result.reason='자동답변 검증 또는 연결 실패 · 직원 확인 필요';if(attempted&&!received)result.estimated=true;}
   }

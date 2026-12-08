@@ -17,6 +17,9 @@ jobs:
       - name: Verify owner data, escalation, recipients and bot navigation
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
+          node tests/guest-ai/actions-history.cjs
+          node tests/guest-ai/actions-edge.mjs
+          node tests/guest-ai/history-pages.cjs
           node tests/guest-ai/usage-history.cjs
           node tests/guest-ai/database.cjs
           node tests/guest-ai/edge.mjs

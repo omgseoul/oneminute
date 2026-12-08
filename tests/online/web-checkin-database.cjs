@@ -6,6 +6,7 @@ module.exports=async({db,p1,p2,t1,t2,id})=>{
  const sql=fs.readFileSync('supabase/setup/guest_web_checkin.sql','utf8');await db.exec(sql);await db.exec(sql);
  const overnight=fs.readFileSync('supabase/setup/web_checkin_overnight_choice.sql','utf8');await db.exec(overnight);await db.exec(overnight);
  const context=fs.readFileSync('supabase/setup/web_checkin_property_context.sql','utf8');await db.exec(context);await db.exec(context);
+ const suffixSql=fs.readFileSync('supabase/setup/web_checkin_code_suffix.sql','utf8');await db.exec(suffixSql);await db.exec(suffixSql);
  const q=async(s,a=[])=>(await db.query(s,a)).rows,admin=async(t,a='read',d={})=>(await q('select public.web_checkin_admin($1,$2,$3) v',[t,a,d]))[0].v;
  for(const action of ['read','probe','save','record_probe'])await assert.rejects(()=>admin(t1,action,{property_id:p2,enabled:false}),/관리 권한/);
  assert.equal((await admin(t1,'read',{property_id:p1})).property_id,p1);
@@ -17,6 +18,10 @@ module.exports=async({db,p1,p2,t1,t2,id})=>{
  await db.query("update property_share_requests set status='revoked' where requester_property_id=$1 and target_property_id=$2",[p1,p2]);
  await assert.rejects(()=>admin(t1,'probe',{property_id:p2}),/관리 권한/);
 
+ assert.equal((await admin(t1)).code_suffix,'');
+ for(const code_suffix of ['#','*','']){await admin(t1,'save',{code_suffix});assert.equal((await admin(t1)).code_suffix,code_suffix);assert.equal((await admin(t2)).code_suffix,'');}
+ await admin(t1,'save',{code_suffix:'#'});await admin(t1,'save',{});assert.equal((await admin(t1)).code_suffix,'#','older clients preserve suffix');
+ for(const code_suffix of ['#*','x',null,{},['#','*']])await assert.rejects(()=>admin(t1,'save',{code_suffix}),/끝자리/);
  let cfg=await admin(t1);assert.equal(cfg.enabled,false);assert.equal(cfg.source,'');
  assert.equal(cfg.end_time,'11:00');await assert.rejects(()=>admin(t1,'save',{end_time:'11:01'}),/오전 11시/);
  for(const [at,expected] of [['2026-11-16 14:59:59',false],['2026-11-16 15:00',true],['2026-11-17 00:00',true],['2026-11-17 11:00',true],['2026-11-17 11:00:01',false],['2026-11-18 00:00',false]])assert.equal((await q("select omg_private.web_checkin_in_window('2026-11-16','15:00','11:00',$1::timestamp) v",[at]))[0].v,expected);
@@ -25,7 +30,7 @@ module.exports=async({db,p1,p2,t1,t2,id})=>{
  await admin(t1,'save',{enabled:true,source:'info:PIN',release_time:'00:00'});assert.equal((await admin(t2)).enabled,false,'other property is isolated');
  const slug=(await q('select slug from guest_support_config where property_id=$1',[p1]))[0].slug;
  const gate=async ip=>(await q('select public.web_checkin_gate($1,$2) v',[slug,ip]))[0].v;
- assert.equal((await gate('a'.repeat(64))).property_id,p1);assert(!(await gate('')).ok);
+ const firstGate=await gate('a'.repeat(64));assert.equal(firstGate.property_id,p1);assert.equal(firstGate.code_suffix,'#');assert(!(await gate('')).ok);
  for(let i=0;i<19;i++)await gate('a'.repeat(64));await assert.rejects(()=>gate('a'.repeat(64)),/잠시 후/);
  const release=async(src,day)=>(await q('select public.web_checkin_release($1,$2,$3) v',[p1,src,day]))[0].v;
  assert(await release('info:PIN',cfg.day));assert.equal(await release('info:OTHER',cfg.day),false);assert.equal(await release('info:PIN','2000-01-01'),false);

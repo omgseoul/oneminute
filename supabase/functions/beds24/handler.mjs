@@ -40,7 +40,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  const control=(action,property,data={})=>rpc('online_sync_control',{p_action:action,p_property:property,p_data:data});
  const owner=(token,action,data={})=>rpc('online_owner',{p_token:token,p_action:action,p_data:data});
  async function api(path,headers={},body,{method=body?'POST':'GET',confirmation,pinSent=false,bookingIcon}={}){
-  const ordinary=(method==='POST'&&isBookingIconWrite(path,body,bookingIcon))||(pinSent&&method==='POST'&&isPinSentWrite(path,body))||method==='GET'||(method==='POST'&&['/bookings/messages','/authentication/setup'].includes(path));
+  const ordinary=(method==='POST'&&isBookingIconWrite(path,body,bookingIcon))||(pinSent&&method==='POST'&&isPinSentWrite(path,body,pinSent))||method==='GET'||(method==='POST'&&['/bookings/messages','/authentication/setup'].includes(path));
   if(!ordinary||confirmation){
    if(!UUID.test(confirmation?.accessToken||'')||typeof confirmation.password!=='string'||!confirmation.password)
     throw Error('관리자 2차 비밀번호를 입력해주세요.');

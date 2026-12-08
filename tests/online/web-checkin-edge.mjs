@@ -51,3 +51,6 @@ assert(documentMatches({...proof,guest_name:'Different Name',booking_reference:'
 assert(!documentMatches({...proof,check_out:'2026-11-20',booking_reference:'REF123456'},identity));
 assert(!documentMatches({...proof,readable:false,booking_reference:'REF123456'},identity));
 assert(!documentMatches({...proof,guest_name:'',booking_reference:''},identity));
+
+const {displayAccessCode}=await import('../../supabase/functions/beds24/web-checkin.mjs');
+for(const [code,suffix,expected] of [['0123','','0123'],['0123','#','0123#'],['0123','*','0123*'],['0123#','#','0123#'],['0123#','*','0123*'],['0123','invalid','0123']])assert.equal(displayAccessCode(code,suffix),expected);

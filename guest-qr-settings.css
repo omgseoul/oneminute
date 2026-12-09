@@ -55,3 +55,20 @@ main .qr-settings-card{padding:10px 14px}
 #qrPropertySelectPickerHost{width:auto;max-width:48%;margin-left:auto;min-width:0}
 #qrPropertySelectPickerHost .property-picker-panel{left:auto;right:0;width:min(250px,calc(100vw - 28px));max-width:none}
 #qrPropertySelectPickerHost .property-picker-button{max-width:100%}
+
+/* Original guide proposal 1: heading, icon/name, photo actions. */
+#items .item-editor{padding:10px;margin:8px 0;border-radius:12px;background:#fff}
+#items .item-editor-heading{min-height:28px;margin-bottom:6px;gap:8px}
+#items .item-number{font-size:11px;font-weight:650}
+#items .delete-item{min-height:28px;padding:3px 8px;font-size:11px}
+#items .item-name-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:center}
+#items .item-name-row .field{margin:0;min-width:0}
+#items .item-name-row input{min-height:42px;height:42px;margin:0;padding:8px 10px;font-size:14px;font-weight:700;border-radius:10px;background:white}
+#items .select-icon{height:42px;min-height:42px;padding:5px;gap:3px;border-radius:10px;background:white}
+#items .select-icon svg{width:25px;height:25px;color:#3975ad}
+#items .item-icon-chevron{font-size:14px;color:#617e9c}
+#items .item-icon-empty{font-size:23px;color:#6a86a4;line-height:1}
+#items .item-actions{margin-top:6px;gap:8px}
+#items .item-actions .btn{border:1px solid var(--line);min-height:36px;margin:0;padding:6px;font-size:12px;font-weight:650;border-radius:9px;color:#315d85;background:white}
+#items .asset-preview{width:auto;justify-content:center}
+#items .asset-preview:disabled{cursor:default;color:#7b8999}

@@ -21,7 +21,7 @@ const read=f=>fs.readFileSync(f,'utf8'),tick=()=>new Promise(r=>setImmediate(r))
  assert.equal(w.document.querySelectorAll('.icon-option').length,50);assert.equal(w.document.getElementById('enabledLabel').textContent,'활성화');
  w.document.querySelector('.select-icon').click();w.document.querySelector('[data-icon="13"]').click();
  w.document.getElementById('settings').dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();assert.equal(saved.items[0].icon,'13');
- assert.equal(w.document.querySelector('.attach-file').textContent,'변경');
+ assert.equal(w.document.querySelector('.attach-file').textContent,'사진 변경');
  for(let i=0;i<8;i++)w.document.getElementById('add').click();assert.equal(w.document.querySelectorAll('#items .item-editor').length,9);assert.ok(w.document.getElementById('add').disabled);
  w.close();console.log('PASS menu layout rules 1–10, icon selection, save payload, room unknown, and nine-item limit');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -161,3 +161,6 @@ body[data-view=inbox] .inbox-heading-actions{display:flex}
 #bookingPeriodButton{font-size:12px;gap:4px;padding:8px 9px}
 .booking-cancellation-date{color:#7a7f88;font-size:11px;margin:-4px 0 12px}
 @media(max-width:360px){#bookingPeriodButton{font-size:11px;padding:8px 6px}.booking-data-toolbar{gap:4px}.booking-data-toolbar>#bookingDataStatusButton{font-size:11px}}
+
+/* Compact approval log: two lines, with full details preserved. */
+.compact-log{background:#fff;border:1px solid #dfe7ef;border-radius:13px;min-width:0}.compact-log>summary{padding:10px 12px;list-style:none;cursor:pointer}.compact-log>summary::-webkit-details-marker{display:none}.log-summary-top,.log-summary-bottom{display:flex;align-items:center;gap:8px;min-width:0}.log-summary-top b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}.log-summary-bottom{margin-top:5px;font-size:12px;color:#738397}.log-summary-bottom small{max-width:85px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log-summary-bottom>span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.log-summary-bottom i{font-style:normal}.compact-log[open] .log-summary-bottom i{transform:rotate(180deg)}.log-expanded{border-top:1px solid #e8eef5;padding:10px 12px}#logList{gap:7px}

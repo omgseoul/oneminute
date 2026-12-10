@@ -1,3 +1,4 @@
+import {createRates,isRateWrite} from './rates.mjs';
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
 import {createBookingIcons,isBookingIconWrite,bookingIconCodes,selectBookingIcons} from './booking-icons.mjs';
 import {createPinCalendar,isPinSentWrite} from './pin-calendar.mjs';
@@ -27,6 +28,7 @@ export function selectMessage(m){return Object.fromEntries(['id','bookingId','pr
 export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{})}){
  const url=()=>env('SUPABASE_URL'),key=()=>env('SUPABASE_SERVICE_ROLE_KEY');
  async function rpc(name,args){const r=await fetcher(url()+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key(),Authorization:'Bearer '+key(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});const v=await r.json();if(!r.ok)throw Error(v.code==='P0001'?v.message:'서버 처리에 실패했습니다. 다시 시도해주세요.');return v;}
+ const rates=createRates({rpc,api,credentials});
  const translation=createTranslation({rpc,fetcher});
  const reconciliation=createBookingReconciliation({rpc,api,saveBookings});
  const bookingIcons=createBookingIcons({rpc,api,credentials,saveBookings});
@@ -39,8 +41,8 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  const tokenProperties=new Map();
  const control=(action,property,data={})=>rpc('online_sync_control',{p_action:action,p_property:property,p_data:data});
  const owner=(token,action,data={})=>rpc('online_owner',{p_token:token,p_action:action,p_data:data});
- async function api(path,headers={},body,{method=body?'POST':'GET',confirmation,pinSent=false,bookingIcon}={}){
-  const ordinary=(method==='POST'&&isBookingIconWrite(path,body,bookingIcon))||(pinSent&&method==='POST'&&isPinSentWrite(path,body,pinSent))||method==='GET'||(method==='POST'&&['/bookings/messages','/authentication/setup'].includes(path));
+ async function api(path,headers={},body,{method=body?'POST':'GET',confirmation,pinSent=false,bookingIcon,rateWrite=false}={}){
+  const ordinary=(method==='POST'&&isRateWrite(path,body,rateWrite))||(method==='POST'&&isBookingIconWrite(path,body,bookingIcon))||(pinSent&&method==='POST'&&isPinSentWrite(path,body,pinSent))||method==='GET'||(method==='POST'&&['/bookings/messages','/authentication/setup'].includes(path));
   if(!ordinary||confirmation){
    if(!UUID.test(confirmation?.accessToken||'')||typeof confirmation.password!=='string'||!confirmation.password)
     throw Error('관리자 2차 비밀번호를 입력해주세요.');
@@ -168,12 +170,13 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     await internal('webhook',p,{key:secret,booking_id:positive(payload.booking?.id),event_kind:payload.message||payload.messages?'message':'booking'});waitUntil(drain());return reply({ok:true});
    }
    if(req.method!=='POST')return reply({ok:false},405);
-   if(u.pathname.endsWith('/worker')){if(!await internal('worker_verify',null,{secret:req.headers.get('x-worker-secret')}))return reply({ok:false},401);waitUntil(Promise.all([drain(),autoMessages.drain(),pinCalendar.drain()]));return reply({ok:true},202);}
+   if(u.pathname.endsWith('/worker')){if(!await internal('worker_verify',null,{secret:req.headers.get('x-worker-secret')}))return reply({ok:false},401);waitUntil(Promise.all([drain(),autoMessages.drain(),pinCalendar.drain(),rates.drain()]));return reply({ok:true},202);}
    const reader=req.body?.getReader();if(!reader)return reply({ok:false},400);let size=0;const chunks=[];
    while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>5700000){await reader.cancel();return reply({ok:false,message:'첨부 이미지가 너무 큽니다.'},413);}chunks.push(value);}
    const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
    const raw=new TextDecoder().decode(bytes),b=JSON.parse(raw),d=b.data||{};
    if(size>30000&&!(b.action==='auto_message_save'&&size<=300000)&&!(['web_checkin','web_checkin_preview'].includes(b.action)&&d.step==='upload'))return reply({ok:false},413);
+   if(typeof b.action==='string'&&b.action.startsWith('rates_'))return reply(await rates.run(b.action,d,b.access_token||null));
    if(['web_checkin','web_checkin_preview','web_checkin_settings','web_checkin_save','web_checkin_diagnose'].includes(b.action))return reply(await webCheckin(b.action,d,b.access_token||null,req));
    if(b.platform_token){
     const r=await fetcher(url()+'/auth/v1/user',{headers:{apikey:key(),Authorization:'Bearer '+b.platform_token},signal:AbortSignal.timeout(10000)});

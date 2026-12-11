@@ -10,17 +10,31 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
+    let historical=false,historyMissing=new Set(),failHistory=false;
+    await page.exposeFunction('historyFixture',args=>{
+      const days=[],missing_dates=[];
+      for(let n=Date.parse(args.p_from);n<=Math.min(Date.parse(args.p_to),Date.parse('2026-12-10'));n+=86400000){
+        const date=new Date(n).toISOString().slice(0,10),missing=historyMissing.has(date);
+        if(historical){if(missing)missing_dates.push(date);for(const room of [1,2])days.push({date,room_id:room,source:'booking_history',capacity:room===1?2:1,booked:missing?null:1,available:missing?null:room===1?1:0,history_complete:!missing,updated_at:'2026-12-10T03:00:00Z'});}
+      }
+      return {data:{ok:true,as_of:'2026-12-11',days,missing_dates,missing_capacity:false,capacity_basis:'current_room_count'}};
+    });
     await page.clock.setFixedTime(new Date('2026-12-11T03:00:00Z'));
     await page.addInitScript(()=>{
       window.OMG_SUPABASE={url:'https://api.test',publishableKey:'public'};
       window.omgSession={require:async()=>({sessionKind:'owner',accessToken:'token',propertyId:'p1'})};
-      window.omgSupabase={rpc:async()=>({data:{ok:true,properties:[{property_id:'p1',property_name:'Seoulnest',is_own:true}]}})};
+      window.omgSupabase={rpc:async(name,args)=>name==='rate_history'?window.historyFixture(args):({data:{ok:true,properties:[{property_id:'p1',property_name:'Seoulnest',is_own:true}]}})};
     });
     let config={mode:'recommend',scope:'property',horizon:90,min:50,max:300,threshold:5,roomIds:[1,2],rules:[],seasons:[]},empty=false,failNextGet=false;
     await page.route('**/*',async route=>{
       const url=route.request().url();
       if(url.includes('api.test')){
         const q=route.request().postDataJSON();calls.push(q);const d=q.data;
+        if(q.action==='sync_revenue'){
+          if(failHistory){failHistory=false;return route.fulfill({json:{ok:true,complete:false,warning:'요청 제한으로 대기 중입니다.'}});}
+          for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)historyMissing.delete(new Date(n).toISOString().slice(0,10));
+          return route.fulfill({json:{ok:true,complete:true}});
+        }
         if(q.action==='rates_save'){config=d.config;return route.fulfill({json:{ok:true}});}
         if(q.action==='rates_preview')return route.fulfill({json:{ok:true,id:'job',from:d.from,to:d.to,count:730,sample:[{room_id:1,date:d.from,field:'price1',before:80000,after:100000,reason:'기본 요금 일괄 입력'}]}});
         if(q.action==='rates_apply')return route.fulfill({json:{ok:true,message:'Beds24 반영을 확인했습니다.'}});
@@ -128,8 +142,41 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.screenshot({path:'/tmp/oms-rates-annual.png'});await page.locator('#baseForm button[type=submit]').click();await page.locator('#previewDialog').waitFor();await ready();
     assert.equal(calls.filter(c=>c.action==='rates_apply').length,0);assert.equal(calls.find(c=>c.action==='rates_preview').data.weekdays.length,7);
     await clickLoad('#applyRates');assert.equal(calls.filter(c=>c.action==='rates_apply').length,1);
+    historical=true;await custom('2026-11-01','2026-11-30');
+    assert.equal(await page.locator('#coverage').innerText(),'30/30');assert.equal(await page.locator('#occ').innerText(),'66.7%');
+    assert.match(await page.locator('#historyNote').innerText(),/현재 등록된 객실 수 기준/);
+    assert.equal(await page.locator('#openBase').isVisible(),false);assert.equal(await page.locator('#avgMultiplier').isVisible(),false);
+    assert.equal(await page.locator('#previewRules').isVisible(),false);assert.equal(await page.locator('#loadHistory').isVisible(),false);
+    assert.equal(await page.locator('.day-cell strong').first().innerText(),'67%');
+    await page.locator('.day-cell').first().click();assert.equal(await page.locator('#editDay').isVisible(),false);
+    assert(!/기본가|예상액|추천|KRW|100000/.test(await page.locator('#dayContent').innerText()));
+    assert.match(await page.locator('#dayContent').innerText(),/예약률 50.0%/);await page.locator('[data-close=dayDialog]').click();
+    const beforeCached=calls.length;await clickLoad('#refresh');
+    assert(calls.slice(beforeCached).every(c=>c.action==='rates_get'),'covered past refresh must not call Beds24');
+    await page.screenshot({path:'/tmp/oms-rates-history.png',fullPage:true});
+    await page.setViewportSize({width:320,height:844});await page.locator('.day-cell.historical').first().waitFor();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'history overflows at 320px');
+    assert.equal(await page.locator('.day-cell.historical small').first().innerText(),'2/3실');
+    await page.screenshot({path:'/tmp/oms-rates-history-320.png',fullPage:true});
+    await page.setViewportSize({width:390,height:844});
+    historyMissing=new Set(['2026-11-05','2026-11-06','2026-11-20','2026-12-01']);
+    await custom('2026-11-01','2026-12-10');assert.equal(await page.locator('#loadHistory').isVisible(),true);
+    assert.match(await page.locator('#historyNote').innerText(),/미조회 4일/);
+    const beforeFill=calls.length;failHistory=true;await clickLoad('#loadHistory');
+    assert.match(await page.locator('#rateStatus').innerText(),/대기 중/);assert.equal(historyMissing.size,4);
+    assert.equal(calls.slice(beforeFill).filter(c=>c.action==='sync_revenue').length,1,'deferred request stops the import, no retry loop');
+    const beforeRetry=calls.length;await clickLoad('#loadHistory');
+    assert.equal(historyMissing.size,0);assert.equal(await page.locator('#loadHistory').isVisible(),false);
+    const imported=calls.slice(beforeRetry).filter(c=>c.action==='sync_revenue').map(c=>[c.data.from,c.data.to]);
+    assert.deepEqual(imported,[['2026-11-05','2026-11-06'],['2026-11-20','2026-11-20'],['2026-12-01','2026-12-01']]);
+    assert(!calls.slice(beforeRetry).some(c=>c.action==='rates_refresh'),'past import does not call the price calendar');
+    await custom('2026-12-01','2026-12-31');const beforeMixed=calls.length;await clickLoad('#refresh');
+    const refresh=calls.slice(beforeMixed).find(c=>c.action==='rates_refresh');
+    assert.equal(refresh.data.from,'2026-12-11');assert.equal(refresh.data.to,'2026-12-31');
+    assert.equal(await page.locator('#coverage').innerText(),'31/31');
+    assert.equal(await page.locator('#openBase').isVisible(),true);
     assert.deepEqual(errors,[]);
     const html=fs.readFileSync('online.html','utf8');assert(html.indexOf('href="rates.html"')<html.indexOf('href="revenue.html"'));assert(html.indexOf('href="revenue.html"')<html.indexOf('href="#logs"'));
-    console.log('Rates UI: month/week/custom navigation, year/leap/week boundaries, cache-only reads, query failure rollback, dated chart and peak ties, touch/keyboard, missing data, no overlapping labels at 320–1200, annual bulk and protected rules passed');
+    console.log('Rates UI: month/week/custom navigation, year/leap/week boundaries, cache-only reads, query failure rollback, dated chart and peak ties, touch/keyboard, missing data, no overlapping labels at 320–1200, annual bulk, protected rules, cached historical occupancy, no past price estimates, missing-only sequential imports and deferred stop passed');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

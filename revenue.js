@@ -48,7 +48,7 @@ import {DAY,iso,stamp,validRange,unitFor,channelName,currencyReports,coverage,mo
  }
  function selectPeriod(next){if(busy)return;mode=next;applyPeriod();if(mode==='custom')$('revenueFrom').focus();else load();}
  function movePeriod(n){if(busy)return;if(mode==='year'){anchor=(Number(anchor.slice(0,4))+n)+'-01-01';}else if(mode==='month'){anchor=shiftMonth(anchor.slice(0,7),n)+'-01';}else anchor=iso(stamp(anchor)+(mode==='week'?7:1)*n*DAY);applyPeriod();load();}
- const propertyPicker=omgPropertySelector.mountMulti({host:$('revenueProperties'),title:'매출 조회 지점',items:properties.map(p=>({value:p.property_id,label:p.property_name})),selectedValues:selected,allLabel:'전체 지점',selectionUnit:'개 지점',onChange:ids=>{selected=ids;channelSelection=null;load();}});
+ const propertyPicker=omgPropertySelector.mountMulti({host:$('revenueProperties'),title:'매출 조회 지점',items:properties.map(p=>({value:p.property_id,label:p.property_name})),selectedValues:selected,allLabel:'All',allOptionLabel:'모든 지점',selectionUnit:'개 지점',onChange:ids=>{selected=ids;channelSelection=null;load();}});
  omgPropertySelector.mountMulti({host:$('revenueStatuses'),title:'예약상태',items:Object.entries(statusLabels).map(([value,label])=>({value,label})),selectedValues:statuses,allLabel:'모든 상태',selectionUnit:'개 상태',onChange:ids=>{statuses=ids;load();}});
  const amountFitter=fitRevenueAmounts($('revenueResults'));
  const propertyChart=createPropertyRevenueChart($('revenuePropertyBreakdown'),{name,money,compact,covered,isBusy:()=>busy,onLayout:()=>amountFitter.schedule(),onDrilldown:(property,month)=>{

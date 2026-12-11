@@ -16,7 +16,11 @@
   $('propertyBedsControls').inert=busy;
   $('propertyBedsReload').disabled=$('propertyBedsRoomsReload').disabled=!config?.connected;
   $('propertyBedsProperty').disabled=!config?.connected||!!config?.beds_property_id;
-  $('propertyBedsSave').hidden=!!config?.beds_property_id;
+  const mapped=!!config?.beds_property_id;
+  $('propertyBedsMappingEditor').hidden=mapped;
+  $('propertyBedsPropertyName').hidden=!mapped;
+  $('propertyBedsReload').hidden=mapped;
+  $('propertyBedsSave').hidden=mapped;
   $('propertyBedsSave').disabled=!config?.connected;
   $('propertyBedsUseRooms').disabled=!config?.beds_property_id;
   pickers.forEach(p=>p.refresh());
@@ -24,14 +28,16 @@
  function render(value){
   config=value;const props=value.properties||[],mapped=props.find(p=>String(p.id)===String(value.beds_property_id)),rooms=mapped?.roomTypes||[],quantity=r=>Math.max(Number.isInteger(r.qty)?r.qty:0,(r.units||[]).length);
   $('propertyBedsBadge').textContent=value.connected?'연결됨':'미연결';$('propertyBedsBadge').classList.toggle('connected',!!value.connected);
+  $('propertyBedsIntro').hidden=$('propertyBedsConnected').hidden=!!value.connected;
+  $('propertyBedsPropertyName').textContent=value.beds_name||mapped?.name||value.property_name||'';
   $('propertyBedsConnected').textContent=value.connected?'등록된 연결을 사용 중입니다.':'연결하면 숙소와 객실 목록을 불러올 수 있습니다.';
   $('propertyBedsCodeFields').open=!value.connected;$('propertyBedsCodeFields').querySelector('summary').textContent=value.connected?'연결 다시 등록':'연결 등록';
   $('propertyBedsReuse').hidden=value.connected||!value.connection_sources?.length;
   $('propertyBedsSource').innerHTML=(value.connection_sources||[]).map(p=>`<option value="${escape(p.id)}">${escape(p.name)}</option>`).join('');
   $('propertyBedsProperty').innerHTML='<option value="">'+(value.connected?'숙소 선택':'Beds24를 먼저 연결하세요')+'</option>'+props.map(p=>`<option value="${escape(p.id)}">${escape(p.name)} · ${escape(p.id)}</option>`).join('');
   $('propertyBedsProperty').value=value.beds_property_id||'';
-  $('propertyBedsMappingHelp').textContent=value.beds_property_id?'현재 지점의 숙소 연결은 고정되어 있습니다. 다른 지점은 화면 위에서 선택하세요.':'현재 OMS 지점에 해당하는 숙소를 선택하고 저장하세요.';
-  $('propertyBedsRoomsSummary').textContent=value.beds_property_id?(value.beds_name||mapped?.name||value.property_name)+' · '+rooms.length+'종류 · '+rooms.reduce((sum,r)=>sum+quantity(r),0)+'개 객실/유닛':'숙소를 연결하면 객실 구성이 표시됩니다.';
+  $('propertyBedsMappingHelp').textContent='현재 OMS 지점에 해당하는 숙소를 선택하고 저장하세요.';
+  $('propertyBedsRoomsSummary').textContent=value.beds_property_id?rooms.length+'종류 · '+rooms.reduce((sum,r)=>sum+quantity(r),0)+'개 객실/유닛':'숙소를 연결하면 객실 구성이 표시됩니다.';
   $('propertyBedsRooms').innerHTML=rooms.map(r=>`<details class="beds-room-type"><summary><span>${escape(r.name||'객실 종류')}</span><small>${quantity(r)||'미확인'}개 ⌄</small></summary><div>${(r.units||[]).length?r.units.map(u=>`<span class="beds-unit">${escape(u.name||'이름 미등록')}${u.name2&&u.name2!==u.name?' · '+escape(u.name2):''}</span>`).join(''):'<p class="help">객실번호가 없습니다. Beds24에서 유닛 이름을 등록하거나 객실 정보에 직접 입력하세요.</p>'}</div></details>`).join('');
   controls();
  }

@@ -70,11 +70,12 @@ async function fillHistory(period){
     await api('refresh',{from:today(),to:today()});past=await pastHistory(period);
     if(past.missing_capacity)throw Error('등록된 객실 수를 확인할 수 없습니다. Beds24 객실 설정을 확인해주세요.');
   }
-  // One request per missing contiguous range within a month, never per day/room.
+  // At most one import range per calendar month. Include already cached gaps
+  // between missing dates to avoid a request for every isolated missing day.
   const chunks=[];
   for(const day of past.missing_dates){
     const last=chunks.at(-1);
-    if(last&&last.to.slice(0,7)===day.slice(0,7)&&iso(Date.parse(last.to)+dayMs)===day)last.to=day;
+    if(last&&last.to.slice(0,7)===day.slice(0,7))last.to=day;
     else chunks.push({from:day,to:day});
   }
   for(let i=0;i<chunks.length;i++){

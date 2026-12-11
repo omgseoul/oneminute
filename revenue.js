@@ -10,6 +10,25 @@ import {DAY,iso,stamp,validRange,unitFor,channelName,currencyReports,coverage,mo
  const basisLabel=()=>({'staying':'숙박일 기준','arrival':'체크인일 기준','booked':'예약일 기준'})[$('revenueBasis').value];
  let selected=[(properties.find(p=>p.property_id===session.propertyId)||properties.find(p=>p.is_own)||properties[0])?.property_id].filter(Boolean),statuses=['new','confirmed'],channelSelection=null,response=null,busy=false,sequence=0,loadedQuery=null,mode='month',anchor=today(),span=1,columnPage=0;
  const statusLabels={new:'신규',confirmed:'확정',request:'요청',inquiry:'문의',cancelled:'취소',black:'차단',unknown:'미확인'};
+ const preferencesKey='oms-revenue-filters:'+String(session.ownerId||session.employeeId||session.propertyId);
+ let savedPreferences=null;
+ try{
+  const saved=JSON.parse(localStorage.getItem(preferencesKey)||'null');
+  if(saved&&typeof saved==='object'){
+   savedPreferences=saved;
+   if(Array.isArray(saved.properties)){const allowed=new Set(properties.map(p=>p.property_id)),ids=[...new Set(saved.properties.filter(id=>allowed.has(id)))];if(ids.length||!saved.properties.length)selected=ids;}
+   if(Array.isArray(saved.statuses))statuses=[...new Set(saved.statuses.filter(id=>Object.hasOwn(statusLabels,id)))];
+   if(['month','week','day','year','custom'].includes(saved.mode))mode=saved.mode;
+   if(typeof saved.anchor==='string'&&validRange(saved.anchor,saved.anchor))anchor=saved.anchor;
+   if([1,3,6,12].includes(saved.span))span=saved.span;
+   if(['staying','arrival','booked'].includes(saved.basis))$('revenueBasis').value=saved.basis;
+   if(Array.isArray(saved.channels))channelSelection=saved.channels.filter(x=>typeof x==='string').slice(0,100);
+   if(mode==='custom'&&validRange(saved.from,saved.to)){$('revenueFrom').value=saved.from;$('revenueTo').value=saved.to;}else if(mode==='custom')mode='month';
+  }
+ }catch{/* Storage may be disabled or contain old values. Use the current account's defaults. */}
+ function remember(){try{localStorage.setItem(preferencesKey,JSON.stringify({properties:selected,statuses,channels:channelSelection,mode,anchor,span,from:$('revenueFrom').value,to:$('revenueTo').value,basis:$('revenueBasis').value,unit:$('revenueUnit').value}));}catch{}}
+ window.addEventListener('pagehide',remember);
+ document.addEventListener('change',e=>{if(e.target.closest('.revenue-filters'))queueMicrotask(remember);});
  const message=(text,error=false)=>{$('revenueStatus').textContent=text;$('revenueStatus').classList.toggle('error',error);};
  const query=()=>({properties:[...selected],from:$('revenueFrom').value,to:$('revenueTo').value,basis:$('revenueBasis').value,statuses:[...statuses]});
  function lock(value){busy=value;document.querySelectorAll('.revenue-filters button,.revenue-filters input,.revenue-filters select,.revenue-import button,.revenue-import input,.revenue-import select').forEach(x=>x.disabled=value);$('revenueProperties').inert=value;$('revenueStatuses').inert=value;}
@@ -38,7 +57,7 @@ import {DAY,iso,stamp,validRange,unitFor,channelName,currencyReports,coverage,mo
  function money(value,currency){if(currency==='UNKNOWN')return '합산 제외';return new Intl.NumberFormat('ko-KR',{style:'currency',currency,...(currency==='USD'?{minimumFractionDigits:0,maximumFractionDigits:0}:{})}).format(value);}
  function compact(value,currency){return new Intl.NumberFormat('ko-KR',{maximumFractionDigits:currency==='USD'?0:2}).format(currency==='KRW'?value/10000:value);}
  function channels(){const names=[...new Set(response.rows.map(r=>channelName(r.channel)))].sort();$('revenueChannels').innerHTML='<label><input type="checkbox" data-channel-all '+(channelSelection===null?'checked':'')+'>전체</label>'+names.map(c=>`<label><input type="checkbox" data-channel="${esc(c)}" ${channelSelection===null||channelSelection.includes(c)?'checked':''}>${esc(c)}</label>`).join('');
-  $('revenueChannels').querySelector('[data-channel-all]').onchange=e=>{channelSelection=e.target.checked?null:[];channels();render();};$('revenueChannels').querySelectorAll('[data-channel]').forEach(x=>x.onchange=()=>{channelSelection=[...$('revenueChannels').querySelectorAll('[data-channel]:checked')].map(x=>x.dataset.channel);channels();render();});$('revenueChannelCount').textContent=channelSelection===null?'전체':channelSelection.length+'개 선택';
+  $('revenueChannels').querySelector('[data-channel-all]').onchange=e=>{channelSelection=e.target.checked?null:[];channels();render();remember();};$('revenueChannels').querySelectorAll('[data-channel]').forEach(x=>x.onchange=()=>{channelSelection=[...$('revenueChannels').querySelectorAll('[data-channel]:checked')].map(x=>x.dataset.channel);channels();render();remember();});$('revenueChannelCount').textContent=channelSelection===null?'전체':channelSelection.length+'개 선택';
  }
  function covered(from,to,property){const ps=response.properties.filter(p=>!property||p.id===property);return ps.length>0&&coverage(ps,from,to);}
  function bounds(key,unit){const q=loadedQuery;return {from:iso(Math.max(stamp(key),stamp(q.from))),to:iso(Math.min(stamp(unit==='month'?monthRange(key.slice(0,7)).to:unit==='week'?iso(stamp(key)+6*DAY):key),stamp(q.to)))};}
@@ -69,7 +88,7 @@ import {DAY,iso,stamp,validRange,unitFor,channelName,currencyReports,coverage,mo
  }
  function renderCoverage(){const q=loadedQuery,months=monthsIn(q.from,q.to);let complete=0,total=0;$('revenueCoverageDetails').innerHTML=response.properties.map(p=>`<div class="revenue-coverage-property"><b>${esc(name(p.id))}</b><div>${months.map(m=>{const full=monthRange(m),from=full.from<q.from?q.from:full.from,to=full.to>q.to?q.to:full.to,ok=coverage([p],from,to);total++;if(ok)complete++;const partial=(p.coverage||[]).some(c=>c.from<=to&&c.to>=from);return `<button data-import-property="${esc(p.id)}" data-import-month="${m}" class="${ok?'is-loaded':'is-missing'}" title="${esc(from+' ~ '+to)}">${m.slice(2).replace('-','.')} ${ok?'불러옴':partial?'일부':'미확인'}</button>`;}).join('')}</div></div>`).join('');$('revenueCoverage').textContent=`저장 자료 · ${total}개 지점·월 중 ${complete}개 확인`;
  }
- async function load(){const q=query(),turn=++sequence;if(!q.properties.length){message('지점을 선택해주세요.',true);$('revenueResults').hidden=true;return false;}if(!validRange(q.from,q.to)){message('날짜를 확인해주세요. 최대 2년까지 비교할 수 있습니다.',true);$('revenueResults').hidden=true;return false;}
+ async function load(){remember();const q=query(),turn=++sequence;if(!q.properties.length){message('지점을 선택해주세요.',true);$('revenueResults').hidden=true;return false;}if(!validRange(q.from,q.to)){message('날짜를 확인해주세요. 최대 2년까지 비교할 수 있습니다.',true);$('revenueResults').hidden=true;return false;}
   message('매출을 불러오는 중…');try{const {data,error}=await omgSupabase.rpc('online_revenue',{p_access_token:session.accessToken,p_properties:q.properties,p_from:q.from,p_to:q.to,p_basis:q.basis,p_statuses:q.statuses});if(turn!==sequence)return false;if(error||!data?.ok)throw Error(error?.message||'매출을 불러오지 못했습니다.');response=data;loadedQuery=q;channels();render();renderCoverage();message(data.properties.some(p=>!p.connected)?'Beds24 미연결 지점이 포함되어 있습니다.':'');return true;}catch(e){if(turn!==sequence)return false;response=null;loadedQuery=null;$('revenueResults').hidden=true;message(e.message,true);return false;}}
  function openImport(property,month){if(busy)return;if(!selected.length){message('지점을 선택해주세요.',true);return;}$('revenueImportProperty').innerHTML=selected.map(id=>`<option value="${esc(id)}">${esc(name(id))}</option>`).join('');$('revenueImportProperty').value=selected.includes(property)?property:selected[0];$('revenueImportMonth').value=month||anchor.slice(0,7);$('revenueImportBasis').textContent=basisLabel()+' · 취소 예약도 함께 갱신';$('revenueImportStatus').textContent='';$('revenueImportDialog').showModal();}
  async function sync(){if(busy)return;let range;try{range=monthRange($('revenueImportMonth').value);}catch(e){$('revenueImportStatus').textContent=e.message;return;}const property=$('revenueImportProperty').value;if(!selected.includes(property))return;const basis=$('revenueBasis').value;lock(true);++sequence;const target=name(property)+' · '+$('revenueImportMonth').value;let note='',failed=false;
@@ -84,5 +103,5 @@ import {DAY,iso,stamp,validRange,unitFor,channelName,currencyReports,coverage,mo
  for(const id of ['revenueFrom','revenueTo'])$(id).onchange=()=>{if(validRange($('revenueFrom').value,$('revenueTo').value))$('revenueUnit').value=unitFor($('revenueFrom').value,$('revenueTo').value);columnPage=0;$('revenueResults').hidden=true;message('조회 버튼을 눌러 변경한 기간을 확인하세요.');};
  $('revenueResults').onclick=e=>{const month=e.target.closest('[data-open-month]'),page=e.target.closest('[data-columns]');if(busy)return;if(month){anchor=month.dataset.openMonth+'-01';mode='month';span=1;applyPeriod();load();$('revenueNavigator').scrollIntoView({block:'nearest'});}if(page){columnPage=Math.max(0,columnPage+Number(page.dataset.columns));render();}};
  $('revenueCoverageDetails').onclick=e=>{const b=e.target.closest('[data-import-property]');if(b)openImport(b.dataset.importProperty,b.dataset.importMonth);};
- $('revenueQuery').onclick=()=>{columnPage=0;load();};$('revenueBasis').onchange=load;$('revenueUnit').onchange=()=>{columnPage=0;render();};$('revenueSync').onclick=()=>openImport();$('revenueImportStart').onclick=sync;$('revenueImportDialog').oncancel=e=>{if(busy)e.preventDefault();};applyPeriod();await load();
+ $('revenueQuery').onclick=()=>{columnPage=0;load();};$('revenueBasis').onchange=load;$('revenueUnit').onchange=()=>{columnPage=0;render();};$('revenueSync').onclick=()=>openImport();$('revenueImportStart').onclick=sync;$('revenueImportDialog').oncancel=e=>{if(busy)e.preventDefault();};applyPeriod();if(mode==='custom'&&['day','week','month'].includes(savedPreferences?.unit))$('revenueUnit').value=savedPreferences.unit;await load();
 })().catch(e=>{const el=document.getElementById('revenueStatus');el.textContent=e.message;el.classList.add('error');});

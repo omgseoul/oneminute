@@ -1,3 +1,4 @@
+import {createRateAdvisor} from './rate-advisor.mjs';
 import {createBeds24Budget,propertyMetadata} from '../_shared/beds24-budget.mjs';
 import {createRates,isRateWrite} from './rates.mjs';
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
@@ -31,7 +32,7 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  async function rpc(name,args){const r=await fetcher(url()+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key(),Authorization:'Bearer '+key(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});const v=await r.json();if(!r.ok)throw Error(v.code==='P0001'?v.message:'서버 처리에 실패했습니다. 다시 시도해주세요.');return v;}
  const budget=createBeds24Budget({rpc,fetcher});
  const scopedApi=(feature,priority)=>(path,headers,body,options={})=>api(path,headers,body,{...options,feature,priority});
- const rates=createRates({rpc,api:scopedApi('rates',2),credentials});
+ const rates=createRates({rpc,api:scopedApi('rates',2),credentials,advisor:createRateAdvisor({rpc,fetcher})});
  const translation=createTranslation({rpc,fetcher});
  const reconciliation=createBookingReconciliation({rpc,api:scopedApi('booking_reconciliation',1),saveBookings});
  const bookingIcons=createBookingIcons({rpc,api,credentials,saveBookings});

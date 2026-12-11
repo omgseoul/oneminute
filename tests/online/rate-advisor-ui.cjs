@@ -1,0 +1,94 @@
+const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),path=require('path'),assert=require('node:assert/strict');
+(async()=>{
+  const root=process.cwd(),server=http.createServer((req,res)=>{
+    const f=path.join(root,new URL(req.url,'http://localhost').pathname);
+    if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return res.writeHead(404).end();
+    res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));
+  });
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const browser=await chromium.launch();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[],calls=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    let historical=false,historyMissing=new Set(),failHistory=false;
+    await page.exposeFunction('historyFixture',args=>{
+      const days=[],missing_dates=[];
+      for(let n=Date.parse(args.p_from);n<=Math.min(Date.parse(args.p_to),Date.parse('2026-12-10'));n+=86400000){
+        const date=new Date(n).toISOString().slice(0,10),missing=historyMissing.has(date);
+        if(historical){if(missing)missing_dates.push(date);for(const room of [1,2])days.push({date,room_id:room,source:'booking_history',capacity:room===1?2:1,booked:missing?null:1,available:missing?null:room===1?1:0,history_complete:!missing,updated_at:'2026-12-10T03:00:00Z'});}
+      }
+      return {data:{ok:true,as_of:'2026-12-11',days,missing_dates,missing_capacity:false,capacity_basis:'current_room_count'}};
+    });
+    await page.clock.setFixedTime(new Date('2026-12-11T03:00:00Z'));
+    await page.addInitScript(()=>{
+      window.OMG_SUPABASE={url:'https://api.test',publishableKey:'public'};
+      window.omgSession={require:async()=>({sessionKind:'owner',accessToken:'token',propertyId:'p1'})};
+      window.omgSupabase={rpc:async(name,args)=>name==='rate_history'?window.historyFixture(args):({data:{ok:true,properties:[{property_id:'p1',property_name:'Seoulnest',is_own:true}]}})};
+    });
+    let config={mode:'recommend',scope:'property',horizon:90,min:50,max:300,threshold:5,roomIds:[1,2],rules:[],seasons:[]},empty=false,failNextGet=false;
+    await page.route('**/*',async route=>{
+      const url=route.request().url();
+      if(url.includes('api.test')){
+        const q=route.request().postDataJSON();calls.push(q);const d=q.data;
+        if(q.action==='sync_revenue'){
+          if(failHistory){failHistory=false;return route.fulfill({json:{ok:true,complete:false,warning:'요청 제한으로 대기 중입니다.'}});}
+          for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)historyMissing.delete(new Date(n).toISOString().slice(0,10));
+          return route.fulfill({json:{ok:true,complete:true}});
+        }
+        if(q.action==='rates_propose'){
+ config.advisor=d.settings;
+ const generated='2026-12-11T03:00:00Z';return route.fulfill({json:{ok:true,id:'ai-job',count:2,generated_at:generated,data_at:generated,expires_at:'2026-12-11T03:10:00Z',strategy:{summary:'임박한 날짜의 낮은 예약률은 완만하게 할인합니다.'},proposals:[
+ {key:'1:2026-12-20',room_id:1,date:'2026-12-20',current:100,target:90,base_price:100000,before_price:100000,after_price:90000,occupancy:20,lead:9,status:'change',reason:'9일 전 · 예약률 20% / 목표 60%'},
+ {key:'2:2026-12-21',room_id:2,date:'2026-12-21',current:100,target:115,base_price:100000,before_price:100000,after_price:115000,occupancy:90,lead:10,status:'change',reason:'높은 예약률'},
+ {key:'1:2026-12-24',room_id:1,date:'2026-12-24',current:200,target:200,base_price:100000,before_price:200000,after_price:200000,occupancy:20,lead:13,status:'protected',reason:'최저 200% 보호'}]}});
+ }
+ if(q.action==='rates_save'){config=d.config;return route.fulfill({json:{ok:true}});}
+        if(q.action==='rates_preview')return route.fulfill({json:{ok:true,id:'job',from:d.from,to:d.to,count:730,sample:[{room_id:1,date:d.from,field:'price1',before:80000,after:100000,reason:'기본 요금 일괄 입력'}]}});
+        if(q.action==='rates_apply')return route.fulfill({json:{ok:true,message:'Beds24 반영을 확인했습니다.'}});
+        if(q.action==='rates_get'&&failNextGet){failNextGet=false;return route.fulfill({status:503,json:{ok:false,message:'잠시 후 다시 조회해주세요.'}});}
+        const days=[];
+        for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)for(const room of [1,2]){
+          const date=new Date(n).toISOString().slice(0,10),day=new Date(n).getUTCDate();
+          if(empty||(date>='2026-12-01'&&date<='2026-12-10'))continue;
+          days.push({date,room_id:room,booked:[24,31].includes(day)?8:(day%5)+(room===1?1:3),available:[24,31].includes(day)?0:4,multiplier:date.endsWith('24')?200:100,prices:{price1:room===1?80000:120000},updated_at:'2026-12-11T03:00:00Z'});
+        }
+        return route.fulfill({json:{ok:true,config,revision:0,currency:'KRW',rooms:[{id:1,name:'스탠다드 더블'},{id:2,name:'패밀리 트리플'}],days,history:[],comparisons:[]}});
+      }
+      if(/cdn.jsdelivr|supabase-config|supabase-client|rpc-transport/.test(url))return route.fulfill({body:'',contentType:'text/javascript'});
+      return route.continue();
+    });
+    const ready=()=>page.waitForFunction(()=>!document.querySelector('#query').disabled&&document.querySelector('#chart svg'));
+    const clickLoad=async selector=>{await page.locator(selector).click();await ready();};
+    const period=async(from,to)=>{
+      assert.equal(await page.locator('#from').inputValue(),from);assert.equal(await page.locator('#to').inputValue(),to);
+      const last=calls.filter(c=>c.action==='rates_get').at(-1);assert.equal(last.data.from,from);assert.equal(last.data.to,to);
+    };
+    const custom=async(from,to)=>{
+      await page.locator('[data-range=custom]').click();await page.locator('#from').fill(from);await page.locator('#to').fill(to);await clickLoad('#query');
+    };
+    const checkChartLabels=async()=>{
+      const positions=await page.locator('.chart-axis text').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right})));
+      for(let i=1;i<positions.length;i++)assert(positions[i].x>=positions[i-1].right+2,'chart dates must not overlap: '+JSON.stringify(positions));
+    };
+    await page.goto('http://127.0.0.1:'+server.address().port+'/rates.html');await ready();
+    await page.locator('[data-tab=rules]').click();
+    assert.equal(await page.locator('#legacyRateRules').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#advisorFrom').inputValue(),'2026-12-11');
+    await page.locator('#advisorGoal').selectOption('occupancy');await page.locator('[data-advisor-floor="1"]').fill('80000');
+    await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();
+    const proposed=calls.find(x=>x.action==='rates_propose');assert.equal(proposed.data.settings.goal,'occupancy');assert.equal(proposed.data.settings.floors[1],80000);assert.equal(proposed.data.refresh,false);
+    assert.equal(calls.filter(x=>x.action==='rates_apply').length,0,'request never applies prices');
+    assert.equal(await page.locator('#advisorList .advisor-item').count(),2);assert.match(await page.locator('#advisorStatus').innerText(),/아직 요금에 반영되지/);
+    await page.locator('[data-advisor-key="2:2026-12-21"]').uncheck();assert.match(await page.locator('#applyAdvisor').innerText(),/1건/);
+    await page.locator('[data-advisor-filter=protected]').click();assert.match(await page.locator('#advisorList').innerText(),/200%/);assert.equal(await page.locator('#advisorList input').count(),0);
+    await page.locator('#advisorList summary').click();assert.match(await page.locator('#advisorList').innerText(),/최저 200% 보호/);
+    await page.locator('[data-advisor-filter=change]').click();
+    for(const width of [320,390,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('#rulesPanel').screenshot({path:'/tmp/oms-ai-proposal-'+width+'.png'});}
+    await page.locator('#applyAdvisor').click();await ready();assert.deepEqual(calls.find(x=>x.action==='rates_apply').data.keys,['1:2026-12-20']);assert.match(await page.locator('#advisorStatus').innerText(),/반영.*1건/);assert.equal(await page.locator('#advisorResults').isVisible(),false);
+    await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();
+    await page.locator('[data-advisor-floor="1"]').fill('90000');assert.equal(await page.locator('#advisorResults').isVisible(),false);assert.equal(await page.locator('#applyAdvisor').isVisible(),false);
+    await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();await page.locator('#advisorSelectAll').uncheck();assert.equal(await page.locator('#applyAdvisor').isDisabled(),true);
+    await page.locator('#advisorSelectAll').check();await page.clock.setFixedTime(new Date('2026-12-11T03:11:00Z'));await page.locator('#applyAdvisor').click();assert.equal(calls.filter(x=>x.action==='rates_apply').length,1);assert.match(await page.locator('#rateStatus').innerText(),/만료/);
+    assert.deepEqual(errors,[]);console.log('AI pricing UI: compact settings, request-only proposal, per-item approval, protected reasons, no extra provider calls, expiry and mobile layouts passed');
+  }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,3 +1,4 @@
+import {occupancySeries} from './rates-occupancy.mjs?v=20261211-room-comparison';
 import {dates,today,iso,dayMs,defaultConfig,validateConfig,recommend,occupancy} from './rate-model.mjs?v=20261211-rates';
 (async()=>{
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5,6 +6,13 @@ const session=await omgSession.require({allowCompleted:true});if(!session)return
 const result=await omgSupabase.rpc('list_property_shares',{p_access_token:session.accessToken});if(result.error||!result.data?.ok)throw Error('지점 정보를 불러오지 못했습니다.');const properties=result.data.properties.filter(p=>p.is_own||['property_settings','messages'].every(k=>(p.permissions||[]).includes(k)));if(!properties.length)throw Error('관리 가능한 지점이 없습니다.');let property=(properties.find(p=>p.property_id===session.propertyId)||properties[0]).property_id,state=null,config=defaultConfig(),dirty=false,busy=false,job=null,daySelection=null;
 const nextYear=Number(today().slice(0,4))+1;$('baseNextYear').textContent=nextYear+'년 전체 선택';
 let rangeMode='month',rangeAnchor=today(),loadedRange=null,chartDate=null;
+let occupancyPicker;const roomChoices=new Map(),palette=['#2474c4','#d47720','#159180','#8c62c5','#c34f70','#647b25','#48778f','#ae693d'];
+const choices=()=>roomChoices.get(property)||['total'];
+const occupancyIds=()=>state.rooms.filter(r=>choices().includes('total')||choices().includes(String(r.id))).map(r=>r.id);
+function mountOccupancyPicker(){
+ const valid=choices().filter(k=>k==='total'||state.rooms.some(r=>String(r.id)===k));roomChoices.set(property,valid);occupancyPicker?.destroy();
+ occupancyPicker=omgPropertySelector.mountMulti({host:$('occupancyRooms'),title:'예약률 비교',items:[{value:'total',label:'전체 합계'},...state.rooms.map(r=>({value:String(r.id),label:r.name}))],selectedValues:valid,allLabel:'모든 그래프',allOptionLabel:'모두 선택',selectionUnit:'개 그래프',onChange:ids=>{roomChoices.set(property,ids);render();}});
+}
 const name=id=>state?.rooms.find(r=>r.id===Number(id))?.name||String(id),message=(s='',error=false)=>{$('rateStatus').textContent=s;$('rateStatus').classList.toggle('error',error);};
 const cash=n=>n==null?'미설정':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2}).format(n),short=n=>n==null?'—':state.currency==='KRW'&&n>=10000?(n/10000).toFixed(n%10000?1:0)+'만':cash(n),range=()=>({from:$('from').value,to:$('to').value}),selected=()=>state?.rooms.filter(r=>!$('room').value||r.id===Number($('room').value)).map(r=>r.id)||[];
 async function api(action,data={},absolute=false){const r=await fetch(OMG_SUPABASE.url+'/functions/v1/beds24',{method:'POST',headers:{'Content-Type':'application/json',apikey:OMG_SUPABASE.publishableKey},body:JSON.stringify({access_token:session.accessToken,action:absolute?action:'rates_'+action,data:{...data,property_id:property}}),signal:AbortSignal.timeout(180000)});const v=await r.json();if(!r.ok||v.ok===false)throw Error(v.message||'요금 요청에 실패했습니다.');return v;}
@@ -61,7 +69,7 @@ async function load(reset=false){
   if(reset||!dirty){config={...defaultConfig(),...state.config};renderConfig();dirty=false;}
   const old=$('room').value;$('room').innerHTML='<option value="">전체 객실</option>'+state.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
   if(state.rooms.some(r=>String(r.id)===old))$('room').value=old;
-  render();message(state.rooms.length?'':'Beds24 새로고침을 눌러 객실 정보를 불러오세요.');
+  mountOccupancyPicker();render();message(state.rooms.length?'':'Beds24 새로고침을 눌러 객실 정보를 불러오세요.');
 }
 async function fillHistory(period){
   let past=await pastHistory(period);if(!past)return 0;
@@ -97,10 +105,11 @@ async function refreshRange(historyOnly=false){
   await load();message(period.to<today()||historyOnly?(count?'과거 예약률을 불러왔습니다.':'저장된 예약으로 과거 예약률을 확인했습니다.'):'예약·요금 갱신 완료');
 }
 function viewRows(){return (state?.days||[]).filter(r=>selected().includes(r.room_id));}
-function daily(){const rows=viewRows(),ids=selected(),period=loadedRange||range();return dates(period.from,period.to).map(date=>{const group=rows.filter(r=>r.date===date),complete=group.length===ids.length&&ids.length>0;return {date,rows:group,occupancy:complete?occupancy(group):null};});}
-let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state&&!$('occupancyPanel').hidden)chart(daily());},100);});
+function daily(ids=selected()){const rows=(state?.days||[]).filter(r=>ids.includes(r.room_id)),period=loadedRange||range();return dates(period.from,period.to).map(date=>{const group=rows.filter(r=>r.date===date),complete=group.length===ids.length&&ids.length>0;return {date,rows:group,occupancy:complete?occupancy(group):null};});}
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state&&!$('occupancyPanel').hidden)chart(daily(occupancyIds()));},100);});
 function render(){
-  const days=daily(),all=viewRows(),known=days.filter(x=>x.occupancy!=null),weighted=occupancy(known.flatMap(x=>x.rows)),pastOnly=loadedRange.to<today();
+  const days=daily(occupancyIds()),all=viewRows(),known=days.filter(x=>x.occupancy!=null),weighted=occupancy(known.flatMap(x=>x.rows)),pastOnly=loadedRange.to<today();
+  $('occupancySummaryLabel').textContent=choices().includes('total')?'전체 기간 예약률':'선택 객실 기간 예약률';
   $('occ').textContent=weighted==null?'—':weighted.toFixed(1)+'%';
   const mult=all.filter(r=>r.date>=today()&&r.multiplier!=null);$('avgMultiplier').textContent=mult.length?Math.round(mult.reduce((s,r)=>s+r.multiplier,0)/mult.length)+'%':'—';
   $('avgMultiplier').parentElement.hidden=pastOnly;
@@ -114,16 +123,20 @@ function render(){
   $('pastPriceNote').hidden=!state.past;
   $('historyWarning').hidden=$('loadHistory').hidden;
   $('historyMissing').textContent=state.past?.missing_capacity?'객실 정보 확인이 필요합니다.':state.past?.missing_dates.length?'미조회 '+state.past.missing_dates.length+'일 · 예약을 불러오면 표시됩니다.':'';
-  chart(days);calendar(days,'occupancy');calendar(days,'price');history();
+  chart(days);calendar(days,'occupancy');calendar(daily(),'price');history();
 }
 function shiftDate(date,mode){const x=new Date(date),day=x.getUTCDate();x.setUTCDate(1);if(mode==='year')x.setUTCFullYear(x.getUTCFullYear()-1);else x.setUTCMonth(x.getUTCMonth()-1);const last=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth()+1,0)).getUTCDate();x.setUTCDate(Math.min(day,last));return iso(x);}
 function chart(days){
-  const peakOpen=$('chart').querySelector('details.chart-peak')?.open;
-  const mode=$('compare').value,ids=selected(),comparison=days.map(d=>{
-    if(mode==='none')return null;
-    const at=shiftDate(today(),mode),date=shiftDate(d.date,mode),rows=(state.comparisons||[]).filter(x=>ids.includes(x.room_id)&&x.day===date&&x.observed_on===at);
-    return rows.length===ids.length&&ids.length?occupancy(rows):null;
+  const peakOpen=$('chart').querySelector('details.chart-peak')?.open,mode=$('compare').value;
+  const series=occupancySeries(state.rooms,state.days,days.map(d=>d.date),choices()).map(s=>{
+    const index=s.key==='total'?-1:state.rooms.findIndex(r=>String(r.id)===s.key);
+    const color=index<0?'#183f6b':palette[index%palette.length],dash=index>=palette.length?'8 3':'';
+    const ids=s.key==='total'?state.rooms.map(r=>r.id):[Number(s.key)],at=shiftDate(today(),mode);
+    const comparison=days.map(d=>{if(mode==='none')return null;const rows=(state.comparisons||[]).filter(r=>ids.includes(r.room_id)&&r.day===shiftDate(d.date,mode)&&r.observed_on===at);return ids.length&&rows.length===ids.length?occupancy(rows):null;});
+    return {...s,color,dash,comparison};
   });
+  $('chartSeries').innerHTML=series.map(s=>`<button type="button" data-remove-series="${esc(s.key)}" aria-label="${esc(s.label)} 그래프 제외"><i style="background:${s.color}"></i><span>${esc(s.label)}</span><span aria-hidden="true">×</span></button>`).join('')||'<span class="note">위 필터에서 비교할 객실을 선택하세요.</span>';
+  $('chartSeries').querySelectorAll('[data-remove-series]').forEach(b=>b.onclick=()=>{occupancyPicker.setValues(choices().filter(k=>k!==b.dataset.removeSeries));$('occupancyRooms').querySelector('button').focus();});
   const W=Math.max(200,$('chart').clientWidth),H=174,left=32,right=16,top=14,bottom=140,plotWidth=W-left-right;
   const x=i=>days.length===1?left+plotWidth/2:left+i*plotWidth/(days.length-1),y=v=>bottom-v*(bottom-top)/100;
   const path=values=>{let start=true;return values.map((v,i)=>{if(v==null){start=true;return '';}const p=(start?'M':'L')+x(i).toFixed(2)+' '+y(v).toFixed(2);start=false;return p;}).join(' ');};
@@ -131,33 +144,34 @@ function chart(days){
   const ticks=Array.from({length:tickCount},(_,i)=>Math.round(i*(days.length-1)/Math.max(1,tickCount-1)));
   const known=days.filter(d=>d.occupancy!=null),peak=known.length?Math.max(...known.map(d=>d.occupancy)):null,peaks=known.filter(d=>d.occupancy===peak);
   const crossesYear=days[0].date.slice(0,4)!==days.at(-1).date.slice(0,4),label=d=>(crossesYear?d.slice(0,4)+'. ':'')+dayLabel(d);
-  const peakSummary=peak==null?'확인된 예약률이 아직 없습니다.':`최고 <strong>${peak.toFixed(1)}%</strong> · ${label(peaks[0].date)}${peaks.length>1?' 외 '+(peaks.length-1)+'일':''}`;
+  const peakSummary=peak==null?'확인된 예약률이 아직 없습니다.':`${choices().includes('total')?'전체':'선택 객실 합산'} 최고 <strong>${peak.toFixed(1)}%</strong> · ${label(peaks[0].date)}${peaks.length>1?' 외 '+(peaks.length-1)+'일':''}`;
   let active=days.findIndex(d=>d.date===chartDate);if(active<0)active=peak==null?0:days.findIndex(d=>d.date===peaks[0].date);
-  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="slider" tabindex="0" aria-label="날짜별 예약률 · 좌우 화살표로 날짜 이동" aria-valuemin="1" aria-valuemax="${days.length}">
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="slider" tabindex="0" aria-label="날짜별 객실 예약률 · 좌우 화살표로 날짜 이동" aria-valuemin="1" aria-valuemax="${days.length}">
     ${[0,50,100].map(v=>`<line x1="${left}" x2="${W-right}" y1="${y(v)}" y2="${y(v)}" stroke="#e7eef6"/><text x="0" y="${y(v)+4}" font-size="10" fill="#8291a2">${v}%</text>`).join('')}
-    <path d="${path(comparison)}" fill="none" stroke="#95a6b9" stroke-width="2" stroke-dasharray="5 5"/>
-    <path class="chart-current" d="${path(days.map(d=>d.occupancy))}" fill="none" stroke="#3479c7" stroke-width="2.5"/>
-    ${days.map((d,i)=>d.occupancy==null?'':`<circle cx="${x(i)}" cy="${y(d.occupancy)}" r="${days.length<40?3:1.5}" fill="#3479c7"><title>${d.date} · ${d.occupancy.toFixed(1)}%</title></circle>`).join('')}
+    ${series.map(s=>`<g data-series="${esc(s.key)}"><path class="chart-current" d="${path(s.days.map(d=>d.occupancy))}" fill="none" stroke="${s.color}" stroke-width="${s.key==='total'?3:2}" stroke-dasharray="${s.dash}"/>
+      ${mode==='none'?'':`<path class="chart-comparison" d="${path(s.comparison)}" fill="none" stroke="${s.color}" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 4"/>`}
+      ${s.days.map((d,i)=>d.occupancy==null?'':`<circle cx="${x(i)}" cy="${y(d.occupancy)}" r="${days.length<40?2.5:1.2}" fill="${s.color}"><title>${esc(s.label)} · ${d.date} · ${d.occupancy.toFixed(1)}%</title></circle>`).join('')}</g>`).join('')}
+    ${series.length?'':`<text x="${left+plotWidth/2}" y="80" text-anchor="middle" font-size="11" fill="#71859a">비교할 객실을 선택하세요</text>`}
     <g class="chart-axis" fill="#71859a" font-size="10" text-anchor="middle">${ticks.map(i=>`<text x="${x(i)}" y="161" data-date="${days[i].date}">${shortDate(days[i].date)}</text>`).join('')}</g>
-    <g id="chartSelection" pointer-events="none"><line y1="${top}" y2="${bottom}" stroke="#3479c7" stroke-opacity=".4" stroke-dasharray="3 3"/><circle r="5" fill="#3479c7" stroke="white" stroke-width="2"/></g>
-    </svg><div id="chartReadout" class="chart-readout" role="status" aria-live="polite"></div>
-    ${peaks.length>1?`<details class="chart-peak" ${peakOpen?'open':''}><summary>${peakSummary}</summary><div class="chart-peak-dates">${peaks.map(d=>`<button data-chart-day="${d.date}">${label(d.date)}</button>`).join('')}</div></details>`:`<p class="chart-peak">${peakSummary}</p>`}
-    <div class="chart-key"><span><i style="background:#3479c7"></i>${days[0].date} ~ ${days.at(-1).date}</span>${mode==='none'?'':`<span><i style="background:#95a6b9"></i>${mode==='year'?'전년':'전월'}</span>`}</div>`;
+    <g id="chartSelection" pointer-events="none"><line y1="${top}" y2="${bottom}" stroke="#71859a" stroke-opacity=".5" stroke-dasharray="3 3"/>${series.map(s=>`<circle data-marker="${esc(s.key)}" r="4" fill="${s.color}" stroke="white" stroke-width="1.5"/>`).join('')}</g>
+    </svg><div id="chartReadout" class="chart-readout chart-multi-readout" role="status" aria-live="polite"></div>
+    ${series.length?(peaks.length>1?`<details class="chart-peak" ${peakOpen?'open':''}><summary>${peakSummary}</summary><div class="chart-peak-dates">${peaks.map(d=>`<button data-chart-day="${d.date}">${label(d.date)}</button>`).join('')}</div></details>`:`<p class="chart-peak">${peakSummary}</p>`):''}
+    <div class="chart-key"><span>${days[0].date} ~ ${days.at(-1).date}</span>${mode==='none'?'':`<span>실선: 현재 자료 · 점선: ${mode==='year'?'전년':'전월'} 시점</span>`}</div>`;
   const svg=$('chart').querySelector('svg'),marker=$('chartSelection'),format=v=>v==null?'미확인':v.toFixed(1)+'%';
   function selectDay(index){
-    active=Math.max(0,Math.min(days.length-1,index));const d=days[active];chartDate=d.date;
-    marker.setAttribute('transform',`translate(${x(active)} 0)`);marker.querySelector('circle').setAttribute('cy',y(d.occupancy??0));marker.querySelector('circle').setAttribute('opacity',d.occupancy==null?'0':'1');
-    $('chartReadout').innerHTML=`<span>${label(d.date)}<small>${mode==='none'?(d.occupancy==null?'예약 자료 없음':'예약 '+d.rows.reduce((sum,r)=>sum+(r.booked||0),0)+'실 / '+d.rows.reduce((sum,r)=>sum+(r.capacity??r.booked+Math.max(0,r.available??0)),0)+'실'):(mode==='year'?'전년 ':'전월 ')+shortDate(shiftDate(d.date,mode))+' · '+format(comparison[active])}</small></span><strong>${format(d.occupancy)}</strong>`;
-    svg.setAttribute('aria-valuenow',String(active+1));svg.setAttribute('aria-valuetext',d.date+' 예약률 '+format(d.occupancy));
+    active=Math.max(0,Math.min(days.length-1,index));const d=days[active];chartDate=d.date;marker.setAttribute('transform',`translate(${x(active)} 0)`);
+    series.forEach(s=>{const dot=marker.querySelector(`[data-marker="${s.key}"]`),value=s.days[active].occupancy;dot.setAttribute('cy',y(value??0));dot.setAttribute('opacity',value==null?'0':'1');});
+    $('chartReadout').innerHTML=`<div class="chart-readout-date">${label(d.date)}<small>${mode==='none'?'날짜를 누르면 객실별 예약률을 비교합니다.':(mode==='year'?'전년 ':'전월 ')+shortDate(shiftDate(d.date,mode))+'와 비교'}</small></div><div class="chart-readout-values">${series.map(s=>{const entry=s.days[active],v=entry.occupancy;return `<div data-readout="${esc(s.key)}"><span><i style="background:${s.color}"></i>${esc(s.label)}</span><strong style="color:${s.color}">${format(v)}</strong><small>${v==null?'예약 자료 없음':'예약 '+entry.rows.reduce((n,r)=>n+r.booked,0)+' / '+entry.rows.reduce((n,r)=>n+(r.capacity??r.booked+Math.max(0,r.available)),0)+'실'}${mode==='none'?'':' · '+(mode==='year'?'전년 ':'전월 ')+format(s.comparison[active])}</small></div>`;}).join('')}</div>`;
+    svg.setAttribute('aria-valuenow',String(active+1));svg.setAttribute('aria-valuetext',d.date+' '+series.map(s=>s.label+' '+format(s.days[active].occupancy)).join(', '));
   }
   selectDay(active);
   svg.onclick=e=>{const rect=svg.getBoundingClientRect(),px=(e.clientX-rect.left)*W/rect.width;selectDay(Math.round((px-left)/plotWidth*(days.length-1)));};
   svg.onkeydown=e=>{const next={ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:days.length-1}[e.key];if(next!==undefined){e.preventDefault();selectDay(next);}};
   $('chart').querySelectorAll('[data-chart-day]').forEach(b=>b.onclick=()=>selectDay(days.findIndex(d=>d.date===b.dataset.chartDay)));
-  const paired=days.map((d,i)=>[d.occupancy,comparison[i]]).filter(p=>p.every(v=>v!=null));
+  const hasComparison=series.some(s=>s.comparison.some(v=>v!=null));
   $('comparisonNote').hidden=mode==='none';
-  $('comparisonNote').textContent=mode==='none'?'':paired.length?`비교 가능한 ${paired.length}일 · 평균 차이 ${(paired.reduce((s,p)=>s+p[0]-p[1],0)/paired.length).toFixed(1)}%p`:'비교 자료가 아직 없습니다. 전년·전월 당시 관측한 자료가 쌓이면 표시됩니다.';
-  $('chartNote').textContent=mode==='none'?(state.past?'과거 예약률은 취소·문의·차단 예약과 체크아웃일을 제외합니다. 빈 구간은 미조회 자료입니다.':'빈 구간은 미확인 자료입니다. 날짜별 예약률은 새로고침 또는 6시간 주기 수집부터 기록됩니다.'):paired.length?`비교 가능한 ${paired.length}일 · 평균 차이 ${(paired.reduce((s,p)=>s+p[0]-p[1],0)/paired.length).toFixed(1)}%p. 전년·전월의 대응 날짜에 관측한 자료로 비교합니다.`:'비교 자료가 아직 없습니다. 전년·전월 당시 저장된 자료가 쌓이면 표시됩니다.';
+  $('comparisonNote').textContent=mode==='none'?'':hasComparison?`${mode==='year'?'전년':'전월'} ${shiftDate(today(),mode)}에 저장한 예약 현황을 점선으로 표시합니다. 최종 실적과 다를 수 있습니다.`:'비교 자료가 아직 없습니다. 점선은 '+shiftDate(today(),mode)+'에 저장한 예약 현황이 있어야 표시됩니다. 객실별 비교는 실선으로 확인하세요.';
+  $('chartNote').textContent=(state.past?'과거 예약률은 취소·문의·차단 예약과 체크아웃일을 제외합니다.':'예약률은 예약 객실과 판매 가능한 객실을 기준으로 계산합니다.')+' 전체 합계는 모든 객실의 예약 수와 객실 수로 계산합니다. 빈 구간은 미확인 자료입니다. Beds24 객실 유형에 여러 호실이 있으면 해당 유형을 합산합니다.';
 }
 function priceValues(days){return days.flatMap(d=>d.date<today()?[]:d.rows.map(r=>r.prices?.price1==null?null:r.prices.price1*(r.multiplier??100)/100).filter(x=>x!=null));}
 function calendar(days,metric){
@@ -183,14 +197,14 @@ async function preview(d){message('현재 요금을 읽고 변경 내용을 계�
 function showPreview(v){job=v;$('previewContent').innerHTML=`<p>${esc(v.from)} ~ ${esc(v.to)}</p><b>${v.count}개 객실·날짜 변경</b>${sample(v.sample||[])}${v.count>12?'<p class="note">처음 12개를 표시합니다. 같은 조건으로 전체에 적용합니다.</p>':''}`;$('baseDialog').close();$('previewDialog').showModal();message('변경 내용을 확인해주세요.');}
 function openDay(date,metric='price'){
  daySelection=date;const isOccupancy=metric==='occupancy',past=date<today();$('editDay').hidden=isOccupancy||past;$('dayTitle').textContent=date+' · '+(isOccupancy?'예약 현황':'요금');
- const rows=viewRows().filter(r=>r.date===date),o=occupancy(rows);
+ const rows=(isOccupancy?state.days.filter(r=>occupancyIds().includes(r.room_id)):viewRows()).filter(r=>r.date===date),o=occupancy(rows);
  $('dayContent').innerHTML=rows.length?rows.map(r=>{
   if(isOccupancy)return `<div class="day-detail"><b>${esc(name(r.room_id))}</b><br>예약 ${r.booked??'미확인'} · ${past?'현재 등록 객실':'예약 + 판매 가능'} ${r.capacity??(r.booked==null||r.available==null?'미확인':r.booked+Math.max(0,r.available))}<br><b>예약률 ${occupancy([r])==null?'미확인':occupancy([r]).toFixed(1)+'%'}</b></div>`;
   if(past)return '<p class="note">과거 요금은 표시하지 않습니다. 예약률 탭에서 과거 예약 현황을 확인하세요.</p>';
   const rec=recommend(config,date,config.scope==='room'?occupancy([r]):o);return `<div class="day-detail"><b>${esc(name(r.room_id))}</b><br>기본가 ${cash(r.prices.price1)} × 배율 ${r.multiplier??100}%<br><b>적용요금 ${cash(r.prices.price1==null?null:r.prices.price1*(r.multiplier??100)/100)} ${esc(state.currency||'')}</b><br>Daily Price 1 기준 · 추천 ${rec.multiplier??'—'}% · ${esc(rec.reason)}${r.multiplier!=null&&r.multiplier!==100&&r.multiplier!==r.managed_multiplier&&!config.seasons.some(s=>s.from<=date&&s.to>=date)?'<br>기존 수동 배율 보호 · 자동 적용 제외':''}</div>`;
  }).join(''):'<p class="note">'+(isOccupancy?'예약':'요금')+' 자료를 먼저 불러오세요.</p>';$('dayDialog').showModal();
 }
-function selectTab(tab){document.querySelectorAll('[data-tab]').forEach(t=>{const active=t.dataset.tab===tab;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;$(t.dataset.tab+'Panel').hidden=!active;});if(tab==='occupancy'&&state)chart(daily());}
+function selectTab(tab){$('occupancyRooms').hidden=tab!=='occupancy';$('room').hidden=tab==='occupancy';document.querySelectorAll('[data-tab]').forEach(t=>{const active=t.dataset.tab===tab;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;$(t.dataset.tab+'Panel').hidden=!active;});if(tab==='occupancy'&&state)chart(daily(occupancyIds()));}
 document.querySelectorAll('[data-tab]').forEach(b=>{b.onclick=()=>selectTab(b.dataset.tab);b.onkeydown=e=>{const tabs=[...document.querySelectorAll('[data-tab]')],i=tabs.indexOf(b),next={ArrowRight:(i+1)%tabs.length,ArrowLeft:(i+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[e.key];if(next!==undefined){e.preventDefault();tabs[next].focus();selectTab(tabs[next].dataset.tab);}};});
 document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
   if(b.dataset.range===rangeMode)return;
@@ -198,7 +212,7 @@ document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
   task(()=>changePeriod(b.dataset.range));
 });
 $('previousRange').onclick=()=>task(()=>movePeriod(-1));$('nextRange').onclick=()=>task(()=>movePeriod(1));
-$('query').onclick=()=>task(()=>load());$('refresh').onclick=()=>task(()=>refreshRange());$('loadHistory').onclick=()=>task(()=>refreshRange(true));$('room').onchange=render;$('compare').onchange=()=>chart(daily());for(const [host,metric] of [['rateCalendar','price'],['occupancyCalendar','occupancy']])$(host).onclick=e=>{const m=e.target.closest('[data-month]'),d=e.target.closest('[data-day]');if(m)task(()=>changePeriod('month',m.dataset.month+'-01'));if(d)openDay(d.dataset.day,metric);};
+$('query').onclick=()=>task(()=>load());$('refresh').onclick=()=>task(()=>refreshRange());$('loadHistory').onclick=()=>task(()=>refreshRange(true));$('room').onchange=render;$('compare').onchange=()=>chart(daily(occupancyIds()));for(const [host,metric] of [['rateCalendar','price'],['occupancyCalendar','occupancy']])$(host).onclick=e=>{const m=e.target.closest('[data-month]'),d=e.target.closest('[data-day]');if(m)task(()=>changePeriod('month',m.dataset.month+'-01'));if(d)openDay(d.dataset.day,metric);};
 $('openBase').onclick=()=>openBase(...Object.values(range()));$('editDay').onclick=()=>{$('dayDialog').close();openBase(daySelection,daySelection);};$('baseNextYear').onclick=()=>{$('baseFrom').value=nextYear+'-01-01';$('baseTo').value=nextYear+'-12-31';};$('priceSlot').innerHTML=Array.from({length:16},(_,i)=>`<option value="${i+1}">Daily Price ${i+1}</option>`).join('');$('weekdays').innerHTML=['일','월','화','수','목','금','토'].map((d,i)=>`<label><input type="checkbox" value="${i}" checked>${d}</label>`).join('');document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>document.querySelectorAll('#weekdays input').forEach(x=>x.checked=b.dataset.days==='all'||(b.dataset.days==='weekday'?[0,1,2,3,4]:[5,6]).includes(Number(x.value))));
 $('baseForm').onsubmit=e=>{e.preventDefault();task(async()=>{const from=$('baseFrom').value,to=$('baseTo').value;dates(from,to);const ids=[...document.querySelectorAll('[data-base-id]:checked')].map(x=>Number(x.dataset.baseId)),prices=Object.fromEntries(ids.map(id=>[id,Number(document.querySelector(`[data-price-id="${id}"]`).value)]));await preview({kind:'base',from,to,roomIds:ids,prices,priceSlot:Number($('priceSlot').value),weekdays:[...document.querySelectorAll('#weekdays input:checked')].map(x=>Number(x.value))});});};
 $('previewRules').onclick=()=>task(async()=>{if(dirty)throw Error('자동 배율 설정을 먼저 저장해주세요.');const d=range();if(d.from<today())d.from=today();const ids=config.roomIds.filter(id=>selected().includes(id));if(!ids.length)throw Error('자동 배율에서 대상 객실을 선택하고 저장해주세요.');await preview({...d,roomIds:ids});});$('applyRates').onclick=()=>task(async()=>{if(!job)return;const v=await api('apply',{id:job.id});job=null;$('previewDialog').close();await load();message(v.message);});

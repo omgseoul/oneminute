@@ -43,7 +43,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
         for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)for(const room of [1,2]){
           const date=new Date(n).toISOString().slice(0,10),day=new Date(n).getUTCDate();
           if(empty||(date>='2026-12-01'&&date<='2026-12-10'))continue;
-          days.push({date,room_id:room,booked:[24,31].includes(day)?8:(day%5)+1,available:[24,31].includes(day)?0:4,multiplier:date.endsWith('24')?200:100,prices:{price1:room===1?80000:120000},updated_at:'2026-12-11T03:00:00Z'});
+          days.push({date,room_id:room,booked:[24,31].includes(day)?8:(day%5)+(room===1?1:3),available:[24,31].includes(day)?0:4,multiplier:date.endsWith('24')?200:100,prices:{price1:room===1?80000:120000},updated_at:'2026-12-11T03:00:00Z'});
         }
         return route.fulfill({json:{ok:true,config,revision:0,currency:'KRW',rooms:[{id:1,name:'스탠다드 더블'},{id:2,name:'패밀리 트리플'}],days,history:[],comparisons:[]}});
       }
@@ -68,7 +68,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.deepEqual(await page.locator('[data-tab]').allTextContents(),['예약률','요금 설정','자동 배율','변경 이력']);
     assert(await page.locator('#occupancyPanel').isVisible());assert(!await page.locator('#rateCalendar').isVisible());
     assert.equal(await page.locator('#occupancyDates').evaluate(e=>e.open),false);
-    assert.equal(await page.locator('#compare option').first().textContent(),'비교 없음');
+    assert.equal(await page.locator('#compare option').first().textContent(),'시점 비교 없음');
     assert(!await page.locator('#chartNote').isVisible(),'basis guidance starts folded');
     const beforeTab=calls.length;await page.locator('[data-tab=calendar]').click();assert(await page.locator('#rateCalendar').isVisible());assert(!await page.locator('#chart').isVisible());
     await page.locator('[data-tab=occupancy]').click();assert.equal(calls.length,beforeTab,'tab changes use cached data');
@@ -100,6 +100,25 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.locator('#compare').selectOption('year');assert.match(await page.locator('#comparisonNote').innerText(),/아직 없습니다/);
     await page.locator('#compare').selectOption('none');
 
+    const comparisonCalls=calls.length;
+    await page.locator('#occupancyRooms button').click();
+    await page.locator('#occupancyRooms [data-value="1"]').check();await page.locator('#occupancyRooms [data-value="2"]').check();
+    await page.locator('#occupancyRooms button').click();
+    assert.deepEqual(await page.locator('[data-series]').evaluateAll(es=>es.map(e=>e.dataset.series)),['total','1','2']);
+    assert.equal(new Set(await page.locator('.chart-current').evaluateAll(es=>es.map(e=>e.getAttribute('stroke')))).size,3);
+    assert.equal(await page.locator('[data-readout]').count(),3);
+    await page.locator('#chart svg').focus();await page.keyboard.press('End');
+    assert((await page.locator('[data-readout] strong').allTextContents()).every(v=>v==='100.0%'));
+    await page.locator('[data-remove-series="total"]').click();assert.equal(await page.locator('[data-series="total"]').count(),0);
+    assert.equal(await page.locator('[data-series]').count(),2);
+    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-value="total"]').check();await page.locator('#occupancyRooms button').click();
+    for(const width of [320,390,768]){await page.setViewportSize({width,height:900});await page.waitForFunction(()=>Math.abs(document.querySelector('#chart svg').viewBox.baseVal.width-document.querySelector('#chart').clientWidth)<1);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('.chart-card').screenshot({path:'/tmp/oms-room-comparison-'+width+'.png'});}
+    assert.equal(calls.length,comparisonCalls,'room comparison never calls Beds24 or reloads cache');
+    await clickLoad('#query');assert.equal(await page.locator('[data-series]').count(),3,'reloading the period preserves room choices');
+    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-all]').uncheck();await page.locator('#occupancyRooms button').click();
+    assert.equal(await page.locator('[data-series]').count(),0);assert.match(await page.locator('#chart').innerText(),/비교할 객실/);
+    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-value="total"]').check();await page.locator('#occupancyRooms button').click();
+    await page.setViewportSize({width:390,height:844});
     await clickLoad('[data-range=week]');await period('2026-12-07','2026-12-13');
     await clickLoad('#nextRange');await period('2026-12-14','2026-12-20');
     await clickLoad('#previousRange');await period('2026-12-07','2026-12-13');
@@ -107,7 +126,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await clickLoad('#previousRange');await period('2026-11-01','2026-11-30');
     await clickLoad('#nextRange');await period('2026-12-01','2026-12-31');
     await clickLoad('#nextRange');await period('2027-01-01','2027-01-31');assert.equal(await page.locator('#rangeLabel').innerText(),'2027년 1월');
-    await page.locator('#room').selectOption('2');
+    await page.locator('[data-tab=calendar]').click();await page.locator('#room').selectOption('2');await page.locator('[data-tab=occupancy]').click();
     failNextGet=true;await clickLoad('#nextRange');
     assert.equal(await page.locator('#rangeLabel').innerText(),'2027년 1월');assert.equal(await page.locator('#to').inputValue(),'2027-01-31');
     assert.match(await page.locator('#rateStatus').innerText(),/다시 조회/);
@@ -135,7 +154,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.equal(await page.locator('#coverage').innerText(),'0/31일 자료 확인');empty=false;
     assert(calls.every(c=>c.action==='rates_get'),'period navigation only reads the OMS cache');
 
-    await page.setViewportSize({width:390,height:844});await page.locator('#room').selectOption('');
+    await page.setViewportSize({width:390,height:844});await page.locator('[data-tab=calendar]').click();await page.locator('#room').selectOption('');await page.locator('[data-tab=occupancy]').click();
     await custom('2026-12-01','2026-12-31');await clickLoad('[data-range=month]');
     await page.locator('[data-tab=rules]').click();await page.locator('[data-season="12-24"]').click();await page.locator('#addRule').click();await clickLoad('#saveRules');
     assert.equal(config.seasons[0].policy,'floor');assert.equal(config.seasons[0].multiplier,200);assert.equal(config.rules[0].adjust,-10);
@@ -152,6 +171,12 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await clickLoad('#applyRates');assert.equal(calls.filter(c=>c.action==='rates_apply').length,1);
     historical=true;await custom('2026-11-01','2026-11-30');await page.locator('[data-tab=occupancy]').click();await page.locator('#occupancyDates>summary').click();
     assert.equal(await page.locator('#coverage').innerText(),'30일 자료 확인');assert.equal(await page.locator('#occ').innerText(),'66.7%');
+    const beforeHistoryCompare=calls.length;
+    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-all]').check();await page.locator('#occupancyRooms button').click();
+    assert.deepEqual(await page.locator('[data-readout] strong').allTextContents(),['66.7%','50.0%','100.0%']);
+    assert.equal(calls.length,beforeHistoryCompare,'historical room comparisons use saved bookings');
+    await page.locator('[data-remove-series="1"]').click();await page.locator('[data-remove-series="2"]').click();
+
     assert.match(await page.locator('#historyNote').textContent(),/현재 등록된 객실 수 기준/);
     assert.equal(await page.locator('#openBase').isVisible(),false);assert.equal(await page.locator('#avgMultiplier').isVisible(),false);
     assert.equal(await page.locator('#previewRules').isVisible(),false);assert.equal(await page.locator('#loadHistory').isVisible(),false);

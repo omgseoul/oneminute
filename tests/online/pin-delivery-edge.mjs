@@ -6,7 +6,7 @@ const handler=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPABAS
  const d=o.body?JSON.parse(o.body):{};calls.push({url,d});
  if(url.endsWith('/online_owner')){if(!auth)return Response.json({code:'P0001',message:'권한 없음'},{status:403});return Response.json(d.p_action==='auth'?{property_id:prop,actor:'owner:test'}:{ok:true});}
  if(url.endsWith('/online_internal'))return Response.json(d.p_action==='credentials'?{beds_property_id:100,secret:{token:'x',refreshToken:'x',expiresAt:Date.now()+999999}}:{ok:true});
- if(url.endsWith('/online_sync_control'))return Response.json({skip:false});
+ if(url.endsWith('/online_sync_control'))return Response.json({skip:false,lease:'00000000-0000-0000-0000-000000000099'});
  if(url.endsWith('/pin_delivery_internal'))return Response.json({ok:true,pin_delivery:{state:d.p_action==='external'?'sent':'unknown'}});
  if(url.includes('/bookings/messages')){if(o.method==='POST'){providerPosts++;return Response.json([{success:!reject}]);}return Response.json({data:[]});}
  if(url.includes('/bookings?'))return Response.json({data:[{id:10,propertyId:100,roomId:20,unitId:1,status:'confirmed',arrival:'2099-01-01',departure:'2099-01-03',infoItems:[{code:'LOCK_PIN',text:'0123'}]}]});

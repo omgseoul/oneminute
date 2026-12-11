@@ -34,7 +34,7 @@ const handler=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPABAS
  const d=o.body?JSON.parse(o.body):{};
  if(url.endsWith('/auto_message_followup')){followupCalls.push(d);if(!authorized)return Response.json({code:'P0001',message:'권한 없음'},{status:403});return Response.json(d.p_data.action==='state'?{ok:true,status:'open',property_id:property,booking_id:101,pin_notice:true,retry_count:0}:{ok:true,status:d.p_data.action});}
  if(url.endsWith('/online_internal'))return Response.json(d.p_action==='credentials'?{beds_property_id:10,secret:{token:'fixture',refreshToken:'fixture',expiresAt:Date.now()+999999}}:{ok:true});
- if(url.endsWith('/online_sync_control'))return Response.json({skip:false});
+ if(url.endsWith('/online_sync_control'))return Response.json({skip:false,lease:'00000000-0000-0000-0000-000000000099'});
  if(url.endsWith('/pin_delivery_internal'))return Response.json({ok:true});
  if(url.endsWith('/pin_calendar_internal'))return Response.json({empty:true});
  providerCalls.push(url);

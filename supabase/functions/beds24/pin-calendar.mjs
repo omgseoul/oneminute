@@ -17,7 +17,7 @@ export function createPinCalendar({rpc,credentials,api,saveBookings}){
  async function process(job){
   try{
    const c=await credentials(job.property_id),path='/bookings?id='+job.booking_id+'&propertyId='+c.beds_property_id+'&includeInfoItems=true';
-   const read=async()=>{const v=await api(path,{token:c.secret.token}),b=v.data?.length===1&&v.data[0];if(!b||Number(b.id)!==Number(job.booking_id)||Number(b.propertyId)!==Number(c.beds_property_id))throw Error('예약 확인 실패');return b;};
+   const read=async()=>{const v=await api(path,{token:c.secret.token},undefined,{property:job.property_id}),b=v.data?.length===1&&v.data[0];if(!b||Number(b.id)!==Number(job.booking_id)||Number(b.propertyId)!==Number(c.beds_property_id))throw Error('예약 확인 실패');return b;};
    const b=await read();await saveBookings(job.property_id,c,[b]);
    const source=c.password_source||'info:LOCK_PIN';let assigned={unit:{}};
    if(!source.startsWith('info:')){
@@ -35,11 +35,11 @@ export function createPinCalendar({rpc,credentials,api,saveBookings}){
     const infoItems=existing.length?infoIds.map(id=>({id,code:CALENDAR_CODE,text:pin})):[{code:CALENDAR_CODE,text:pin}];
     const body=[{id:Number(job.booking_id),infoItems}],scope={bookingId:Number(job.booking_id),pin,infoIds};
     if(!isPinSentWrite('/bookings',body,scope))throw Error('캘린더 항목 확인 실패');
-    await api('/bookings',{token:c.secret.token},body,{pinSent:scope});
+    await api('/bookings',{token:c.secret.token},body,{pinSent:scope,property:job.property_id});
     if(!marked(await read()))throw Error('캘린더 표시 확인 실패');
    }
    await ctl('finish',{...job,status:'done'});
-  }catch{await ctl('finish',{...job,status:'pending'});}
+  }catch(e){if(e.deferred)await rpc('beds24_defer_work',{p_kind:'pin_calendar',p_property:job.property_id,p_data:{booking_id:job.booking_id,lease:job.lease,retry_at:e.retryAt}});else await ctl('finish',{...job,status:'pending'});}
  }
  async function drain(){for(let i=0;i<4;i++){const job=await ctl('claim');if(job?.empty||!job?.booking_id)return;await process(job);}}
  return {drain,process};

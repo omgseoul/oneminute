@@ -34,7 +34,7 @@ const events=[];let authorized=true,sourceStatus=null;
 const handler=createBedsHandler({env:n=>({SUPABASE_URL:'https://fixture',SUPABASE_SERVICE_ROLE_KEY:'service'})[n],fetcher:async(url,o={})=>{
  const b=o.body?JSON.parse(o.body):{};events.push({url,b});
  if(url.endsWith('/online_owner'))return authorized?Response.json({property_id:property}):Response.json({code:'P0001',message:'권한 없음'},{status:403});
- if(url.endsWith('/online_sync_control'))return Response.json({});
+ if(url.endsWith('/online_sync_control'))return Response.json({lease:'00000000-0000-0000-0000-000000000099'});
  if(url.endsWith('/online_internal'))return Response.json(b.p_action==='credentials'?{...c,secret:{...c.secret,refreshToken:'fixture',expiresAt:Date.now()+3600000}}:{ok:true});
  if(url.endsWith('/online_booking_reconcile'))return Response.json(b.p_action==='candidates'?[record]:{detail:{id:10,status:'cancelled',deleted:true,pin_delivery:{active:false}}});
  if(url.endsWith('/pin_delivery_internal'))return Response.json({pin_delivery:{active:false}});

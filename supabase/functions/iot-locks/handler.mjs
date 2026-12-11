@@ -1,6 +1,7 @@
+import {createBeds24Budget} from '../_shared/beds24-budget.mjs';
 import {createHash} from 'node:crypto';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const TT='https://euapi.ttlock.com',BEDS='https://beds24.com/api/v2';
+const TT='https://euapi.ttlock.com';
 const positive=v=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<1)throw Error('도어락·예약 식별자를 확인해주세요.');return n;};
 export function localTime(date,time,zone){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!/^\d{2}:\d{2}(:\d{2})?$/.test(time||''))throw Error('숙박 날짜와 사용 시간을 확인해주세요.');
@@ -90,14 +91,13 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
   }))};
  }
  const bedsCtl=(action,p,data={})=>rpc('online_internal',{p_action:action,p_property:p,p_data:data});
+ const bedsBudget=createBeds24Budget({rpc,fetcher,now});
  async function bedsRequest(p,path,token,body){
-  const gate=await rpc('online_sync_control',{p_action:'check',p_property:p,p_data:{}});if(gate.skip)throw Error('Beds24 호출 제한으로 잠시 대기합니다.');
-  let r;try{r=await fetcher(BEDS+path,{method:body?'POST':'GET',headers:{token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)});}catch{throw Error('Beds24 응답이 지연되었습니다. LOCK_PIN 반영 여부를 재확인합니다.');}
-  if(r.status===429){await rpc('online_sync_control',{p_action:'cooldown',p_property:p,p_data:{seconds:Math.max(300,Number(r.headers.get('retry-after'))||0)}});throw Error('Beds24 호출 한도에 도달했습니다.');}
+  let r;try{r=await bedsBudget.fetch(p,path,{method:body?'POST':'GET',headers:{token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000)},{feature:'iot_pin',priority:0});}catch(e){if(e.deferred)throw e;throw Error('Beds24 응답이 지연되었습니다. LOCK_PIN 반영 여부를 재확인합니다.');}
   const v=await r.json().catch(()=>null);if(!r.ok||!v||v.success===false)throw Error('Beds24 연결 또는 예약정보 쓰기 권한을 확인해주세요.');return v;
  }
  async function bedsCredentials(p){const c=await bedsCtl('credentials',p);if(!c.secret?.refreshToken||!c.beds_property_id)throw Error('Beds24 숙소 연결을 확인해주세요.');
-  if(!c.secret.token||c.secret.expiresAt<now()+60000){const r=await fetcher(BEDS+'/authentication/token',{headers:{refreshToken:c.secret.refreshToken},signal:AbortSignal.timeout(15000)}),v=await r.json();if(!r.ok||!v.token)throw Error('Beds24 계정을 다시 연결해주세요.');c.secret={...c.secret,token:v.token,expiresAt:now()+Number(v.expiresIn||3600)*1000};await bedsCtl('token',p,{secret:c.secret});}return c;
+  if(!c.secret.token||c.secret.expiresAt<now()+60000){const r=await bedsBudget.fetch(p,'/authentication/token',{headers:{refreshToken:c.secret.refreshToken},signal:AbortSignal.timeout(15000)},{feature:'iot_pin',priority:0}),v=await r.json();if(!r.ok||!v.token)throw Error('Beds24 계정을 다시 연결해주세요.');c.secret={...c.secret,token:v.token,expiresAt:now()+Number(v.expiresIn||3600)*1000};await bedsCtl('token',p,{secret:c.secret});}return c;
  }
  async function getBooking(p,c,id,job){
   const path='/bookings?id='+positive(id)+'&propertyId='+positive(c.beds_property_id)+'&includeInfoItems=true';let v=await bedsRequest(p,path,c.secret.token);
@@ -181,7 +181,7 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    const verified=await getBooking(p,bc,b.id),items=lockPinItems(verified);
    if(bookingVersion(verified)!==bookingVersion(b)||items.length!==1||items[0].text!==state.pin)throw Error('Beds24 비밀번호가 다른 값으로 변경되었습니다. Beds24 TTLock 자동발급 중지 여부를 확인해주세요.');
    await removeGrants(new Set(locks));state.applied_from=new Date(start).toISOString();state.applied_until=new Date(end).toISOString();await checkpoint();await finish('done');
-  }catch(e){const message=e.message||'도어락 처리에 실패했습니다.';await finish(message===CONFLICT||j.attempt>=3?'failed':'waiting',message).catch(()=>{});}
+  }catch(e){if(e.deferred){await rpc('beds24_defer_work',{p_kind:'iot',p_property:p,p_data:{id:j.id,lease:j.lease,retry_at:e.retryAt}});return;}const message=e.message||'도어락 처리에 실패했습니다.';await finish(message===CONFLICT||j.attempt>=3?'failed':'waiting',message).catch(()=>{});}
  }
  return {connect,reload,process,records,ctl};
 }

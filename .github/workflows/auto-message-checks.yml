@@ -1,10 +1,10 @@
 name: Guest automatic messages
 on:
   pull_request:
-    paths: ['supabase/functions/beds24/pin-calendar.mjs', 'auto-message-report.js', 'tests/auto-message-report/**', 'guest-auto-messages.*', 'guest-messages.html', 'guest-inbox.css', 'online.js', 'supabase/functions/beds24/**', 'supabase/setup/guest_auto_messages.sql', 'supabase/migrations/*guest_auto_messages.sql', 'tests/online/auto-messages-*', 'tests/online/auto-message-*', 'auto-message-retry.js', 'notification-bot.js', 'messages.html', 'supabase/setup/auto_message_*.sql', 'supabase/migrations/*auto_message_*.sql', 'supabase/setup/auto_message_exception_alerts.sql', 'supabase/migrations/*auto_message_exception_alerts.sql', '.github/workflows/auto-message-checks.yml']
+    paths: ['supabase/functions/_shared/beds24-budget.mjs', 'supabase/setup/beds24_request_budget.sql', 'supabase/migrations/*beds24_request_budget.sql', 'tests/online/beds24-budget-*', 'supabase/functions/beds24/pin-calendar.mjs', 'auto-message-report.js', 'tests/auto-message-report/**', 'guest-auto-messages.*', 'guest-messages.html', 'guest-inbox.css', 'online.js', 'supabase/functions/beds24/**', 'supabase/setup/guest_auto_messages.sql', 'supabase/migrations/*guest_auto_messages.sql', 'tests/online/auto-messages-*', 'tests/online/auto-message-*', 'auto-message-retry.js', 'notification-bot.js', 'messages.html', 'supabase/setup/auto_message_*.sql', 'supabase/migrations/*auto_message_*.sql', 'supabase/setup/auto_message_exception_alerts.sql', 'supabase/migrations/*auto_message_exception_alerts.sql', '.github/workflows/auto-message-checks.yml']
   push:
     branches: [main]
-    paths: ['supabase/functions/beds24/pin-calendar.mjs', 'auto-message-report.js', 'tests/auto-message-report/**', 'guest-auto-messages.*', 'supabase/functions/beds24/auto-messages.mjs', 'supabase/setup/guest_auto_messages.sql', 'tests/online/auto-messages-*', 'tests/online/auto-message-*', 'auto-message-retry.js', 'notification-bot.js', 'messages.html', 'supabase/setup/auto_message_*.sql', 'supabase/migrations/*auto_message_*.sql', 'supabase/setup/auto_message_exception_alerts.sql', 'supabase/migrations/*auto_message_exception_alerts.sql', '.github/workflows/auto-message-checks.yml']
+    paths: ['supabase/functions/_shared/beds24-budget.mjs', 'supabase/setup/beds24_request_budget.sql', 'supabase/migrations/*beds24_request_budget.sql', 'tests/online/beds24-budget-*', 'supabase/functions/beds24/pin-calendar.mjs', 'auto-message-report.js', 'tests/auto-message-report/**', 'guest-auto-messages.*', 'supabase/functions/beds24/auto-messages.mjs', 'supabase/setup/guest_auto_messages.sql', 'tests/online/auto-messages-*', 'tests/online/auto-message-*', 'auto-message-retry.js', 'notification-bot.js', 'messages.html', 'supabase/setup/auto_message_*.sql', 'supabase/migrations/*auto_message_*.sql', 'supabase/setup/auto_message_exception_alerts.sql', 'supabase/migrations/*auto_message_exception_alerts.sql', '.github/workflows/auto-message-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,8 @@ jobs:
       - name: Validate scheduling, authorization, delivery and mobile editor
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
+          node --test tests/online/beds24-budget-edge.mjs
+          node tests/online/beds24-budget-database.cjs
           node tests/auto-message-report/database.cjs
           node tests/auto-message-report/browser.cjs
           node tests/online/auto-message-hourly-retry-database.cjs

@@ -8,7 +8,7 @@ async function run({currency='KRW',price=128000,missing=false,currencyError=fals
  const saved=[],requests=[];const handler=createBedsHandler({env:n=>({SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture'})[n],waitUntil:()=>{},fetcher:async(url,init={})=>{
   const body=init.body?JSON.parse(init.body):{};requests.push(url);
   if(url.endsWith('/rpc/online_owner'))return Response.json(body.p_action==='auth'?{property_id:property,actor:'owner'}:{ok:true,bookings:[]});
-  if(url.endsWith('/rpc/online_sync_control'))return Response.json(body.p_action==='begin'?{lease:'fixture'}:{});
+  if(url.endsWith('/rpc/online_sync_control'))return Response.json(['begin','acquire'].includes(body.p_action)?{lease:'fixture'}:{});
  if(url.endsWith('/rpc/online_booking_reconcile'))return Response.json([]);
   if(url.endsWith('/rpc/online_internal')){
    if(body.p_action==='credentials')return Response.json({beds_property_id:100,secret:{token:'fixture',refreshToken:'fixture',expiresAt:Date.now()+3600000}});

@@ -65,7 +65,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     };
     await page.goto('http://127.0.0.1:'+server.address().port+'/rates.html');await ready();
     assert.match(await page.locator('#rateProperty').innerText(),/Seoulnest/);
-    assert.deepEqual(await page.locator('[data-tab]').allTextContents(),['예약률','요금 설정','자동 배율','변경 이력']);
+    assert.deepEqual(await page.locator('[data-tab]').allTextContents(),['예약률','요금 설정','AI 요금 조정','변경 이력']);
     assert(await page.locator('#occupancyPanel').isVisible());assert(!await page.locator('#rateCalendar').isVisible());
     assert.equal(await page.locator('#occupancyDates').evaluate(e=>e.open),false);
     assert.equal(await page.locator('#compare option').first().textContent(),'시점 비교 없음');
@@ -102,6 +102,9 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
 
     const comparisonCalls=calls.length;
     await page.locator('#occupancyRooms button').click();
+    assert.equal(await page.locator('#occupancyRooms [data-all]').count(),0);assert.equal(await page.locator('#occupancyRooms [data-value="total"]').locator('..').innerText(),'All');
+    const pickerRows=await page.locator('#occupancyRooms .property-picker-option').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().toJSON()));assert.equal(pickerRows[0].y,pickerRows[1].y);assert(pickerRows[1].x>pickerRows[0].x);assert(pickerRows[2].y>pickerRows[0].y);
+    await page.screenshot({path:'/tmp/oms-compact-room-picker.png'});
     await page.locator('#occupancyRooms [data-value="1"]').check();await page.locator('#occupancyRooms [data-value="2"]').check();
     await page.locator('#occupancyRooms button').click();
     assert.deepEqual(await page.locator('[data-series]').evaluateAll(es=>es.map(e=>e.dataset.series)),['total','1','2']);
@@ -115,7 +118,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     for(const width of [320,390,768]){await page.setViewportSize({width,height:900});await page.waitForFunction(()=>Math.abs(document.querySelector('#chart svg').viewBox.baseVal.width-document.querySelector('#chart').clientWidth)<1);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('.chart-card').screenshot({path:'/tmp/oms-room-comparison-'+width+'.png'});}
     assert.equal(calls.length,comparisonCalls,'room comparison never calls Beds24 or reloads cache');
     await clickLoad('#query');assert.equal(await page.locator('[data-series]').count(),3,'reloading the period preserves room choices');
-    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-all]').uncheck();await page.locator('#occupancyRooms button').click();
+    await page.locator('#occupancyRooms button').click();for(const box of await page.locator('#occupancyRooms [data-value]').all())await box.uncheck();await page.locator('#occupancyRooms button').click();
     assert.equal(await page.locator('[data-series]').count(),0);assert.match(await page.locator('#chart').innerText(),/비교할 객실/);
     await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-value="total"]').check();await page.locator('#occupancyRooms button').click();
     await page.setViewportSize({width:390,height:844});
@@ -172,7 +175,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     historical=true;await custom('2026-11-01','2026-11-30');await page.locator('[data-tab=occupancy]').click();await page.locator('#occupancyDates>summary').click();
     assert.equal(await page.locator('#coverage').innerText(),'30일 자료 확인');assert.equal(await page.locator('#occ').innerText(),'66.7%');
     const beforeHistoryCompare=calls.length;
-    await page.locator('#occupancyRooms button').click();await page.locator('#occupancyRooms [data-all]').check();await page.locator('#occupancyRooms button').click();
+    await page.locator('#occupancyRooms button').click();for(const box of await page.locator('#occupancyRooms [data-value]').all())await box.check();await page.locator('#occupancyRooms button').click();
     assert.deepEqual(await page.locator('[data-readout] strong').allTextContents(),['66.7%','50.0%','100.0%']);
     assert.equal(calls.length,beforeHistoryCompare,'historical room comparisons use saved bookings');
     await page.locator('[data-remove-series="1"]').click();await page.locator('[data-remove-series="2"]').click();

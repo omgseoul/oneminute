@@ -59,7 +59,7 @@ const integrated=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPA
  if(url.endsWith('/verify_owner_sensitive_password')){sensitiveChecks++;throw Error('Unexpected secondary-password requirement');}
  if(url.endsWith('/booking_annotations'))return Response.json({icon_presets:[{code:'PINSET',icon:'key',label:'열쇠'}]});
  if(url.endsWith('/online_internal')){assert(authorized);if(b.p_action==='credentials')return Response.json({beds_property_id:100,secret:{token:'provider',refreshToken:'refresh',expiresAt:Date.now()+900000}});return Response.json({ok:true});}
- if(url.endsWith('/online_sync_control'))return Response.json({skip:false});
+ if(url.endsWith('/online_sync_control'))return Response.json({skip:false,lease:'00000000-0000-0000-0000-000000000099'});
  if(url.endsWith('/pin_delivery_internal'))return Response.json({ok:true});
  if(url.endsWith('/booking_detail_cache')){if(b.p_action==='set')detailSnapshot=b.p_detail;return Response.json(detailSnapshot);}
  if(url.includes('/bookings?'))return Response.json({data:[{id:10,propertyId:100,infoItems:liveItems}]});

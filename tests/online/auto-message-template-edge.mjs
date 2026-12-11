@@ -8,7 +8,7 @@ const handler=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPABAS
  if(url.endsWith('/auto_message_followup'))return Response.json(d.p_data.action==='state'?{ok:true,property_id:prop,booking_id:10,pin_notice:true,status:'open'}:{ok:true,queued:true,status:'waiting'});
  if(url.endsWith('/auto_message_internal'))return Response.json(d.p_action==='claim'?{empty:true}:[]);
  if(url.endsWith('/online_internal'))return Response.json({beds_property_id:100,secret:{token:'x',refreshToken:'x',expiresAt:Date.now()+999999}});
- if(url.endsWith('/online_sync_control'))return Response.json({skip:false});
+ if(url.endsWith('/online_sync_control'))return Response.json({skip:false,lease:'00000000-0000-0000-0000-000000000099'});
  if(url.includes('/bookings?'))return Response.json({data:[{id:10,propertyId:100,roomId:20,unitId:1,status:'confirmed',country2:'JP',arrival:'2099-01-01',departure:'2099-01-03',infoItems:missing?[]:[{code:'LOCK_PIN',text:'0123'}]}]});
  if(url.includes('/properties?'))return Response.json({data:[{id:100,roomTypes:[{id:20,units:[{id:1,name:'401'}]}]}]});
  throw Error('Unexpected '+url);

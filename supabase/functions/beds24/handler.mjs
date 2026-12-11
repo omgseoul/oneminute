@@ -1,3 +1,4 @@
+import {createBeds24Budget,propertyMetadata} from '../_shared/beds24-budget.mjs';
 import {createRates,isRateWrite} from './rates.mjs';
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
 import {createBookingIcons,isBookingIconWrite,bookingIconCodes,selectBookingIcons} from './booking-icons.mjs';
@@ -28,20 +29,22 @@ export function selectMessage(m){return Object.fromEntries(['id','bookingId','pr
 export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{})}){
  const url=()=>env('SUPABASE_URL'),key=()=>env('SUPABASE_SERVICE_ROLE_KEY');
  async function rpc(name,args){const r=await fetcher(url()+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:key(),Authorization:'Bearer '+key(),'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(15000)});const v=await r.json();if(!r.ok)throw Error(v.code==='P0001'?v.message:'서버 처리에 실패했습니다. 다시 시도해주세요.');return v;}
- const rates=createRates({rpc,api,credentials});
+ const budget=createBeds24Budget({rpc,fetcher});
+ const scopedApi=(feature,priority)=>(path,headers,body,options={})=>api(path,headers,body,{...options,feature,priority});
+ const rates=createRates({rpc,api:scopedApi('rates',2),credentials});
  const translation=createTranslation({rpc,fetcher});
- const reconciliation=createBookingReconciliation({rpc,api,saveBookings});
+ const reconciliation=createBookingReconciliation({rpc,api:scopedApi('booking_reconciliation',1),saveBookings});
  const bookingIcons=createBookingIcons({rpc,api,credentials,saveBookings});
  const annotations=async(p,id,codes=[])=>{try{return selectBookingIcons(await bookingIcons.metadata(p,id),codes);}catch{return {history_warning:'객실 이력을 불러오지 못했습니다.'};}};
- const autoMessages=createAutoMessages({rpc,credentials,api,saveBookings,messages,dispatchNotice:async id=>{const r=await fetcher(url()+'/functions/v1/dispatch-briefing',{method:'POST',headers:{'Content-Type':'application/json','x-webhook-secret':env('PUSH_ADMIN_SECRET')||''},body:JSON.stringify({message_id:id}),signal:AbortSignal.timeout(20000)});return r.ok&&(await r.json()).ok===true;}});
- const pinCalendar=createPinCalendar({rpc,credentials,api,saveBookings});
- const webCheckin=createWebCheckin({rpc,credentials,api,readDocument:createDocumentReader({rpc,fetcher})});
+ const autoMessages=createAutoMessages({rpc,credentials,api:scopedApi('automatic_message',0),inventory:propertyInfo,saveBookings,messages,dispatchNotice:async id=>{const r=await fetcher(url()+'/functions/v1/dispatch-briefing',{method:'POST',headers:{'Content-Type':'application/json','x-webhook-secret':env('PUSH_ADMIN_SECRET')||''},body:JSON.stringify({message_id:id}),signal:AbortSignal.timeout(20000)});return r.ok&&(await r.json()).ok===true;}});
+ const pinCalendar=createPinCalendar({rpc,credentials,api:scopedApi('pin_calendar',1),saveBookings});
+ const webCheckin=createWebCheckin({rpc,credentials,api:scopedApi('web_checkin',0),readDocument:createDocumentReader({rpc,fetcher})});
  const internal=(action,property,data={})=>rpc('online_internal',{p_action:action,p_property:property,p_data:data});
  const pinCtl=(action,property,data={})=>rpc('pin_delivery_internal',{p_action:action,p_property:property,p_data:data});
  const tokenProperties=new Map();
  const control=(action,property,data={})=>rpc('online_sync_control',{p_action:action,p_property:property,p_data:data});
  const owner=(token,action,data={})=>rpc('online_owner',{p_token:token,p_action:action,p_data:data});
- async function api(path,headers={},body,{method=body?'POST':'GET',confirmation,pinSent=false,bookingIcon,rateWrite=false}={}){
+ async function api(path,headers={},body,{method=body?'POST':'GET',confirmation,pinSent=false,bookingIcon,rateWrite=false,feature='online',priority=1,property:requestProperty}={}){
   const ordinary=(method==='POST'&&isRateWrite(path,body,rateWrite))||(method==='POST'&&isBookingIconWrite(path,body,bookingIcon))||(pinSent&&method==='POST'&&isPinSentWrite(path,body,pinSent))||method==='GET'||(method==='POST'&&['/bookings/messages','/authentication/setup'].includes(path));
   if(!ordinary||confirmation){
    if(!UUID.test(confirmation?.accessToken||'')||typeof confirmation.password!=='string'||!confirmation.password)
@@ -49,10 +52,10 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    const verified=await rpc('verify_owner_sensitive_password',{p_access_token:confirmation.accessToken,p_password:confirmation.password});
    if(!verified?.ok)throw Error(verified?.message||'관리자 2차 비밀번호를 확인해주세요.');
   }
-  const property=tokenProperties.get(headers.token||headers.refreshToken);
-  if(property){const gate=await control('check',property);if(gate.skip){const e=Error('Beds24 요청 제한으로 동기화를 잠시 쉬고 있습니다.');e.status=429;throw e;}}
-  const r=await fetcher(BASE+path,{method,headers:{accept:'application/json','Content-Type':'application/json',...headers},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
-  if(property&&(r.status===429||(r.headers.get('x-five-min-limit-remaining')!==null&&Number(r.headers.get('x-five-min-limit-remaining'))<=0))){const reset=Number(r.headers.get('x-five-min-limit-resets-in'))||Number(r.headers.get('retry-after'))||300;await control('cooldown',property,{seconds:Math.ceil(reset)+2});}
+  const property=requestProperty||tokenProperties.get(headers.token||headers.refreshToken);
+  const init={method,headers:{accept:'application/json','Content-Type':'application/json',...headers},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)};
+  if(method==='POST'&&path==='/bookings/messages'||path==='/authentication/token')priority=0;
+  const r=property?await budget.fetch(property,path,init,{feature,priority}):await fetcher(BASE+path,init);
   let v;try{v=await r.json();}catch{throw Error('Beds24 응답을 확인하지 못했습니다.');}
   if(!r.ok||v?.success===false){const e=Error(r.status===429?'Beds24 요청 한도에 도달했습니다. 잠시 후 다시 시도해주세요.':r.status===401||r.status===403?'Beds24 연결 또는 API 권한을 확인해주세요.':'Beds24 요청에 실패했습니다. 연결 설정과 권한을 확인해주세요.');e.status=r.status;throw e;}
   return v;
@@ -65,18 +68,21 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
  async function credentials(property){
   const c=await internal('credentials',property);if(!c.secret?.refreshToken)throw Error('기본정보에서 Beds24를 먼저 연결해주세요.');
   tokenProperties.set(c.secret.refreshToken,property);if(c.secret.token)tokenProperties.set(c.secret.token,property);
-  if(!c.secret.token||c.secret.expiresAt<Date.now()+60000){const t=await api('/authentication/token',{refreshToken:c.secret.refreshToken});if(!t.token)throw Error('Beds24 연결을 다시 확인해주세요.');c.secret={...c.secret,token:t.token,expiresAt:Date.now()+Math.max(60,Number(t.expiresIn)||3600)*1000};await internal('token',property,{secret:c.secret});}tokenProperties.set(c.secret.token,property);return c;
+  if(!c.secret.token||c.secret.expiresAt<Date.now()+60000){const t=await api('/authentication/token',{refreshToken:c.secret.refreshToken});if(!t.token)throw Error('Beds24 연결을 다시 확인해주세요.');c.secret={...c.secret,token:t.token,expiresAt:Date.now()+Math.max(60,Number(t.expiresIn)||3600)*1000};await internal('token',property,{secret:c.secret});}tokenProperties.set(c.secret.token,property);c.omsProperty=property;return c;
  }
- async function saveBookings(property,c,rows){
+ async function propertyInfo(property,c,{fresh=false,feature='online',priority=1}={}){
+  if(!fresh){const cached=await control('metadata_get',property);if(cached.data?.unitsLoaded&&Number(cached.data.id)===Number(c.beds_property_id))return cached.data;}
+  const data=await api('/properties?id='+positive(c.beds_property_id)+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token},undefined,{feature,priority,property});
+  const prop=data.data?.find(p=>Number(p.id)===Number(c.beds_property_id));if(!prop)throw Error('숙소 정보를 확인하지 못했습니다.');
+  await control('metadata_set',property,{data:propertyMetadata(prop)});return fresh?prop:propertyMetadata(prop);
+ }
+ async function saveBookings(property,c,rows,request={}){
   const items=rows.map(selectBooking);
   // Booking totals use the property's configured currency, not the guest's country.
   // A missing financial permission must never turn an unknown total into zero.
   if(items.some(b=>b.price!==null)&&!Object.hasOwn(c,'bookingCurrency')){
    c.bookingCurrency=null;
-   try{await pages('/properties?id='+positive(c.beds_property_id),{token:c.secret.token},props=>{
-    const prop=props.find(p=>Number(p.id)===Number(c.beds_property_id));
-    if(typeof prop?.currency==='string'&&/^[A-Z]{3}$/.test(prop.currency))c.bookingCurrency=prop.currency;
-   });}catch{/* Keep the booking available even when currency metadata is unavailable. */}
+   try{let prop=(await control('metadata_get',property)).data;if(!prop?.currency){const v=await api('/properties?id='+positive(c.beds_property_id),{token:c.secret.token},undefined,{...request,property});prop=v.data?.find(p=>Number(p.id)===Number(c.beds_property_id));if(prop)await control('metadata_set',property,{data:{...propertyMetadata(prop),unitsLoaded:false}});}if(typeof prop?.currency==='string'&&/^[A-Z]{3}$/.test(prop.currency))c.bookingCurrency=prop.currency;}catch{/* Currency stays unknown if provider metadata is unavailable. */}
   }
   await internal('bookings',property,{items:items.map(b=>({...b,currency:b.price!==null?c.bookingCurrency||null:null}))});
   const pins=rows.filter(b=>Array.isArray(b.infoItems)&&(c.password_source||'info:LOCK_PIN').startsWith('info:')&&(!b.infoItems.some(x=>x.code===(c.password_source||'info:LOCK_PIN').slice(5))||accessCode(b,{unit:{}},c.password_source||'info:LOCK_PIN'))).map(b=>({booking_id:b.id,pin:accessCode(b,{unit:{}},c.password_source||'info:LOCK_PIN')||null}));

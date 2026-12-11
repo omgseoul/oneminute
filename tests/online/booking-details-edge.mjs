@@ -10,7 +10,7 @@ const handler=createBedsHandler({env:k=>({SUPABASE_URL:'https://fixture',SUPABAS
  if(url.endsWith('/booking_detail_cache')){if(b.p_action==='get')return Response.json(cacheEnabled?snapshot:null);if(cacheEnabled)snapshot=b.p_detail;return Response.json(b.p_detail);}
  if(url.endsWith('/booking_annotations'))return Response.json({});
  if(url.endsWith('/pin_delivery_internal'))return Response.json({ok:true,pin_delivery:{state:'unknown'}});
- if(url.endsWith('/online_sync_control'))return Response.json({skip:false});
+ if(url.endsWith('/online_sync_control'))return Response.json({skip:false,lease:'00000000-0000-0000-0000-000000000099'});
  if(url.includes('/bookings?')){assert.equal(new URL(url).searchParams.get('includeInfoItems'),'true');return Response.json({data:[{id:10,propertyId:mismatch?200:100,roomId:20,unitId,price:128000,...(empty?{}:{country2,country,apiReference:'5228222557',phone:'+82 2 1234',mobile:'+82 10 1234',email:'not-exposed@example.test',infoItems:[{code:'PINSET',id:99},{code:infoCode,text:'0473',bookingId:foreign?11:10},...(conflict?[{code:infoCode,text:'9999',bookingId:10}]:[])]})}]});}
  if(url.includes('/properties?')){if(inventoryError&&url.includes('includeUnitDetails'))return Response.json({}, {status:403});return Response.json({data:[{id:100,currency:'KRW',roomTypes:[{id:20,units:[{id:1,name:'201',name2:'0123'}]}]}]});}
  throw Error('Unexpected request '+url);

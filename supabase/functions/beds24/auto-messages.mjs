@@ -60,7 +60,7 @@ export function renderAutoMessage(template,values,problems={}){
  if(!text.trim()||text.length>4000)throw new MessageValidationError('발송 내용은 1~4,000자여야 합니다.');
  return text;
 }
-export function createAutoMessages({rpc,credentials,api,saveBookings,messages,dispatchNotice=async()=>false}){
+export function createAutoMessages({rpc,credentials,api,inventory,saveBookings,messages,dispatchNotice=async()=>false}){
  const ctl=(action,data={})=>rpc('auto_message_internal',{p_action:action,p_data:data});
  async function process(job){
   const finish=(status,error)=>ctl('finish',{id:job.id,lease:job.lease,status:job.manual_retry&&!job.automatic_retry&&status==='skipped'?'failed':status,error});
@@ -69,10 +69,10 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
    if(!job.rule?.enabled)return await finish('skipped','자동 발송 설정이 중지되었습니다.');
    const c=await credentials(job.property_id);
    stage='예약정보 조회';
-   const v=await api('/bookings?id='+job.booking_id+'&propertyId='+c.beds_property_id+'&includeInfoItems=true',{token:c.secret.token});
+   const v=await api('/bookings?id='+job.booking_id+'&propertyId='+c.beds_property_id+'&includeInfoItems=true',{token:c.secret.token},undefined,{property:job.property_id});
    if(!Array.isArray(v.data)||v.data.length===0)throw new MessageValidationError('예약정보를 조회하지 못했습니다. 예약 연동 상태를 확인해주세요.');
    if(v.data.length!==1||Number(v.data[0].id)!==Number(job.booking_id)||Number(v.data[0].propertyId)!==Number(c.beds_property_id))throw new MessageValidationError('예약의 지점이 일치하지 않습니다.');
-   const b=v.data[0];stage='예약정보 동기화';await saveBookings(job.property_id,c,[b]);
+   const b=v.data[0];stage='예약정보 동기화';await saveBookings(job.property_id,c,[b],{feature:'automatic_message',priority:0});
    if(isDirectBooking(b))return await ctl('exclude_direct',{id:job.id,lease:job.lease});
    if(!['new','confirmed'].includes(b.status))return await finish('skipped','확정·신규 예약이 아닙니다.');
    const today=new Intl.DateTimeFormat('en-CA',{timeZone:job.timezone||'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -82,8 +82,7 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
    let room='',pin='',problems={};
    if(keys.includes('객실')||keys.includes('비밀번호')||job.rule.pin_notice){
     stage='객실·비밀번호 조회';
-    const inventory=await api('/properties?id='+c.beds_property_id+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token});
-    const property=Array.isArray(inventory.data)&&inventory.data.find(p=>Number(p.id)===Number(c.beds_property_id));
+    const property=inventory?await inventory(job.property_id,c,{fresh:!(c.password_source||'info:LOCK_PIN').startsWith('info:'),feature:'automatic_message',priority:0}):(await api('/properties?id='+c.beds_property_id+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token})).data?.find(p=>Number(p.id)===Number(c.beds_property_id));
     if(!property)throw new MessageValidationError('객실·비밀번호 조회 실패: 숙소정보를 확인하지 못했습니다.');
     const assigned=property&&assignedUnit(b,property);
     room=assigned?.unit?.name||'';pin=accessCode(b,assigned,c.password_source||'info:LOCK_PIN')||'';
@@ -103,13 +102,14 @@ export function createAutoMessages({rpc,credentials,api,saveBookings,messages,di
    const ready=await ctl('prepare',{id:job.id,lease:job.lease,language,...(job.rule.pin_notice?{readiness_pin:pin}:{}),...((job.rule.pin_notice||keys.includes('비밀번호'))&&includesPin(body,pin)?{pin}:{})});if(ready?.skip)return;
    if(ready?.ok!==true)throw new MessageValidationError('최종 발송 조건을 확인하지 못해 발송하지 않았습니다.');
    attempted=true;
-   const response=await api('/bookings/messages',{token:c.secret.token},[{bookingId:job.booking_id,message:body}]);
+   const response=await api('/bookings/messages',{token:c.secret.token},[{bookingId:job.booking_id,message:body}],{property:job.property_id});
    const rows=Array.isArray(response)?response:response.data;
    if(rows?.length===1&&rows[0].success===true){
     await finish('sent');try{await messages(job.property_id,c,job.booking_id,false);}catch{}
    }else if(rows?.length&&rows.every(r=>r.success===false))await finish('failed','예약사이트에서 메시지 전송을 거절했습니다. Beds24 메시지 연동·쓰기 권한을 확인하고 해당 예약사이트에서 수동으로 확인해주세요.');
    else await finish('uncertain','발송 결과 확인 필요 · 게스트 대화를 확인해주세요.');
   }catch(e){
+   if(e.deferred&&(!attempted||e.notSent)){await rpc('beds24_defer_work',{p_kind:'message',p_property:job.property_id,p_data:{id:job.id,lease:job.lease,retry_at:e.retryAt}});return {deferred:true};}
    // Provider errors may contain tokens, PINs or message bodies: record only controlled reasons.
    const denied=e.status>=400&&e.status<500;
    const reason=e.status===401||e.status===403?'연동 인증 또는 조회 권한을 확인해주세요.':e.status===429?'Beds24 요청 한도를 초과했습니다.':e.status>=400&&e.status<=599?'Beds24 HTTP '+e.status+' 오류입니다.':'연결이 끊겼거나 응답을 확인하지 못했습니다.';

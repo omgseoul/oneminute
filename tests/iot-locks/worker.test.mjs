@@ -6,7 +6,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
  const deletion={missing:false,verified:true,error:false,malformed:false,partial:false,restored:false,foreign:false};
  const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds;
  const settings={enabled:true,days_before:1,create_time:'09:00',start_time:'15:00',end_time:'11:00',pin_strategy:'phone',pin_length:4,mappings:[{kind:'room',room_id:20,unit_id:1,lock_id:7},{kind:'common',lock_id:8}]};
- const rpc=async(name,a)=>{calls.push([name,a]);if(name==='online_sync_control')return{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
+ const rpc=async(name,a)=>{calls.push([name,a]);if(name==='online_sync_control')return a.p_action==='acquire'?{lease:id}:{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
   if(a.p_action==='deleted_booking')return deletion.verified?{...book,propertyId:deletion.foreign?99:book.propertyId,status:'cancelled',infoItems:[],oms_deleted:true}:null;
   if(a.p_action==='gate'&&a.p_data.deleted_provider&&deletion.restored)throw Error('삭제 예약 상태가 변경되어 정리를 중지합니다.');
   if(a.p_action==='api_reserve')return {clientId:'app',clientSecret:'secret'};if(a.p_action==='credentials')return {secret:{accessToken:'tt',expiresAt:now+3600000},settings};if(a.p_action==='checkpoint')current=structuredClone(a.p_data.state);if(a.p_action==='finish')finishes.push(a.p_data);return{ok:true};};

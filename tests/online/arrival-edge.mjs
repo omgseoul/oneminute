@@ -9,7 +9,7 @@ let calls=[],tasks=[],storedHash=null,results=[],models=0,denyBudget=false,wrong
 const booking={id:11,propertyId:100,roomId:10,unitId:1,arrival:day,departure:'2027-03-03',status:'confirmed',notes:'Guest said they will arrive at 6pm'};
 const handler=createArrivalHandler({env:n=>({SUPABASE_URL:'https://fixture.test',SUPABASE_SERVICE_ROLE_KEY:'fixture'})[n],waitUntil:p=>tasks.push(p),fetcher:async(url,o={})=>{const b=o.body?JSON.parse(o.body):{};calls.push({url,b,method:o.method||'GET'});
  if(url.endsWith('/rpc/online_owner'))return b.p_token===token?res({property_id:p,timezone:'Asia/Seoul'}):res({code:'P0001',message:'관리자 권한'},400);
- if(url.endsWith('/rpc/online_sync_control'))return res({});
+ if(url.endsWith('/rpc/online_sync_control'))return res({lease:'00000000-0000-0000-0000-000000000099'});
  if(url.endsWith('/rpc/online_internal')&&b.p_action==='worker_verify')return res(b.p_data.secret==='a'.repeat(64));
  if(url.endsWith('/rpc/online_internal'))return res(b.p_action==='credentials'?{beds_property_id:100,secret:{token:'fixture',refreshToken:'fixture',expiresAt:Date.now()+3600000}}:{ok:true});
  if((url.endsWith('/rpc/online_arrivals')||url.endsWith('/rpc/online_arrival_worker'))){switch(b.p_action){case 'read':return res({ok:true,items:results,status:'completed'});case 'start':return res({ok:true,id:runId,skip:false});case 'candidates':return res({items:[{booking_id:11,room_key:'unit:10:1',input_hash:storedHash}]});case 'prepare':if(denyBudget)return res({code:'P0001',message:'AI 크레딧 또는 월 사용 한도'},400);return res({ok:true});case 'finish':if(b.p_data.results?.length){storedHash=b.p_data.results[0].hash;results=b.p_data.results;}return res({ok:true});default:return res({ok:true});}}

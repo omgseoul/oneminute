@@ -168,7 +168,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     const beforeRetry=calls.length;await clickLoad('#loadHistory');
     assert.equal(historyMissing.size,0);assert.equal(await page.locator('#loadHistory').isVisible(),false);
     const imported=calls.slice(beforeRetry).filter(c=>c.action==='sync_revenue').map(c=>[c.data.from,c.data.to]);
-    assert.deepEqual(imported,[['2026-11-05','2026-11-06'],['2026-11-20','2026-11-20'],['2026-12-01','2026-12-01']]);
+    assert.deepEqual(imported,[['2026-11-05','2026-11-20'],['2026-12-01','2026-12-01']]);
     assert(!calls.slice(beforeRetry).some(c=>c.action==='rates_refresh'),'past import does not call the price calendar');
     await custom('2026-12-01','2026-12-31');const beforeMixed=calls.length;await clickLoad('#refresh');
     const refresh=calls.slice(beforeMixed).find(c=>c.action==='rates_refresh');

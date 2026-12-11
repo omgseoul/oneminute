@@ -19,6 +19,6 @@ const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('assert/strict');
  check('other',false);await tick();delayHome=true;w.document.querySelector('#refreshBookings').click();await tick();assert(release);
  check('home',false);check('other',true);await tick();assert.equal(w.document.querySelector('.booking-property').textContent,'OMG');release();await tick();assert.equal(w.document.querySelectorAll('.booking-item').length,1);assert.equal(w.document.querySelector('.booking-property').textContent,'OMG','late result from previous selection cannot replace current branch');
  check('other',false);await tick();assert.equal(w.document.querySelectorAll('.booking-item').length,0);
- check('unlinked',true);await tick();assert(!calls.some(c=>c.id==='unlinked'&&c.action==='sync_bookings'));assert.match(w.document.querySelector('#bookingFreshness').textContent,/Lazy Bear: 기본정보/);
+ check('unlinked',true);await tick();assert(!calls.some(c=>c.id==='unlinked'&&c.action==='sync_bookings'));assert.match(w.document.querySelector('#bookingFreshness').textContent,/Lazy Bear: Property 설정 → 숙소 정보/);
  w.close();console.log('Multi-property reservation rows, duplicate IDs, partial failure, empty selection, stale response exclusion and unlinked branches passed.');
 })().catch(e=>{console.error(e);process.exit(1)});

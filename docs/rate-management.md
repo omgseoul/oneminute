@@ -24,3 +24,9 @@
 `rate_control`은 service_role 전용. Edge에서 유효한 관리자 세션 및 지점의 property_settings/messages 권한을 먼저 확인한다. 클라이언트는 자격증명이나 임의 payload를 얻지 못한다. 설정 revision, 적용 전 기존값 비교, 서버 저장 미리보기의 10분 유효기간, 단일 쓰기 잠금, 응답별 성공 검사 및 재조회 일치를 사용한다. 기본가/배율 외 재고·예약 필드는 쓰기 허용하지 않는다. 부분 실패는 uncertain으로 보존하고 자동 재전송하지 않는다.
 
 검증: `node --test tests/online/rate-model.mjs`, `node tests/online/rate-database.cjs`, `node tests/online/rate-ui.cjs`. 테스트에는 가상 예약·금액만 사용하며 실제 요금 변경은 하지 않는다.
+
+## 2026-12-11 screen organization
+
+The shared month/week/custom range controls now feed four independent tabs: 예약률, 요금 설정, 자동 배율, 변경 이력. Occupancy opens first, with coverage as supporting text, a dated interactive chart, folded calculation notes, and a collapsed daily heatmap. The price tab shows Daily Price 1 and multipliers; historic occupancy is never substituted for a price. Historical price estimation remains disabled. Tab switches and heatmap expansion use cached data and do not import Beds24 data.
+
+Revenue filters persist in localStorage under `oms-revenue-filters:<ownerId>` (fallback: employee/property ID). Property access is revalidated against the latest permitted list before restoring selection. Period mode, anchor, span, custom dates, booking basis, status, channel and custom aggregation are restored across navigation; tokens and booking data are never stored in this preference.

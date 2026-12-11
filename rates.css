@@ -30,3 +30,25 @@
 .history-warning{padding:9px 11px;margin-top:10px;background:#fff8eb;border-radius:10px}.history-warning .note{margin:0 0 5px}.occupancy-dates>summary{display:flex;justify-content:space-between;align-items:center;list-style:none;cursor:pointer;font-size:14px;font-weight:700}.occupancy-dates>summary small{display:block;font-size:11px;font-weight:400;color:#8291a2;margin-top:3px}.fold-chevron{font-size:20px;color:#8291a2}.occupancy-dates[open] .fold-chevron{transform:rotate(180deg)}
 .occupancy-scale{display:flex;align-items:center;gap:6px;font-size:10px;color:#8291a2;margin:14px 0 8px}.occupancy-scale i{height:7px;width:60px;border-radius:3px;background:linear-gradient(90deg,#f2f7fd,#306fb6)}.occupancy-scale small{margin-left:auto}.occupancy-grid{border:0;padding:0;border-radius:0}.occupancy-grid .day-cell{min-height:70px;gap:4px}.occupancy-grid .day-cell small{white-space:nowrap;font-size:9px}.occupancy-grid .tone-0{background:#f2f7fd}.occupancy-grid .tone-1{background:#e4effb}.occupancy-grid .tone-2{background:#c6def8}.occupancy-grid .tone-3{background:#8bb9eb}.occupancy-grid .tone-4{background:#306fb6;color:white}.occupancy-grid .tone-4 small{color:#e5effb}.price-grid .day-cell{min-height:78px}.chart-key{font-size:10px}.calendar-heading{margin-top:8px}.calendar-heading .note{margin:5px 0 0}
 @media(min-width:700px){.occupancy-grid .day-cell{min-height:90px;padding:10px}}@media(max-width:360px){.rate-tabs button{font-size:12px}.occupancy-grid .day-cell{min-height:64px}.occupancy-grid .day-cell small{font-size:8px}}
+
+/* Room comparison uses the same compact picker as the online branch filters. */
+#occupancyRooms{flex:1;min-width:0}
+#occupancyRooms .property-picker-button{width:100%;max-width:none;height:40px;justify-content:space-between;font-size:13px;font-weight:600;padding:0 12px;box-shadow:none}
+#occupancyRooms .property-picker-option{margin:0;font-weight:600}
+#occupancyRooms .property-picker-option input{padding:0}
+#occupancyRooms .property-picker-panel{left:0;right:auto;width:min(300px,calc(100vw - 64px))}
+.chart-series{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.chart-series button{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:6px 9px;border:1px solid #dce6f2;background:#f7faff;border-radius:9px;box-shadow:none;font-size:11px;font-weight:600;color:#34506c}
+.chart-series button span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart-series i,.chart-readout-values i{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.chart-multi-readout{display:block;padding:9px 0}
+.chart-readout-date{font-size:12px;font-weight:600;margin-bottom:7px}
+.chart-readout-date small{font-weight:400}
+.chart-readout-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.chart-readout-values>div{min-width:0;padding:8px;background:#f6f9fd;border-radius:9px}
+.chart-readout-values>div>span{display:flex;align-items:center;gap:5px;font-size:11px;overflow-wrap:anywhere}
+.chart-readout-values strong{display:block;margin-top:4px;font-size:19px}
+.chart-readout-values small{line-height:1.5}
+.chart-readout-values>div:only-child{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px}
+.chart-readout-values>div:only-child small{grid-column:1/-1}
+.chart-readout-values>div:only-child strong{margin:0}

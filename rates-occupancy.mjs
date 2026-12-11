@@ -8,7 +8,7 @@ export function occupancySeries(rooms,rows,dayList,choices=['total']){
  return ['total',...rooms.map(r=>String(r.id))].filter(key=>chosen.has(key)).flatMap(key=>{
   const room=rooms.find(r=>String(r.id)===key);if(key!=='total'&&!room)return [];
   const selected=key==='total'?ids:[Number(room.id)];
-  return [{key,label:key==='total'?'전체 합계':room.name,days:dayList.map(date=>{
+  return [{key,label:key==='total'?'All':room.name,days:dayList.map(date=>{
    const group=selected.map(id=>byDay.get(date)?.get(id)).filter(Boolean);
    return {date,rows:group,occupancy:selected.length&&group.length===selected.length?occupancy(group):null};
   })}];

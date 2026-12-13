@@ -43,7 +43,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
         for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)for(const room of [1,2]){
           const date=new Date(n).toISOString().slice(0,10),day=new Date(n).getUTCDate();
           if(empty||(date>='2026-12-01'&&date<='2026-12-10'))continue;
-          days.push({date,room_id:room,booked:[24,31].includes(day)?8:(day%5)+(room===1?1:3),available:[24,31].includes(day)?0:4,multiplier:date.endsWith('24')?200:100,prices:{price1:room===1?80000:120000},updated_at:'2026-12-11T03:00:00Z'});
+          days.push({date,room_id:room,booked:[24,31].includes(day)?8:(day%5)+(room===1?1:3),available:[24,31].includes(day)?0:4,multiplier:date.endsWith('24')?200:date.endsWith('25')?(room===1?110.00000000000001:110):100,prices:{price1:room===1?80000:120000},updated_at:'2026-12-11T03:00:00Z'});
         }
         return route.fulfill({json:{ok:true,config,revision:0,currency:'KRW',rooms:[{id:1,name:'스탠다드 더블'},{id:2,name:'패밀리 트리플'}],days,history:[],comparisons:[]}});
       }
@@ -71,6 +71,14 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.equal(await page.locator('#compare option').first().textContent(),'시점 비교 없음');
     assert(!await page.locator('#chartNote').isVisible(),'basis guidance starts folded');
     const beforeTab=calls.length;await page.locator('[data-tab=calendar]').click();assert(await page.locator('#rateCalendar').isVisible());assert(!await page.locator('#chart').isVisible());
+    assert.equal(await page.locator('#rateCalendar [data-day="2026-12-25"] small').innerText(),'110%');
+    for(const width of [320,360,390,412,768]){
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'price calendar overflow at '+width);
+      assert(await page.locator('#rateCalendar .day-cell').evaluateAll(cells=>cells.every(c=>c.scrollWidth<=c.clientWidth+1)),'calendar content overflow at '+width);
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#rateCalendar').screenshot({path:'/tmp/oms-price-calendar-fit.png'});
     await page.locator('[data-tab=occupancy]').click();assert.equal(calls.length,beforeTab,'tab changes use cached data');
 
     assert.deepEqual(await page.locator('[data-range]').allTextContents(),['월간','주간','기간']);

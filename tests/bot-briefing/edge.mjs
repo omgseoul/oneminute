@@ -20,3 +20,11 @@ function fixture(mode='ok'){
 }
 for(const mode of ['ok','bad','timeout','rate'])test('worker accounting '+mode,async()=>{const f=fixture(mode);const r=await f.handle(new Request('https://fixture/functions/v1/bot-briefing/worker',{method:'POST',headers:{'x-worker-secret':'x'.repeat(64)}}));assert.equal(r.status,202);await Promise.all(f.pending);const end=f.calls.find(x=>x.b.p_action==='finish').b.p_data;assert.equal(end.estimated,mode==='timeout');if(mode==='ok'){assert.equal(end.error,null);assert.equal(end.input_tokens,1000);}else assert.ok(end.error);assert.equal(f.calls.filter(x=>x.url==='https://api.openai.com/v1/responses').length,1);});
 test('unauthorized worker never claims data',async()=>{const f=fixture();const r=await f.handle(new Request('https://fixture/functions/v1/bot-briefing/worker',{method:'POST',headers:{'x-worker-secret':'bad'}}));assert.equal(r.status,401);assert.equal(f.calls.length,0);});
+test('foreign summaries are rejected while source quotes and names remain valid',()=>{
+ for(const text of ['同住客被反锁在房间外，手机也留在房内。','Guest cannot enter the room.','문제: 同住客被反锁在房间外，手机也留在房内。']){
+  assert.throws(()=>validateResult({issues:[{...issue,issue:text}]},job),/non_korean_result/);
+  assert.throws(()=>validateResult({issues:[{...issue,action:text}]},job),/non_korean_result/);
+ }
+ assert.match(buildRequest(job).input[0].content,/Every issue and action MUST be written in Korean/);
+ assert.match(validateResult({issues:[issue]},job).summary,/Hwei Yen Ho/);
+});

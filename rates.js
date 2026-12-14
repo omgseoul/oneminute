@@ -62,15 +62,33 @@ function mergeHistory(value,past){
   }
   return {...value,days:[...byDay.values()],past};
 }
-async function load(reset=false){
+async function load(reset=false,autoLoad=true){
   const requested=range();dates(requested.from,requested.to);
-  const [value,past]=await Promise.all([api('get',requested),pastHistory(requested)]);
+  message('선택한 기간의 자료를 불러오는 중…');
+  let [value,past]=await Promise.all([api('get',requested),pastHistory(requested)]),warning='';
+  if(autoLoad){
+    try{
+      // A saved row with no price is genuinely unset; only absent rows need fetching.
+      const saved=new Set(value.days.map(d=>d.date+':'+d.room_id));
+      const missing=dates(requested.from,requested.to).filter(date=>date>=today()&&(!value.rooms.length||value.rooms.some(r=>!saved.has(date+':'+r.id))));
+      if(missing.length){
+        message('Beds24에서 선택한 기간의 예약·요금을 불러오는 중…');
+        await api('refresh',{from:missing[0],to:missing.at(-1)});
+        value=await api('get',requested);
+      }
+      if(past&&(past.missing_capacity||past.missing_dates?.length)){
+        await fillHistory(requested);
+        [value,past]=await Promise.all([api('get',requested),pastHistory(requested)]);
+      }
+    }catch(e){warning=e.message||'자료를 불러오지 못했습니다. 잠시 후 다시 조회해주세요.';}
+  }
+
   state=mergeHistory(value,past);loadedRange={...requested,mode:rangeMode};
   if(rangeAnchor<requested.from||rangeAnchor>requested.to)rangeAnchor=requested.from;
   if(reset||!dirty){config={...defaultConfig(),...state.config};renderConfig();dirty=false;}
   const old=$('room').value;$('room').innerHTML='<option value="">전체 객실</option>'+state.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
   if(state.rooms.some(r=>String(r.id)===old))$('room').value=old;
-  mountOccupancyPicker();render();advisorUI?.render();message(state.rooms.length?'':'Beds24 새로고침을 눌러 객실 정보를 불러오세요.');
+  mountOccupancyPicker();render();advisorUI?.render();message(warning||(!state.rooms.length?'연결된 객실 정보를 확인할 수 없습니다. 숙소 정보에서 Beds24 연결을 확인해주세요.':''),!!warning);
 }
 async function fillHistory(period){
   let past=await pastHistory(period);if(!past)return 0;
@@ -102,8 +120,8 @@ async function refreshRange(historyOnly=false){
     if(!historyOnly&&period.to>=today()){
       message('Beds24에서 예약·요금을 불러옵니다…');await api('refresh',{from:period.from<today()?today():period.from,to:period.to});
     }
-  }catch(e){await load().catch(()=>{});throw e;}
-  await load();message(period.to<today()||historyOnly?(count?'과거 예약률을 불러왔습니다.':'저장된 예약으로 과거 예약률을 확인했습니다.'):'예약·요금 갱신 완료');
+  }catch(e){await load(false,false).catch(()=>{});throw e;}
+  await load(false,false);message(period.to<today()||historyOnly?(count?'과거 예약률을 불러왔습니다.':'저장된 예약으로 과거 예약률을 확인했습니다.'):'예약·요금 갱신 완료');
 }
 function viewRows(){return (state?.days||[]).filter(r=>selected().includes(r.room_id));}
 function daily(ids=selected()){const rows=(state?.days||[]).filter(r=>ids.includes(r.room_id)),period=loadedRange||range();return dates(period.from,period.to).map(date=>{const group=rows.filter(r=>r.date===date),complete=group.length===ids.length&&ids.length>0;return {date,rows:group,occupancy:complete?occupancy(group):null};});}
@@ -184,7 +202,7 @@ function calendar(days,metric){
  host.innerHTML='<div class="month-grid '+(isOccupancy?'occupancy-grid':'price-grid')+'">'+(loadedRange?.mode==='week'?['월','화','수','목','금','토','일']:['일','월','화','수','목','금','토']).map(d=>'<span class="weekday-title">'+d+'</span>').join('')+'<span></span>'.repeat(loadedRange?.mode==='week'?0:new Date(days[0].date).getUTCDay())+days.map(d=>{
   const past=d.date<today(),season=config.seasons.find(s=>s.from<=d.date&&s.to>=d.date),values=priceValues([d]),known=d.occupancy!=null,missing=isOccupancy?!known:!values.length;
   const multipliers=[...new Set(d.rows.map(r=>multiplierText(r.multiplier??100)))],tone=known?'tone-'+Math.min(4,Math.floor(d.occupancy/25)):'';
-  return `<button class="day-cell ${isOccupancy?tone:season?'protected':''} ${missing?'missing':''}" data-day="${d.date}" aria-label="${d.date} ${isOccupancy?'예약률':'요금'} 상세"><b>${loadedRange?.mode==='week'?shortDate(d.date):Number(d.date.slice(-2))}</b><strong>${isOccupancy?(known?Math.round(d.occupancy)+'%':'—'):(values.length?short(Math.min(...values))+(Math.max(...values)!==Math.min(...values)?'~':''):'—')}</strong><small>${isOccupancy?(known?d.rows.reduce((n,r)=>n+r.booked,0)+'/'+d.rows.reduce((n,r)=>n+(r.capacity??r.booked+Math.max(0,r.available??0)),0)+'실':'미확인'):(past?'과거':values.length?(multipliers.length===1?multipliers[0]+'%':'배율 혼합'):'미설정')}</small></button>`;
+  return `<button class="day-cell ${isOccupancy?tone:season?'protected':''} ${missing?'missing':''}" data-day="${d.date}" aria-label="${d.date} ${isOccupancy?'예약률':'요금'} 상세"><b>${loadedRange?.mode==='week'?shortDate(d.date):Number(d.date.slice(-2))}</b><strong>${isOccupancy?(known?Math.round(d.occupancy)+'%':'—'):(values.length?short(Math.min(...values))+(Math.max(...values)!==Math.min(...values)?'~':''):'—')}</strong><small>${isOccupancy?(known?d.rows.reduce((n,r)=>n+r.booked,0)+'/'+d.rows.reduce((n,r)=>n+(r.capacity??r.booked+Math.max(0,r.available??0)),0)+'실':'미확인'):(past?'과거':values.length?(multipliers.length===1?multipliers[0]+'%':'배율 혼합'):d.rows.length===selected().length&&d.rows.length?'미설정':'미조회')}</small></button>`;
  }).join('')+'</div>';
 }
 function history(){const labels={preview:'미적용',sending:'반영 중',applied:'반영 확인',failed:'실패',uncertain:'확인 필요',conflict:'외부 변경'},kinds={ai:'AI 요금 제안',base:'기본 요금',rules:'배율 조정',restore:'이전 요금 복원',sync_error:'자료 갱신 실패'};$('rateHistory').innerHTML=state.history.length?state.history.map(h=>`<details class="history-entry"><summary><span>${kinds[h.kind]||'요금 변경'} · ${h.detail.count||0}개<small>${new Date(h.created_at).toLocaleString('ko-KR')}</small></span><span>${h.kind==='sync_error'?'갱신 실패':labels[h.status]||h.status} ⌄</span></summary><p>${esc(h.detail.from||'')} ${h.detail.to?'~ '+esc(h.detail.to):''}</p>${h.error||h.detail.message?'<p>'+esc(h.error||h.detail.message)+'</p>':''}${sample(h.detail.sample||[])}${h.status==='applied'?`<button data-restore="${h.id}">변경 전 값으로 복원</button>`:''}${['uncertain','sending'].includes(h.status)?`<button data-verify="${h.id}">Beds24 반영 확인</button>`:''}</details>`).join(''):'<div class="empty-rate">아직 요금 변경 이력이 없습니다.</div>';}

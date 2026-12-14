@@ -49,7 +49,38 @@
       eventExpanded = !eventExpanded;
       render();
     };
-    let order = [];
+    let order = [], positions = [], dragging = null;
+    const list = byId('homeSectionList');
+    const rows = new Map([...list.querySelectorAll('[data-section-row]')].map(row=>[row.dataset.sectionRow,row]));
+    function move(key,index) {
+      const from=positions.indexOf(key);if(from===index||index<0||index>=positions.length)return;
+      positions.splice(from,1);positions.splice(index,0,key);
+      order=positions.filter(k=>order.includes(k));render();
+    }
+    list.addEventListener('keydown',event=>{
+      const handle=event.target.closest('[data-drag]');if(!handle||!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();move(handle.dataset.drag,positions.indexOf(handle.dataset.drag)+(event.key==='ArrowUp'?-1:1));handle.focus();
+    });
+    list.addEventListener('pointerdown',event=>{
+      const handle=event.target.closest('[data-drag]');if(!handle||event.button!==0||handle.disabled)return;
+      event.preventDefault();handle.focus();dragging={key:handle.dataset.drag,id:event.pointerId,before:[...positions]};
+      list.setPointerCapture(event.pointerId);rows.get(dragging.key).classList.add('dragging');
+    });
+    list.addEventListener('pointermove',event=>{
+      if(!dragging||event.pointerId!==dragging.id)return;
+      const target=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-section-row]');
+      if(target&&list.contains(target))move(dragging.key,positions.indexOf(target.dataset.sectionRow));
+    });
+    const finishDrag=event=>{
+      if(!dragging||event.pointerId!==dragging.id)return;
+      const drag=dragging;dragging=null;
+      if(event.type==='pointercancel'){positions=drag.before;order=positions.filter(k=>order.includes(k));render();}
+      rows.get(drag.key).classList.remove('dragging');
+      if(list.hasPointerCapture(event.pointerId))list.releasePointerCapture(event.pointerId);
+      rows.get(drag.key).querySelector('[data-drag]').focus();
+    };
+    list.addEventListener('pointerup',finishDrag);list.addEventListener('pointercancel',finishDrag);
+
     for (const [key, label] of Object.entries(categoryLabels)) {
       const field = document.createElement('label');
       const input = document.createElement('input');
@@ -62,8 +93,10 @@
       for (const input of sectionFields) {
         const index = order.indexOf(input.value);
         input.checked = index >= 0;
-        input.closest('label').querySelector('output').textContent = index < 0 ? '' : String(index + 1);
+        const row=rows.get(input.value);row.querySelector('output').textContent=index<0?'숨김':(index+1)+'번째';row.classList.toggle('is-hidden',index<0);
+        if(input.value==='menu')input.disabled=true;
       }
+      for(const key of positions)list.append(rows.get(key));
       eventToggle.disabled = !order.includes('events');
       if (eventToggle.disabled) eventExpanded = false;
       categoryFields.hidden = !eventExpanded;
@@ -72,11 +105,13 @@
     }
     for (const input of sectionFields) input.onchange = () => {
       order = order.filter(key => key !== input.value);
-      if (input.checked) order.push(input.value);
+      if (input.checked||input.value==='menu') order.push(input.value);
+      order=positions.filter(k=>order.includes(k));
       render();
     };
     const data = await request(session);
     order = layoutOrder(data);
+    positions=[...order,...sectionFields.map(f=>f.value).filter(k=>!order.includes(k))];
     for (const input of categoryFields.querySelectorAll('input')) input.checked = data.categories.includes(input.value);
     render();
     form.hidden = false;

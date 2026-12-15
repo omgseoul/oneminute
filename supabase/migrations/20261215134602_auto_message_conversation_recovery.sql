@@ -58,6 +58,7 @@ begin
  if act<>'get' then
   if not exists(select 1 from omg_private.auto_message_followups where delivery_id=(data->>'delivery_id')::uuid and property_id=prop and booking_id=bid and pin_notice) then raise exception '이 예약의 비밀번호 안내 실패 기록이 아닙니다.';end if;
   result:=omg_private.auto_message_resolve((data->>'delivery_id')::uuid,(data->>'retry_count')::integer,act,a->>'key');
+  if result->>'queued'='false' then raise exception '%',coalesce(result->>'message','재전송을 접수하지 못했습니다.');end if;
  end if;
  select coalesce(jsonb_agg(to_jsonb(x) order by x.updated_at desc),'[]') into rows from (
   select f.delivery_id,d.retry_count,f.status followup,d.status,d.title,f.updated_at,f.resolved_at,f.actor,

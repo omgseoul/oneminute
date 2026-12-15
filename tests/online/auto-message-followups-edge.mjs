@@ -49,4 +49,4 @@ assert.equal((await act('external')).body.status,'external');await Promise.all(w
 assert.equal(followupCalls.at(-1).p_data.pin,undefined,'acknowledgement never invents or accepts a PIN');
 assert.equal(providerCalls.length,0,'acknowledgement works while provider/PIN is unavailable');
 assert(!providerCalls.some(x=>x.includes('/bookings/messages')),'manual acknowledgement never sends a message');
-console.log('Follow-up Edge: staff/owner service auth, planned without API calls, server-only PIN evidence and no guest send passed');
+console.log('Follow-up Edge: staff/owner service auth, planned without API calls, no-PIN acknowledgement without provider access and no guest send passed');

@@ -12,7 +12,7 @@
    const items=state?.message_recovery?.items||[];
    return items.map(item=>{
     const open=['open','planned'].includes(item.followup),queued=['waiting','preparing'].includes(item.status),sending=item.status==='sending';
-    const status=!open?({external:'직접 전달 완료 · 자동 재발송 중지',ignored:'이번 안내 생략 · 자동 재발송 중지',sent:'비밀번호 안내 발송 완료'}[item.followup]||'처리 완료'):item.followup==='planned'?'직접 보낼 예정 · 자동 재발송 중지':sending?'발송 요청 중 · 결과 확인 중':queued?'재시도 준비 중 · 미해결 시 30분마다 재시도':item.status==='uncertain'?'발송 여부 확인 필요 · 자동 재발송 보류':item.auto_retry?'미해결 · 30분마다 자동 재시도':'자동 재시도 중지 · 발송 조건 확인 필요';
+    const status=!open?({external:'직접 전달 완료 · 자동 재발송 중지',ignored:'이번 안내 생략 · 자동 재발송 중지',sent:'비밀번호 안내 발송 완료'}[item.followup]||'처리 완료'):sending?'발송 요청 중 · 결과 확인 중':queued?'재시도 준비 중':item.followup==='planned'?'직접 보낼 예정 · 자동 재발송 중지':item.status==='uncertain'?'발송 여부 확인 필요 · 자동 재발송 보류':item.auto_retry?'미해결 · 30분마다 자동 재시도':'자동 재시도 중지 · 발송 조건 확인 필요';
     if(!open)return `<div class="booking-recovery-complete" role="status">✓ ${esc(status)}</div>`;
     return `<section class="booking-recovery" aria-label="비밀번호 안내 실패 처리"><strong class="booking-recovery-title">ⓘ 비밀번호 안내 발송 실패</strong><small>${esc(status)}</small>${items.length>1?`<small>${esc(item.title)}</small>`:''}<div class="booking-recovery-actions">${[['external','직접 전달 완료'],['planned','직접 보낼 예정'],['retry','다시 시도'],['ignored','이번 안내 생략']].map(([action,label])=>`<button type="button" data-recovery="${action}" data-delivery="${esc(item.delivery_id)}" ${busy||sending||action==='retry'&&!item.can_retry?'disabled':''}>${label}</button>`).join('')}</div></section>`;
    }).join('');

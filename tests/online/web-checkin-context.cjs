@@ -21,5 +21,17 @@ const read=f=>fs.readFileSync(f,'utf8'),tick=()=>new Promise(r=>setImmediate(r))
  const before=calls.length;session={...session,accessToken:'different'};await assert.rejects(()=>w.WebCheckinSettings.save(),/로그인 지점/);assert.equal(calls.length,before);d.window.close();
  // The parent link captures the selected branch synchronously, before its data load.
  const owner=read('owner-settings.html'),fragment=owner.match(/function updateGuestSettingsLink\(\)\{.*?\}\n/)[0];const parent=new JSDOM('<a id="guestQrSettingsLink"><div><h2></h2><p></p></div></a><a id="iotSettingsLink"></a>',{url:'https://fixture.test/owner-settings.html',runScripts:'outside-only'});parent.window.document.body.className='card';parent.window.eval('var selectedPropertyId="omg",ownPropertyId="one";'+fragment+'updateGuestSettingsLink();');assert(parent.window.document.querySelector('a').href.endsWith('?property_id=omg'));assert(parent.window.document.getElementById('iotSettingsLink').href.endsWith('?property_id=omg'));parent.window.eval('selectedPropertyId="one";updateGuestSettingsLink();');assert(parent.window.document.getElementById('iotSettingsLink').href.endsWith('?property_id=one'));parent.window.close();
+ // Display-only choices persist per property even with no recent diagnostic sample.
+ const prefsDom=new JSDOM(read('guest-support-settings.html'),{url:'https://fixture.test',runScripts:'outside-only'}),pw=prefsDom.window;
+ const prefs=new Map(['omg','seoul','lazy'].map(property_id=>[property_id,{ok:true,property_id,connected:true,enabled:property_id!=='lazy',source:property_id==='lazy'?'':'info:LOCK_PIN',code_suffix:'',release_time:'15:00',end_time:'11:00',probe:{sources:[]},tested_at:'2026-12-08T00:00:00Z'}]));
+ pw.OMG_SUPABASE={url:'https://fixture.test',publishableKey:'test'};pw.AbortSignal.timeout=()=>undefined;
+ pw.fetch=async(_,options)=>{const b=JSON.parse(options.body),prop=b.data.property_id;if(b.action==='web_checkin_save')prefs.set(prop,{...prefs.get(prop),...b.data});return{ok:true,json:async()=>({...prefs.get(prop)})};};pw.eval(read('web-checkin-settings.js'));
+ for(const [prop,symbol] of [['omg','#'],['seoul','*'],['lazy','#']]){
+  await pw.WebCheckinSettings.mount('test',prop,prop);
+  if(prop!=='lazy')assert(pw.document.getElementById('webCheckinSource').textContent.includes('사용 중'));
+  pw.document.querySelector('[name=webCheckinSuffix][value="'+symbol+'"]').click();await pw.WebCheckinSettings.save();
+ }
+ for(const [prop,symbol] of [['omg','#'],['seoul','*'],['lazy','#']]){await pw.WebCheckinSettings.mount('test',prop,prop);assert.equal(pw.document.getElementById('webCheckinCodeExample').textContent,'1234'+symbol);assert(pw.document.querySelector('[name=webCheckinSuffix][value="'+symbol+'"]').checked);}
+ assert.equal(prefs.get('lazy').enabled,false);prefsDom.window.close();
  console.log('PASS selected branch: link → settings/probe/save/preview, shared QR isolation, account change reload, late response rejection and source reset');
 })().catch(e=>{console.error(e);process.exitCode=1;});

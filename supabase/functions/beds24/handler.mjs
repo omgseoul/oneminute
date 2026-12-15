@@ -198,19 +198,9 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    if(!UUID.test(b.access_token||''))return reply({ok:false,message:'관리자 로그인이 필요합니다.'},401);
    if(b.action==='auto_message_followup'){
     const input={delivery_id:d.delivery_id,retry_count:d.retry_count,action:d.action};
-    const f=await rpc('auto_message_followup',{p_token:b.access_token,p_data:{...input,action:'state'}});
-    if(d.action==='external'&&f.pin_notice&&['open','planned'].includes(f.status)){
-     const c=await credentials(f.property_id),id=positive(f.booking_id);
-     const live=await api('/bookings?id='+id+'&propertyId='+c.beds_property_id+'&includeInfoItems=true',{token:c.secret.token});
-     const lb=live.data?.length===1&&live.data[0];if(!lb||Number(lb.id)!==id||Number(lb.propertyId)!==Number(c.beds_property_id))throw Error('예약정보를 확인하지 못했습니다.');
-     const inv=await api('/properties?id='+c.beds_property_id+'&includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token});
-     const prop=inv.data?.find(x=>Number(x.id)===Number(c.beds_property_id));
-     input.pin=accessCode(lb,prop&&assignedUnit(lb,prop),c.password_source||'info:LOCK_PIN');
-     if(!input.pin)throw Error('현재 비밀번호를 확인할 수 없습니다. 예약정보에서 전달한 번호를 확인해주세요.');
-     await saveBookings(f.property_id,c,[lb]);
-    }
+    // An explicit operator acknowledgement works even while the gateway/PIN is unavailable.
+    // The RPC scopes and records it; no provider read, PIN invention or guest send is needed.
     const result=await rpc('auto_message_followup',{p_token:b.access_token,p_data:input});
-    if(result.status==='external')waitUntil(pinCalendar.drain());
     if(result.queued)waitUntil(autoMessages.drain());return reply(result);
    }
    if(b.action==='auto_message_booking_template'){

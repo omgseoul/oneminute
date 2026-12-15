@@ -4,12 +4,12 @@ export function isBookingIconWrite(path,body,scope){
  if(path!=='/bookings'||!scope||!Array.isArray(body)||body.length!==1)return false;
  const row=body[0];if(Object.keys(row).sort().join(',')!=='id,infoItems'||row.id!==scope.bookingId||!Number.isSafeInteger(row.id)||row.id<=0||!Array.isArray(row.infoItems)||!row.infoItems.length)return false;
  return row.infoItems.every(x=>Object.keys(x).sort().join(',')==='code,text'
-  ?x.code===scope.code&&/^[A-Z0-9_]{1,20}$/.test(x.code)&&(!/PIN/.test(x.code)||x.code==='PINSET')&&x.text==='OMS 아이콘 설정'
+  ?x.code===scope.code&&/^[A-Z0-9_]{1,20}$/.test(x.code)&&(!/PIN/.test(x.code)||['PINSET','PINSENT'].includes(x.code))&&x.text==='OMS 아이콘 설정'
   :Object.keys(x).join(',')==='id'&&Number.isSafeInteger(x.id)&&x.id>0&&scope.removeIds?.includes(x.id));
 }
 export function bookingIconCodes(booking,source='info:LOCK_PIN'){
  const blocked=source.replace(/^info:/,'');
- return [...new Set((booking.infoItems||[]).filter(x=>(!x.bookingId||Number(x.bookingId)===Number(booking.id))&&typeof x.code==='string'&&/^[A-Z0-9_]{1,20}$/.test(x.code)&&x.code!==blocked&&(!/PIN/.test(x.code)||x.code==='PINSET')).map(x=>x.code))];
+ return [...new Set((booking.infoItems||[]).filter(x=>(!x.bookingId||Number(x.bookingId)===Number(booking.id))&&typeof x.code==='string'&&/^[A-Z0-9_]{1,20}$/.test(x.code)&&x.code!==blocked&&(!/PIN/.test(x.code)||['PINSET','PINSENT'].includes(x.code))).map(x=>x.code))];
 }
 export function selectBookingIcons(meta,codes=[]){return {...meta,selected:codes.filter(code=>meta.icon_presets?.some(x=>x.code===code))};}
 export function parseIconPresets(text){
@@ -17,13 +17,13 @@ export function parseIconPresets(text){
  const seen=new Set(),result=[];
  for(const line of text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)){
   const m=line.match(/^([A-Z0-9_]{1,20})\s+I-([a-z0-9-]{1,60})(?:\s*\|(.{0,100}))?$/);
-  if(!m||seen.has(m[1])||(/PIN/.test(m[1])&&m[1]!=='PINSET'))throw Error('CODE I-icon 형식의 아이콘 목록을 입력해주세요. 중복 코드와 비밀번호 데이터 코드는 사용할 수 없습니다.');
+  if(!m||seen.has(m[1])||(/PIN/.test(m[1])&&!['PINSET','PINSENT'].includes(m[1])))throw Error('CODE I-icon 형식의 아이콘 목록을 입력해주세요. 중복 코드와 비밀번호 데이터 코드는 사용할 수 없습니다.');
   seen.add(m[1]);result.push({code:m[1],icon:m[2],label:m[3]?.trim()||m[1]});
  }
  if(result.length>100)throw Error('아이콘은 최대 100개입니다.');return result;
 }
 export function createBookingIcons({api,credentials,rpc,saveBookings}){
- const defaults=[{code:'CHECKIN',icon:'sign-in-alt',label:'체크인'},{code:'CHECKOUT',icon:'sign-out-alt',label:'체크아웃'},{code:'UPGRADE',icon:'arrow-up',label:'업그레이드'},{code:'PINSET',icon:'key',label:'비밀번호 설정'},{code:'MIDCLEAN',icon:'broom',label:'중간청소'}];
+ const defaults=[{code:'CHECKIN',icon:'sign-in-alt',label:'체크인'},{code:'CHECKOUT',icon:'sign-out-alt',label:'체크아웃'},{code:'UPGRADE',icon:'arrow-up',label:'업그레이드'},{code:'PINSET',icon:'key',label:'기존 비밀번호 표시'},{code:'PINSENT',icon:'key',label:'비밀번호 안내 발송 완료'},{code:'MIDCLEAN',icon:'broom',label:'중간청소'}];
  const metadata=async(property,id,presets=null)=>{
   const meta=await rpc('booking_annotations',{p_property:property,p_booking:id,p_presets:presets});
   const fallback=!meta.icon_presets?.length;

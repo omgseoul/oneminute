@@ -7,6 +7,7 @@ module.exports=async({db,p1,p2,t1,t2,id})=>{
  const overnight=fs.readFileSync('supabase/setup/web_checkin_overnight_choice.sql','utf8');await db.exec(overnight);await db.exec(overnight);
  const context=fs.readFileSync('supabase/setup/web_checkin_property_context.sql','utf8');await db.exec(context);await db.exec(context);
  const suffixSql=fs.readFileSync('supabase/setup/web_checkin_code_suffix.sql','utf8');await db.exec(suffixSql);await db.exec(suffixSql);
+ const preferences=fs.readFileSync('supabase/setup/web_checkin_display_preferences.sql','utf8');await db.exec(preferences);await db.exec(preferences);
  const q=async(s,a=[])=>(await db.query(s,a)).rows,admin=async(t,a='read',d={})=>(await q('select public.web_checkin_admin($1,$2,$3) v',[t,a,d]))[0].v;
  for(const action of ['read','probe','save','record_probe'])await assert.rejects(()=>admin(t1,action,{property_id:p2,enabled:false}),/관리 권한/);
  assert.equal((await admin(t1,'read',{property_id:p1})).property_id,p1);
@@ -28,6 +29,17 @@ module.exports=async({db,p1,p2,t1,t2,id})=>{
  await assert.rejects(()=>admin(id(888888)),/관리자/);await assert.rejects(()=>admin(t1,'save',{enabled:true,source:'info:PIN'}),/연동 확인/);
  await admin(t1,'record_probe',{day:cfg.day,bookings:2,assigned:2,sources:[{source:'info:PIN',count:2}]});
  await admin(t1,'save',{enabled:true,source:'info:PIN',release_time:'00:00'});assert.equal((await admin(t2)).enabled,false,'other property is isolated');
+ // Existing active sources remain editable after the daily probe expires or is empty.
+ await q("update omg_private.web_checkin_settings set tested_at=now()-interval '7 days',probe='{\"sources\":[]}' where property_id=$1",[p1]);
+ for(const code_suffix of ['*','#']){
+  await admin(t1,'save',{enabled:true,source:'info:PIN',release_time:'00:00',code_suffix});
+  assert.equal((await admin(t1)).code_suffix,code_suffix);assert.equal((await admin(t2)).code_suffix,'');
+ }
+ await assert.rejects(()=>admin(t1,'save',{enabled:true,source:'info:OTHER',code_suffix:'#'}),/연동 확인/);
+ await admin(t1,'save',{enabled:false,source:'info:PIN',code_suffix:'#'});
+ await assert.rejects(()=>admin(t1,'save',{enabled:true,source:'info:PIN',code_suffix:'#'}),/연동 확인/);
+ await admin(t1,'record_probe',{day:(await admin(t1)).day,bookings:1,assigned:1,sources:[{source:'info:PIN',count:1}]});
+ await admin(t1,'save',{enabled:true,source:'info:PIN',release_time:'00:00',code_suffix:'#'});
  const slug=(await q('select slug from guest_support_config where property_id=$1',[p1]))[0].slug;
  const gate=async ip=>(await q('select public.web_checkin_gate($1,$2) v',[slug,ip]))[0].v;
  const firstGate=await gate('a'.repeat(64));assert.equal(firstGate.property_id,p1);assert.equal(firstGate.code_suffix,'#');assert(!(await gate('')).ok);

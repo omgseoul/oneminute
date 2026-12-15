@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {parseIconPresets,createBookingIcons,isBookingIconWrite,bookingIconCodes} from '../../supabase/functions/beds24/booking-icons.mjs';
+assert.equal(parseIconPresets('PINSENT I-key |발송 완료')[0].code,'PINSENT');
 const presets=parseIconPresets('PINSET I-key |비번 안내\nCHECKIN I-sign-in-alt\nCHECKOUT I-sign-out-alt');
 assert.equal(presets[0].label,'비번 안내');
 for(const v of ['LOCK_PIN I-key','DOOR_PIN I-key','BAD <script>','CHECKIN I-key\nCHECKIN I-bell','CHECKIN I-../../x'])assert.throws(()=>parseIconPresets(v));
@@ -34,7 +35,7 @@ assert.equal(denied.status,400);assert.equal(providerCalls,0);
 wrong=false;
 const defaultSvc=createBookingIcons({api,credentials:async()=>({beds_property_id:100,secret:{token:'token'}}),rpc:async()=>({room_history:[],icon_presets:[]}),saveBookings:async()=>{}});
 const defaults=await defaultSvc.metadata('home',10);
-assert.equal(defaults.using_default_presets,true);assert.deepEqual(defaults.icon_presets.map(x=>[x.code,x.icon]),[['CHECKIN','sign-in-alt'],['CHECKOUT','sign-out-alt'],['UPGRADE','arrow-up'],['PINSET','key'],['MIDCLEAN','broom']]);
+assert.equal(defaults.using_default_presets,true);assert.deepEqual(defaults.icon_presets.map(x=>[x.code,x.icon]),[['CHECKIN','sign-in-alt'],['CHECKOUT','sign-out-alt'],['UPGRADE','arrow-up'],['PINSET','key'],['PINSENT','key'],['MIDCLEAN','broom']]);
 assert.equal((await svc.metadata('home',10)).using_default_presets,false,'custom catalogs are retained');
 const keyResult=await defaultSvc.run('booking_icon_set','home',10,{code:'PINSET',enabled:true,sensitive_password:'secret'},'owner');assert.deepEqual(keyResult.selected,['PINSET']);assert.equal(records.find(x=>x.code==='LOCK_PIN').text,'0123');
 console.log('Empty catalog: known PINSET fallback selectable and verified without modifying the password; configured catalogs preserved');

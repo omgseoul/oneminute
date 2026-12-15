@@ -138,3 +138,13 @@
 .booking-icon-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .booking-icon-dialog-actions button{border:0;border-radius:8px;padding:10px;background:#edf1f6;color:#29465f;font:inherit;margin:0}
 @media(max-width:350px){.booking-annotations h4{font-size:10px}.booking-room-history-rows .booking-inline-value{font-size:12px}.booking-reference-block{gap:7px}}
+
+/* Failure-only inline recovery: same booking and disposition as the bot notice. */
+.booking-recovery{margin:10px 0 0;padding:10px;border:1px solid #f0d7dc;border-radius:10px;background:#fff7f8;min-width:0}
+.booking-recovery-title{display:block;font-size:12px;color:#a6404f;line-height:1.4}
+.booking-recovery>small{display:block;margin-top:3px;font-size:10px;color:#687e91;line-height:1.5;overflow-wrap:anywhere}
+.booking-recovery-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+.booking-recovery-actions>button{margin:0;padding:8px 4px;min-height:36px;border:1px solid #d8e2ef;border-radius:8px;background:#edf5ff;color:#2c659e;font:inherit;font-size:11px;font-weight:600;line-height:1.4;box-shadow:none;min-width:0}
+.booking-recovery-actions>button[data-recovery=external]{color:#fff;background:#2869bb;border-color:#2869bb}
+.booking-recovery-actions>button:disabled{opacity:.45;cursor:default}
+.booking-recovery-complete{margin-top:10px;padding:8px 10px;border-radius:8px;background:#edf7f0;color:#397650;font-size:10px;line-height:1.5}

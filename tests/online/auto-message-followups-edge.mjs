@@ -46,6 +46,7 @@ const act=async action=>{const r=await handler(new Request('https://fixture/beds
 assert.equal((await act('external')).status,400);assert.equal(providerCalls.length,0,'authorize recipient before reading booking');
 authorized=true;assert.equal((await act('planned')).body.status,'planned');assert.equal(providerCalls.length,0,'planned performs no provider write/read');
 assert.equal((await act('external')).body.status,'external');await Promise.all(work);
-assert.equal(followupCalls.at(-1).p_data.pin,'0123','external delivery uses server-observed PIN, never client supplied PIN');
+assert.equal(followupCalls.at(-1).p_data.pin,undefined,'acknowledgement never invents or accepts a PIN');
+assert.equal(providerCalls.length,0,'acknowledgement works while provider/PIN is unavailable');
 assert(!providerCalls.some(x=>x.includes('/bookings/messages')),'manual acknowledgement never sends a message');
-console.log('Follow-up Edge: staff/owner service auth, planned without API calls, server-only PIN evidence and no guest send passed');
+console.log('Follow-up Edge: staff/owner service auth, planned without API calls, no-PIN acknowledgement without provider access and no guest send passed');

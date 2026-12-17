@@ -74,7 +74,7 @@ async function moveTo102(id){
  await page.waitForTimeout(100);
  await page.mouse.up();
 }
-const baseHeight=(await dest.boundingBox()).height;
+const baseHeight=await dest.evaluate(row=>row.getBoundingClientRect().height);
 assert.ok(Math.abs(baseHeight-29.16)<.05);
 assert.ok(Math.abs((await b.boundingBox()).height-21.06)<.05);
 await moveTo102(473);
@@ -87,14 +87,14 @@ assert.equal(await dest.locator('[data-id="demo-473"]').count(),0);
 await moveTo102(473);
 await confirmType.locator('[value=confirm]').click();
 await dest.locator('[data-id="demo-473"]').waitFor();
-assert.ok(Math.abs((await dest.boundingBox()).height-baseHeight*2)<.06);
+assert.ok(Math.abs(await dest.evaluate(row=>row.getBoundingClientRect().height)-baseHeight*2)<.06);
 await moveTo102(590);
 await confirmType.locator('[value=confirm]').click();
 await dest.locator('[data-id="demo-590"]').waitFor();
 await moveTo102(358);
 assert.equal(await dest.locator('[data-id="demo-358"]').count(),0);
 await go();
-assert.ok(Math.abs((await dest.boundingBox()).height-baseHeight*3)<.06);
+assert.ok(Math.abs(await dest.evaluate(row=>row.getBoundingClientRect().height)-baseHeight*3)<.06);
 const positions=await Promise.all([10,473,590].map(id=>dest.locator('[data-id="demo-'+id+'"]').boundingBox()));
 assert.equal(new Set(positions.map(p=>p.y)).size,3);
 await page.locator('#month').click();await page.locator('#today').click();assert.equal(await page.locator('.day').first().getAttribute('title'),'2026.12.17 Today');await page.locator('#week').click();await page.locator('#menu').click();await shot('PMS_PC_MenuHidden');await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await shot('PMS_Mobile');

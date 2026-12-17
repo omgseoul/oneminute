@@ -41,7 +41,7 @@ final class NativeLauncherBadgeProbe {
     }
     // This checks stable launcher counts, not Android's notification burst quota.
     // Prior probe phases publish many synthetic alerts; allow each state to settle.
-    private static void settleNotificationRate()throws InterruptedException{Thread.sleep(1500);}
+    private static void settleNotificationRate()throws InterruptedException{Thread.sleep(6000);}
     private static void shell(String command)throws Exception{
         ParcelFileDescriptor fd=instrumentation.getUiAutomation().executeShellCommand(command);
         try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(fd)){

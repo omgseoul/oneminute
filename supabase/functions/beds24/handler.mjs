@@ -9,6 +9,7 @@ import {createWebCheckin,accessCode,assignedUnit} from './web-checkin.mjs';
 import {createDocumentReader} from './web-checkin-document.mjs';
 import {createTranslation} from './translation.mjs';
 import {buildRequest,validateAnswer} from '../guest-ai/handler.mjs';
+import {checkReplyLanguage,addUsage} from '../guest-ai/language-check.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE='https://beds24.com/api/v2';
 export function draftFailureReason(error,stage,httpStatus){
@@ -16,6 +17,7 @@ export function draftFailureReason(error,stage,httpStatus){
  if(httpStatus)return `AI 서비스 요청 실패 (HTTP ${httpStatus}) · 직접 답변해주세요.`;
  if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'AI 응답 대기 시간 초과 · 직접 답변해주세요.';
  if(reasons[error?.message])return reasons[error.message];
+ if(stage==='language_validation')return '게스트 회신 언어를 확인하지 못해 발송을 보류했습니다. 직원 확인이 필요합니다.';
  if(stage==='parse'||stage==='response')return 'AI 응답을 정해진 형식으로 읽을 수 없습니다. · 직접 답변해주세요.';
  if(stage==='request')return 'AI 서비스 연결 실패 · 직접 답변해주세요.';
  return 'AI 답변 검증 중 오류가 발생했습니다. · 직접 답변해주세요.';
@@ -152,7 +154,9 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    result={...result,input_tokens:u?.input_tokens||0,output_tokens:u?.output_tokens||0,cached_tokens:u?.input_tokens_details?.cached_tokens||0,cache_write_tokens:u?.input_tokens_details?.cache_write_tokens||0,response_id:output.id,estimated:![u?.input_tokens,u?.output_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)};
    if(output.status!=='completed')throw Error('incomplete');
    const t=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
-   stage='parse';const parsed=JSON.parse(t);stage='validation';result={...result,...validateAnswer(parsed,job),parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,number:x.number,title:x.title})),model:'gpt-6-luna'};
+   stage='parse';const initial=JSON.parse(t);stage='language_validation';
+   const {parsed,validated}=await checkReplyLanguage({parsed:initial,job,key:provider.key,fetcher,buildRequest,validateAnswer,onUsage:(u,e)=>addUsage(result,u,e)});
+   stage='validation';result={...result,...validated,parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,number:x.number,title:x.title})),model:'gpt-6-luna'};
   }catch(e){result.error=attempted?draftFailureReason(e,stage,result.provider_status):e.message;result.failure_stage=stage;if(attempted&&!received)result.estimated=true;}
   const finished=await internal('draft_finish',property,result);
   if(actor==='ai:automatic'&&!finished.skip&&result.disposition==='answer'&&result.alert_kind==='none'){

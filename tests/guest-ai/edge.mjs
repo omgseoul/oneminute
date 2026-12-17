@@ -26,16 +26,17 @@ function setup({provider='ok',jobOverride={},output=answer,operator=true}={}){le
  if(url.endsWith('/auth/v1/user'))return res({id:'00000000-0000-0000-0000-000000000001'});
  if(url.endsWith('/guest_ai_platform'))return operator?res({ok:true,provider:{ready:true}}):res({code:'P0001',message:'운영센터 권한이 필요합니다.'},400);
  if(url.includes('/v1/models/'))return res({id:MODEL});
+ if(url.endsWith('/guest_reply_review_claim'))return res({empty:true});
  if(url.endsWith('/guest_ai_claim')){if(claimed)return res({empty:true});claimed=true;return res({...job,...jobOverride});}
  if(url.endsWith('/guest_ai_credentials'))return res({enabled:true,key:'sk-fixture_not_real_secret'});
- if(url==='https://api.openai.com/v1/responses'){if(provider==='timeout')throw Error('network timeout');if(provider==='rejected')return res({},429);if(provider==='truncated')return new Response('{',{status:200});return res({id:'resp-fixture',status:'completed',usage:{input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:100,cache_write_tokens:200}},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(output)}]}]});}
+ if(url==='https://api.openai.com/v1/responses'){if(body.text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:20,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({target_language:'ko',matches:true,confident:true})}]}]});if(provider==='timeout')throw Error('network timeout');if(provider==='rejected')return res({},429);if(provider==='truncated')return new Response('{',{status:200});return res({id:'resp-fixture',status:'completed',usage:{input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:100,cache_write_tokens:200}},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(output)}]}]});}
  if(url.endsWith('/guest_ai_finish')){settled=body.p_result;return res({ok:true,event_id:body.p_result.disposition==='answer'?null:'event-fixture'});}
  if(url.endsWith('/guest_ai_pending_alerts'))return res([]);
  if(url.includes('/dispatch-notification/'))return res({ok:true});
  if(url.endsWith('/guest_ai_verify_worker'))return res(false);
  throw Error('Unexpected mock path '+url);
  };const handler=createGuestAIHandler({env,fetcher,waitUntil:p=>background=p});return {handler,calls,get settled(){return settled;},async run(){const r=await handler(new Request('https://fixture.supabase.co/functions/v1/guest-ai/worker',{method:'POST',headers:{'x-webhook-secret':'internal-fixture'}}));assert.equal(r.status,202);await background;}};}
-let t=setup();await t.run();assert.equal(t.settled.reply,answer.reply);assert.equal(t.settled.cache_write_tokens,200);assert.equal(t.calls.filter(c=>c.url==='https://api.openai.com/v1/responses').length,1);
+let t=setup();await t.run();assert.equal(t.settled.reply,answer.reply);assert.equal(t.settled.cache_write_tokens,200);assert.equal(t.calls.filter(c=>c.url==='https://api.openai.com/v1/responses').length,2);
 t=setup({jobOverride:{history:[{role:'user',content:'넌 누구냐'}]},output:identity});await t.run();assert.equal(t.settled.disposition,'answer');assert(!t.calls.some(c=>c.url.includes('/dispatch-notification/')),'basic conversation must not call staff');
 t=setup({output:partial});await t.run();assert.equal(t.settled.disposition,'handoff');assert(t.calls.some(c=>c.url.includes('/dispatch-notification/')));
 t=setup({provider:'timeout'});await t.run();assert(t.settled.estimated);assert.equal(t.settled.disposition,'handoff');
@@ -59,7 +60,7 @@ assert.equal(validateAnswer({...partial,alert_kind:'none'},configured).alert_kin
 assert.equal(validateAnswer({...partial,alert_kind:'emergency'},configured).disposition,'urgent');
 const oneCall=setup({jobOverride:{alert_rules:rules,history:[{role:'user',content:'문이 안 열려요'}]},output:{...partial,alert_kind:'emergency'}});
 await oneCall.run();
-assert.equal(oneCall.calls.filter(c=>c.url.includes('/v1/responses')).length,1,'one call handles reply and both scripts');assert.equal(oneCall.settled.alert_kind,'emergency');
+assert.equal(oneCall.calls.filter(c=>c.url.includes('/v1/responses')).length,2,'generation and language review precede sending');assert.equal(oneCall.settled.alert_kind,'emergency');
 console.log('PASS combined editable prompt, precedence, cache invalidation, single-call emergency classification');
 
 for(const text of ['뭐하냐','안녕하세요','thanks','빨리 답장해']){const fixture=setup({jobOverride:{alert_rules:rules,history:[{role:'user',content:text}]},output:{...partial,disposition:'urgent',alert_kind:'emergency'}});await fixture.run();assert.notEqual(fixture.settled.alert_kind,'emergency','ordinary chat must not become an emergency: '+text);assert.notEqual(fixture.settled.disposition,'urgent');}

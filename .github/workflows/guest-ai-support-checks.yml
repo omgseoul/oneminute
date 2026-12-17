@@ -1,7 +1,7 @@
 name: Verify guest AI support handoff
 on:
   pull_request:
-    paths: ['supabase/migrations/*ai_manual_test_todos.sql', 'supabase/functions/guest-ai/**', 'supabase/setup/guest_ai*.sql', 'guest-ai*.js', 'guest-ai-settings.*', 'guest-ai.css', 'notification-bot.js', 'messages.html', 'tests/guest-ai/**', '.github/workflows/guest-ai-support-checks.yml']
+    paths: ['supabase/migrations/*guest_reply_status_review.sql', 'booking-reply-status.js', 'supabase/migrations/*ai_manual_test_todos.sql', 'supabase/functions/guest-ai/**', 'supabase/setup/guest_ai*.sql', 'guest-ai*.js', 'guest-ai-settings.*', 'guest-ai.css', 'notification-bot.js', 'messages.html', 'tests/guest-ai/**', '.github/workflows/guest-ai-support-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,9 @@ jobs:
           node tests/guest-ai/usage-history.cjs
           node tests/guest-ai/database.cjs
           node tests/guest-ai/edge.mjs
+          node tests/guest-ai/language-review.mjs
+          node tests/guest-ai/reply-status-database.cjs
+          node tests/guest-ai/reply-status-browser.cjs
           node tests/guest-ai/property-policy.mjs
           node tests/guest-ai/support-browser.cjs
           node tests/guest-ai/settings-mobile.cjs

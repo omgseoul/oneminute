@@ -194,6 +194,38 @@ async function drag(){
  await go();
  assert.equal(await page.locator('[data-room="201"] [data-id="demo-10"]').count(),1);
 }
+{
+ async function chooseSize(value,save=true){
+  if(await page.locator('#displaySettings').isVisible())await page.locator('#displaySettings').click();
+  else{
+   if(!await page.locator('#menuSettings').isVisible())await page.locator('#menu').click();
+   await page.locator('#menuSettings').click();
+  }
+  await page.locator('input[name=viewSize][value='+value+']').check();
+  if(value==='medium')await shot('SizeOptions');
+  if(save)await page.locator('#settingsDialog button[value=save]').click();
+  else await page.keyboard.press('Escape');
+  await page.locator('#settingsDialog').waitFor({state:'hidden'});
+  await page.waitForTimeout(90);
+ }
+ for(const [size,room,row] of [['medium',64,36.2],['large',76,40],['small',52,32.4]]){
+  await chooseSize(size);
+  await go();
+  near((await page.locator('.corner').first().boundingBox()).width,room);
+  near((await page.locator('.room-row').first().boundingBox()).height,row);
+  if(size==='large')near((await page.locator('.day').first().boundingBox()).width,86);
+  await shot('View-'+size);
+ }
+ await chooseSize('large',false);
+ near((await page.locator('.corner').first().boundingBox()).width,52);
+ await page.setViewportSize({width:1440,height:900});
+ await page.locator('#month').click();
+ await chooseSize('large');
+ near((await page.locator('.corner').first().boundingBox()).width,96);
+ near((await page.locator('.room-row').first().boundingBox()).height,36);
+ await chooseSize('small');
+ await page.setViewportSize({width:384,height:740});
+}
 await page.route('**/pms-calendar-model.mjs*',route=>route.fulfill({
  contentType:'text/javascript',
  body:fs.readFileSync(path.join(root,'pms-calendar-model.mjs'),'utf8').replace('[101,102,103,104]','[101,102,103,123456]')

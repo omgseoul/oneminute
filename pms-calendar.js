@@ -1,5 +1,5 @@
-import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms7';
-import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms7';
+import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms8';
+import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms8';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,19 +155,27 @@ function drawColors(colors){
 function colorStyle(key){const c=settings.colors[key];return `background:${c}38;color:#24405b;box-shadow:inset 0 -2px ${c}70`}
 function sidebar(v){folded=v;document.body.classList.toggle('collapsed',v);$('menu').setAttribute('aria-label',v?'사이드바 펼치기':'사이드바 숨기기');$('menu').innerHTML=v?'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-12-3 4 3 4"/></svg>';write(settingsKey+'-sidebar',v);requestAnimationFrame(render)}
 function disarm(){armed=null;$('moveNotice').hidden=true;document.querySelectorAll('.move-armed').forEach(e=>e.classList.remove('move-armed'))}
+function fitRoomNumbers(){
+ const labels=[...document.querySelectorAll('#grid .room-label>span')];
+ const sizes=labels.map(span=>{
+  const limit=span.parentElement.clientWidth-4;
+  const measured=span.getBoundingClientRect().width;
+  return measured>limit?Math.floor(parseFloat(getComputedStyle(span).fontSize)*limit/measured*10)/10:null;
+ });
+ labels.forEach((span,i)=>{if(sizes[i])span.style.fontSize=sizes[i]+'px'});
+}
 function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLeft,y=vp.scrollTop;days=mode==='week'?7:new Date(Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth()+1,0)).getUTCDate();
- const baseWidth=mobile()?76:96;
- const roomWidth=baseWidth*.95;
+ const roomWidth=mobile()?52:62;
  const rowHeight=(settings.density==='comfortable'?43.2:mobile()?36:32.4)*.9;
  const barHeight=mobile()?27.9*.9:rowHeight-8.1;
  const barInset=(rowHeight-barHeight)/2;
  $('grid').style.setProperty('--bar-height',barHeight+'px');
- const available=vp.clientWidth-roomWidth;
- dayWidth=Math.round(64*.6*Math.max(mobile()?86:mode==='month'?48:96,(vp.clientWidth-baseWidth)/days))/64;
+ const available=Math.max(1,vp.clientWidth-roomWidth);
+ // Mobile month scrolls across the same seven-column window as week view.
+ const fitWeek=mode==='week'||mobile();
+ dayWidth=fitWeek?available/7:Math.max(28.8,available/days);
  $('grid').classList.toggle('narrow-days',dayWidth<44);
- // Keep the period step, filling spare desktop width with subsequent dates.
- days=Math.max(days,Math.ceil(available/dayWidth));
- document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
+  document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
  let html='<div class="grid-head"><div class="head-main"><div class="corner">객실</div><div class="dates">'+dates.map(d=>`<div class="day${classes(d)}" title="${full(d)}${d===today?' Today':''}"><b>${new Date(d).getUTCDate()}</b><span>${'일월화수목금토'[new Date(d).getUTCDay()]}</span></div>`).join('')+'</div></div>';
  html+='</div>';
  for(const branch of selected){
@@ -176,9 +184,10 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
   for(const room of groupRooms){
    const visible=bookings.filter(b=>b.branch===branch&&b.room===room&&b.out+(settings.fill==='half'?DAY/2:0)>start&&b.in<start+days*DAY);
    const {lanes,count}=stackRoom(visible);
-   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label"><span>${room}</span></div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${width<38?' short-bar':''}${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${barInset+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates)}
+   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label" title="${esc(room)}"><span>${esc(room)}</span></div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${width<38?' short-bar':''}${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${barInset+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates)}
  }
  html+='<div class="calendar-foot">시뮬레이션 · 가상 예약 / 실제 예약 미반영</div>';$('grid').style.width=(roomWidth+days*dayWidth)+'px';$('grid').innerHTML=html;
+ fitRoomNumbers();
  for(const rail of document.querySelectorAll('.type-rail')){
   const label=rail.firstElementChild;
   while(label.offsetHeight>rail.clientHeight&&label.children.length>1){
@@ -360,6 +369,13 @@ function finishDrag(e,cancelled=false){
  dialog.showModal();
 }
 function bind(){
+ // Also recalculate when the vertical scrollbar appears or the sidebar changes.
+ let lastWidth=0;
+ new ResizeObserver(()=>{
+  const width=$('viewport').clientWidth;
+  if(width&&width!==lastWidth){lastWidth=width;render()}
+ }).observe($('viewport'));
+ document.fonts.ready.then(()=>render());
  // A completed drag can suppress the browser's next synthesized click.
  // Only accept a fresh single touch that starts and ends on the same button.
  const typeDialog=$('typeChange');

@@ -99,14 +99,14 @@ const positions=await Promise.all([10,473,590].map(id=>dest.locator('[data-id="d
 assert.equal(new Set(positions.map(p=>p.y)).size,3);
 await page.locator('#month').click();await page.locator('#today').click();assert.equal(await page.locator('.day').first().getAttribute('title'),'2026.12.17 Today');await page.locator('#week').click();await page.locator('#menu').click();await shot('PMS_PC_MenuHidden');await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await shot('PMS_Mobile');
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<.05,actual+' vs '+expected);
-near((await page.locator('.day').first().boundingBox()).width,51.6);
-near((await page.locator('.corner').first().boundingBox()).width,72.2);
+near((await page.locator('.day').first().boundingBox()).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
+near((await page.locator('.corner').first().boundingBox()).width,52);
 near((await page.locator('.room-row').first().boundingBox()).height,32.4);
 near(await page.locator('.booking .name').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),9.9275);
 assert.equal(await page.locator('#menuGuest').count(),0);
 near((await page.locator('.booking').first().boundingBox()).height,25.11);
 await page.locator('#month').click();
-near((await page.locator('.day').first().boundingBox()).width,51.6);
+near((await page.locator('.day').first().boundingBox()).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
 await shot('CompactMonth');
 assert.ok(await page.locator('.room-row').evaluateAll(rows=>rows.every(row=>{
  const center=el=>{const r=el.getBoundingClientRect();return r.y+r.height/2};
@@ -148,7 +148,13 @@ await page.locator('#calendarBack').click();
 await page.locator('#infoPanel').waitFor({state:'visible'});
 await page.locator('#openThread').click();
 assert.equal(await page.locator('#chatLog div').count(),2);
-await page.locator('#closeReservation').click();await page.waitForFunction(()=>!document.getElementById('reservationDialog').open);for(const width of [360,390,768,1440]){await page.setViewportSize({width,height:900});await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no page overflow '+width);
+await page.locator('#closeReservation').click();await page.waitForFunction(()=>!document.getElementById('reservationDialog').open);for(const width of [320,360,384,390,412,768,1440]){await page.setViewportSize({width,height:900});await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'no page overflow '+width);
+assert.ok(await page.evaluate(()=>{
+ const vp=document.getElementById('viewport'),days=document.querySelectorAll('.day');
+ const edge=vp.getBoundingClientRect().left+vp.clientWidth;
+ return days.length===7 && vp.scrollWidth===vp.clientWidth &&
+  [...document.querySelectorAll('.day:last-child,.room-row .cell:last-child,.metric-row .metric:last-child')].every(el=>Math.abs(el.getBoundingClientRect().right-edge)<.2);
+}),'seven dates fit at '+width);
 assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.type-rail')].every(rail=>
  Math.abs(parseFloat(getComputedStyle(rail).fontSize)-.95*parseFloat(getComputedStyle(rail.parentElement.querySelector('.room-label')).fontSize))<.01 &&
  rail.firstElementChild.offsetHeight<=rail.offsetHeight &&
@@ -188,4 +194,19 @@ async function drag(){
  await go();
  assert.equal(await page.locator('[data-room="201"] [data-id="demo-10"]').count(),1);
 }
+await page.route('**/pms-calendar-model.mjs*',route=>route.fulfill({
+ contentType:'text/javascript',
+ body:fs.readFileSync(path.join(root,'pms-calendar-model.mjs'),'utf8').replace('[101,102,103,104]','[101,102,103,123456]')
+}));
+await go();
+const longNumber=page.locator('[data-room="123456"] .room-label');
+const normalNumber=page.locator('[data-room="101"] .room-label');
+near((await longNumber.boundingBox()).width,34);
+near((await normalNumber.boundingBox()).width,34);
+assert.ok(await longNumber.evaluate(el=>{
+ const span=el.firstElementChild;
+ return parseFloat(getComputedStyle(span).fontSize)<parseFloat(getComputedStyle(el).fontSize)
+  && span.getBoundingClientRect().width<=el.clientWidth;
+}));
+await shot('LongNumber');
 role='staff';await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');role='owner';manage=false;await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');assert.ok(!remote.some(x=>/beds24|functions\/v1/.test(x)));assert.deepEqual(errors,[]);console.log('PASS: administrator gate, settings persistence, Today, status, one-shot vertical drag, collision model, desktop popup, mobile long press, mobile full screen, responsive layout, no booking APIs');}finally{await browser.close();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});

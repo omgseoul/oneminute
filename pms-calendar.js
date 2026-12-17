@@ -1,5 +1,5 @@
-import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms8';
-import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms8';
+import {calendarSize,stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms9';
+import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms9';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -165,15 +165,15 @@ function fitRoomNumbers(){
  labels.forEach((span,i)=>{if(sizes[i])span.style.fontSize=sizes[i]+'px'});
 }
 function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLeft,y=vp.scrollTop;days=mode==='week'?7:new Date(Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth()+1,0)).getUTCDate();
- const roomWidth=mobile()?52:62;
- const rowHeight=(settings.density==='comfortable'?43.2:mobile()?36:32.4)*.9;
- const barHeight=mobile()?27.9*.9:rowHeight-8.1;
+ const size=calendarSize(settings,mobile(),mode==='week',vp.clientWidth,days);
+ const {roomWidth,rowHeight,barHeight}=size;
  const barInset=(rowHeight-barHeight)/2;
- $('grid').style.setProperty('--bar-height',barHeight+'px');
- const available=Math.max(1,vp.clientWidth-roomWidth);
- // Mobile month scrolls across the same seven-column window as week view.
- const fitWeek=mode==='week'||mobile();
- dayWidth=fitWeek?available/7:Math.max(28.8,available/days);
+ dayWidth=size.dayWidth;
+ const style=$('grid').style;
+ style.setProperty('--bar-height',barHeight+'px');
+ style.setProperty('--name-size',size.nameFont+'px');
+ style.setProperty('--number-size',size.roomFont+'px');
+ style.setProperty('--date-size',size.dateFont+'px');
  $('grid').classList.toggle('narrow-days',dayWidth<44);
   document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
  let html='<div class="grid-head"><div class="head-main"><div class="corner">객실</div><div class="dates">'+dates.map(d=>`<div class="day${classes(d)}" title="${full(d)}${d===today?' Today':''}"><b>${new Date(d).getUTCDate()}</b><span>${'일월화수목금토'[new Date(d).getUTCDay()]}</span></div>`).join('')+'</div></div>';
@@ -197,7 +197,7 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
  vp.scrollTo(x,y);for(const id of ['week','month']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}}
 function changePeriod(){disarm();hideMenu();$('viewport').scrollTo(0,0);render()}
 function shift(n){if(mode==='week')start+=n*7*DAY;else{const d=new Date(start),last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n+1,0)).getUTCDate();start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,Math.min(d.getUTCDate(),last))}changePeriod()}
-function openSettings(){$('settingsDialog').returnValue='';hideMenu();disarm();if(mobile())sidebar(true);$('showPrice').checked=settings.price;$('showMultiplier').checked=settings.multiplier;$('fillMode').value=settings.fill;$('density').value=settings.density;drawColors(settings.colors);$('settingsDialog').showModal()}
+function openSettings(){$('settingsDialog').returnValue='';hideMenu();disarm();if(mobile())sidebar(true);$('showPrice').checked=settings.price;$('showMultiplier').checked=settings.multiplier;$('fillMode').value=settings.fill;$('density').value=settings.density;$('settingsDialog').querySelector(`input[name="viewSize"][value="${settings.viewSize}"]`).checked=true;drawColors(settings.colors);$('settingsDialog').showModal();$('settingsDialog').scrollTop=0}
 function hideMenu(){menuId=null;$('bookingMenu').hidden=true;document.querySelector('.status-parent').classList.remove('open');$('statusMenuButton').setAttribute('aria-expanded','false')}
 function openMenu(id,x,y){if(drag)return;const b=bookings.find(b=>b.id===id);if(!b)return;menuId=id;$('armMove').innerHTML=armed===id?'객실이동 취소':'객실이동 <small>1회</small>';$('statusSubmenu').innerHTML=statusNames.map(s=>`<button role="menuitemcheckbox" data-status="${s}" aria-checked="${b.statuses.includes(s)}">${statusIcon(s)}${s}<span>${b.statuses.includes(s)?'✓':''}</span></button>`).join('');const menu=$('bookingMenu');menu.hidden=false;menu.classList.toggle('flip',!mobile()&&x+350>innerWidth);menu.style.left=Math.min(Math.max(8,x),innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(Math.max(8,y),innerHeight-(mobile()?316:252)-8)+'px';$('armMove').focus();suppressClickUntil=Date.now()+350}
 const demoDetails=new Map();
@@ -395,7 +395,8 @@ function bind(){
  window.addEventListener('pointercancel',cancelHold);
 
  $('menu').onclick=()=>sidebar(!folded);document.querySelector('.backdrop').onclick=()=>sidebar(true);$('calendarNav').onclick=()=>sidebar(true);$('displaySettings').onclick=$('menuSettings').onclick=openSettings;$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('today').onclick=()=>{const nextToday=todayStamp(session.timezone);if(nextToday!==today){today=nextToday;loadBookings()}start=today;changePeriod()};for(const id of ['week','month'])$(id).onclick=()=>{mode=id;changePeriod()};$('dateRange').onclick=()=>{$('datePop').returnValue='';$('dateInput').value=iso(start);$('datePop').showModal()};$('datePop').addEventListener('close',()=>{if($('datePop').returnValue==='apply'&&$('dateInput').value){start=Date.parse($('dateInput').value+'T00:00:00Z');changePeriod()}});
- $('settingsDialog').addEventListener('close',()=>{if($('settingsDialog').returnValue!=='save')return;settings=sanitizeSettings({price:$('showPrice').checked,multiplier:$('showMultiplier').checked,fill:$('fillMode').value,density:$('density').value,colors:Object.fromEntries([...document.querySelectorAll('[data-channel]')].map(e=>[e.dataset.channel,e.value]))});write(settingsKey,settings);render()});$('resetColors').onclick=()=>drawColors(defaults.colors);$('resetDemo').onclick=()=>{disarm();loadBookings(true);chats.clear();demoDetails.clear();saveDemo();render();notify('가상 예약을 초기화했습니다.')};$('cancelMove').onclick=()=>{disarm();render()};
+ $('settingsDialog').addEventListener('close',()=>{if($('settingsDialog').returnValue!=='save')return;const leftDay=$('viewport').scrollLeft/dayWidth;
+ settings=sanitizeSettings({viewSize:$('settingsDialog').querySelector('input[name="viewSize"]:checked').value,price:$('showPrice').checked,multiplier:$('showMultiplier').checked,fill:$('fillMode').value,density:$('density').value,colors:Object.fromEntries([...document.querySelectorAll('[data-channel]')].map(e=>[e.dataset.channel,e.value]))});write(settingsKey,settings);render();$('viewport').scrollLeft=leftDay*dayWidth});$('resetColors').onclick=()=>drawColors(defaults.colors);$('resetDemo').onclick=()=>{disarm();loadBookings(true);chats.clear();demoDetails.clear();saveDemo();render();notify('가상 예약을 초기화했습니다.')};$('cancelMove').onclick=()=>{disarm();render()};
  $('grid').addEventListener('contextmenu',e=>{const el=e.target.closest('.booking');if(el&&e.pointerType!=='touch'&&menuId!==el.dataset.id){e.preventDefault();cancelHold();openMenu(el.dataset.id,e.clientX,e.clientY)}});$('grid').onclick=e=>{const el=e.target.closest('.booking');if(!el||Date.now()<suppressClickUntil||armed===el.dataset.id)return;openDetail(el.dataset.id)};
  $('grid').addEventListener('pointerdown',e=>{const el=e.target.closest('.booking');if(e.button!==0)return;
  if(!el){

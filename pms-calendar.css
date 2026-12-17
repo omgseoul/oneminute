@@ -112,3 +112,14 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 .head-main .corner{padding:0;justify-content:center}
 .dates{flex:1;min-width:0}
 .track .cell,.dates .day,.metric-row .metric{flex:1 1 0;min-width:0}
+
+.grid .room-group{--room-font:var(--number-size)}
+.grid .booking .name{font-size:var(--name-size)}
+.grid .day b{font-size:var(--date-size)}
+.settings-dialog .size-options{margin:16px 0 0;padding:8px 0 0}
+.size-choices{display:flex;gap:3px;padding:3px;background:#eaf0f8;border:1px solid #d5dfed;border-radius:10px}
+.size-choices label{position:relative;flex:1;min-width:0;cursor:pointer}
+.size-choices input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.size-choices span{width:100%;border-radius:7px;line-height:36px;text-align:center;color:#38526d;font-weight:600;white-space:nowrap}
+.size-choices input:checked+span{background:#2869bb;color:white;box-shadow:0 1px 3px #18395721}
+.size-choices input:focus-visible+span{outline:2px solid #183e70;outline-offset:1px}

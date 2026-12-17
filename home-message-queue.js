@@ -53,7 +53,7 @@
   if(guest){root.querySelector('strong').textContent=window.OMSGuestMessageCard.title(guest);original.after(window.OMSGuestMessageCard.render(active));}
   if(guest?.kind==='same_day'){document.getElementById('messageArrivalDog').src='oms-dog-celebration.webp';original.textContent='';document.getElementById('messageArrivalSender').textContent='';}
   root.querySelector('.auto-message-report')?.remove();
-  const report=!guest&&!active.report?window.OMSAutoMessageReport?.parse(active.message):null;
+  const report=!guest&&!active.report?window.OMSAutoMessageReport?.parse(active.message,active.auto_message):null;
   root.classList.toggle('is-auto-report',!!report);root.classList.toggle('is-auto-report-complete',!!report?.complete);
   if(report){
    original.hidden=true;original.after(window.OMSAutoMessageReport.render(report));

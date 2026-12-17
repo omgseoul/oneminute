@@ -18,7 +18,7 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
  if(settings.price)html+='<div class="metric-row" data-metric="price"><div class="corner">가격 범위</div>'+dates.map(d=>`<div class="metric">${[0,6].includes(new Date(d).getUTCDay())?'8.2–11.4만':'6.8–9.5만'}</div>`).join('')+'</div>';
  if(settings.multiplier)html+='<div class="metric-row" data-metric="multiplier"><div class="corner">배율</div>'+dates.map(d=>`<div class="metric">${[0,6].includes(new Date(d).getUTCDay())?120:100}%</div>`).join('')+'</div>';
  html+='</div>';
- for(const [type,groupRooms] of groups){const available=Math.floor((groupRooms.length*rowHeight-18)/12),letters=type.replaceAll(' ','').split('');const label=letters.length>available?letters.slice(0,Math.max(1,available-2)).concat(['.','.']):letters;html+=`<div class="room-group"><div class="type-rail" title="${esc(type)}" aria-label="${esc(type)}"><div aria-hidden="true">${label.map(c=>`<span>${c}</span>`).join('')}</div></div><div class="room-rows">`;
+ for(const [type,groupRooms] of groups){const label=type.split(' ').map((word,index)=>Array.from(word,(c,i)=>`<span${index&&i===0?' class="word-start"':''}>${esc(c)}</span>`).join('')).join('');html+=`<div class="room-group"><div class="type-rail" title="${esc(type)}" aria-label="${esc(type)}"><div aria-hidden="true">${label}</div></div><div class="room-rows">`;
   for(const room of groupRooms){
    const visible=bookings.filter(b=>b.room===room&&b.out+(settings.fill==='half'?DAY/2:0)>start&&b.in<start+days*DAY);
    const {lanes,count}=stackRoom(visible);

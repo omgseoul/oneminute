@@ -1,0 +1,24 @@
+name: Verify PMS simulation
+on:
+  pull_request:
+    paths: ['pms-calendar*', 'app.html', 'tests/pms/**', '.github/workflows/pms-simulation-checks.yml']
+  push:
+    branches: [main]
+    paths: ['pms-calendar*', 'tests/pms/**', '.github/workflows/pms-simulation-checks.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci --prefix tests/attendance-nfc
+      - run: cd tests/attendance-nfc && npx playwright install --with-deps chromium
+      - name: Verify isolated calendar behavior
+        env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
+        run: |
+          node --check pms-calendar.js
+          node --test tests/pms/model.mjs
+          node tests/pms/browser.cjs

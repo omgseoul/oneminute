@@ -22,6 +22,8 @@ insert into properties(id,name) values('${p}','test'),('${other}','other');
 insert into omg_private.ai_wallets(property_id) values('${p}');insert into omg_private.ai_provider values(true,gen_random_uuid());
 insert into omg_private.online_bookings(property_id,id,guest_name) values('${p}',1,'guest'),('${other}',2,'other');`);
 const path=fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_guest_reply_status_review.sql'));await db.exec(fs.readFileSync('supabase/migrations/'+path,'utf8'));
+await db.exec(`create schema cron;create table cron.job(jobid bigint,jobname text,command text);insert into cron.job values(1,'oms-guest-ai-worker','select 1 where false;');create function cron.alter_job(bigint,command text) returns void language sql as $$update cron.job set command=$2 where jobid=$1$$;`);
+const schedule=fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_guest_reply_review_worker_schedule.sql'));await db.exec(fs.readFileSync('supabase/migrations/'+schedule,'utf8'));assert((await db.query('select command from cron.job')).rows[0].command.includes('guest_reply_states'));
 const query=async(q,args=[])=> (await db.query(q,args)).rows;
 const status=async(action='read',data={})=>(await query('select guest_reply_status($1,$1,\'online\',\'1\',$2,$3) v',[p,action,JSON.stringify(data)]))[0].v;
 const finish=async(job,data)=>(await query('select guest_reply_review_finish($1,$2) v',[job.id,JSON.stringify(data)]))[0].v;

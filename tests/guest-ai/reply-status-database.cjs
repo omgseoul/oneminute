@@ -24,6 +24,7 @@ insert into omg_private.online_bookings(property_id,id,guest_name) values('${p}'
 const path=fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_guest_reply_status_review.sql'));await db.exec(fs.readFileSync('supabase/migrations/'+path,'utf8'));
 await db.exec(`create schema cron;create table cron.job(jobid bigint,jobname text,command text);insert into cron.job values(1,'oms-guest-ai-worker','select 1 where false;');create function cron.alter_job(bigint,command text) returns void language sql as $$update cron.job set command=$2 where jobid=$1$$;`);
 const schedule=fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_guest_reply_review_worker_schedule.sql'));await db.exec(fs.readFileSync('supabase/migrations/'+schedule,'utf8'));assert((await db.query('select command from cron.job')).rows[0].command.includes('guest_reply_states'));
+const accounting=fs.readdirSync('supabase/migrations').find(x=>x.endsWith('_guest_reply_review_accounting.sql'));await db.exec(fs.readFileSync('supabase/migrations/'+accounting,'utf8'));
 const query=async(q,args=[])=> (await db.query(q,args)).rows;
 const status=async(action='read',data={})=>(await query('select guest_reply_status($1,$1,\'online\',\'1\',$2,$3) v',[p,action,JSON.stringify(data)]))[0].v;
 const finish=async(job,data)=>(await query('select guest_reply_review_finish($1,$2) v',[job.id,JSON.stringify(data)]))[0].v;
@@ -32,9 +33,9 @@ let s=await status();assert.equal(s.needs_reply,false);
 await db.query("insert into omg_private.online_messages values($1,1,1,'guest','Can I leave bags?',now(),null,null)",[p]);s=await status();assert(s.needs_reply);assert.equal(s.review_state,'pending');
 let j=await claim();assert(j.id);assert.equal(j.history[0].content,'Can I leave bags?');
 let w=(await query('select balance_micro from omg_private.ai_wallets'))[0].balance_micro;assert(w<1000000);
-await finish(j,{needs_reply:true,confident:true,reason:'답변 필요',input_tokens:100,output_tokens:10});assert((await status()).needs_reply);
+await finish(j,{needs_reply:true,confident:true,reason:'답변 필요',input_tokens:100,output_tokens:10,cache_write_tokens:80});assert((await status()).needs_reply);
 assert((await finish(j,{needs_reply:false,confident:true})).already_finished,'idempotent settlement');
-assert.equal(Number((await query('select balance_micro from omg_private.ai_wallets'))[0].balance_micro),999985);
+assert.equal(Number((await query('select balance_micro from omg_private.ai_wallets'))[0].balance_micro),999983);
 // A sent holding response never optimistically clears the status.
 await db.query("insert into omg_private.online_outbox values(gen_random_uuid(),$1,1,'Checking with staff','sent','{}',now(),null)",[p]);assert((await status()).needs_reply);j=await claim();assert.equal(j.history.at(-1).role,'host');
 await finish(j,{needs_reply:true,confident:true,reason:'확인 중이라는 안내만 있음'});assert((await status()).needs_reply);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {checkReplyLanguage} from '../../supabase/functions/guest-ai/language-check.mjs';
 import {buildRequest,validateAnswer,MODEL} from '../../supabase/functions/guest-ai/handler.mjs';
-import {reviewReply,buildReplyReview} from '../../supabase/functions/guest-ai/reply-review.mjs';
+import {reviewReply,buildReplyReview,staffReason} from '../../supabase/functions/guest-ai/reply-review.mjs';
 const job={data:[{id:'1',title:'Luggage',answer:'Same-day luggage storage until 2pm in lobby.'}],history:[{role:'user',content:'Hello, could I store my luggage after checkout until 2pm?'}]};
 const value=reply=>({reply,disposition:'answer',reason:'짐 보관 안내',parts:[{question:'Luggage?',sources:['1'],needs_human:false}]});
 const ko=value('체크아웃 후 짐은 당일 보관할 수 있습니다.'),en=value('Yes, you can leave your luggage in the lobby until 2pm.');
@@ -25,3 +25,5 @@ for(const verdict of [{needs_reply:true,confident:true,reason:'확인 중이라�
 }
 const request=buildReplyReview([],MODEL);assert(request.input[0].content.includes('wrong-language'));assert(request.input[0].content.includes('holding message'));assert.equal(request.store,false);
 console.log('language/completion review: wrong-language correction, blocked sends, explicit preference, grounding, accounting and conservative classification passed');
+
+assert.equal(staffReason('回答済みです。',false),'질문에 대한 답변이 완료되었습니다.');assert.equal(staffReason('직원 확인 필요',true),'직원 확인 필요');

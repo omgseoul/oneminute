@@ -139,4 +139,40 @@ await page.locator('#closeReservation').click();await page.waitForFunction(()=>!
 assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.type-rail')].every(rail=>
  Math.abs(parseFloat(getComputedStyle(rail).fontSize)-.95*parseFloat(getComputedStyle(rail.parentElement.querySelector('.room-label')).fontSize))<.01 &&
  rail.firstElementChild.offsetHeight<=rail.offsetHeight &&
- rail.textContent===rail.title.replaceAll(' ',''))),'Room types fit at 95% of number size at '+width)}role='staff';await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');role='owner';manage=false;await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');assert.ok(!remote.some(x=>/beds24|functions\/v1/.test(x)));assert.deepEqual(errors,[]);console.log('PASS: administrator gate, settings persistence, Today, status, one-shot vertical drag, collision model, desktop popup, mobile long press, mobile full screen, responsive layout, no booking APIs');}finally{await browser.close();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});
+ rail.textContent===rail.title.replaceAll(' ',''))),'Room types fit at 95% of number size at '+width)}
+{
+ await page.setViewportSize({width:384,height:740});
+ await go();
+ const touch=await page.context().newCDPSession(page);
+const finger=(type,x,y)=>touch.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:type==='End'?[]:[{x,y}]});
+await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});
+const b=page.locator('[data-id="demo-10"]');
+async function drag(){
+ const bb=await b.boundingBox();
+ await finger('Start',bb.x+20,bb.y+12);
+ await page.waitForTimeout(720);
+ await finger('End');
+ assert.equal(await page.locator('#menuGuest').count(),0);
+ await shot('Context');
+ await page.locator('#armMove').click();
+ const dest=await page.locator('[data-room="201"]').boundingBox();
+ const a=await b.boundingBox();
+ await finger('Start',a.x+20,a.y+12);
+ await finger('Move',a.x+20,dest.y+15);
+ await finger('End');
+ await page.locator('#typeChange').waitFor();
+}
+
+ await drag();await shot('TypeMobile');
+ await page.locator('#typeChange [value=cancel]').click();
+ await confirmType.waitFor({state:'hidden'});
+ assert.equal(await page.locator('[data-room="102"] [data-id="demo-10"]').count(),1);
+ await drag();
+ const confirmBox=await page.locator('#typeChange .primary').boundingBox();
+ await finger('Start',confirmBox.x+20,confirmBox.y+20);
+ await finger('End');
+ await page.locator('[data-room="201"] [data-id="demo-10"]').waitFor();
+ await go();
+ assert.equal(await page.locator('[data-room="201"] [data-id="demo-10"]').count(),1);
+}
+role='staff';await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');role='owner';manage=false;await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');assert.ok(!remote.some(x=>/beds24|functions\/v1/.test(x)));assert.deepEqual(errors,[]);console.log('PASS: administrator gate, settings persistence, Today, status, one-shot vertical drag, collision model, desktop popup, mobile long press, mobile full screen, responsive layout, no booking APIs');}finally{await browser.close();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});

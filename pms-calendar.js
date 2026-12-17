@@ -355,6 +355,17 @@ function finishDrag(e,cancelled=false){
  dialog.showModal();
 }
 function bind(){
+ // A completed drag can suppress the browser's next synthesized click.
+ // Only accept a fresh single touch that starts and ends on the same button.
+ const typeDialog=$('typeChange');
+ typeDialog.addEventListener('touchend',e=>{
+  const button=e.target.closest('button');
+  if(!button||!typeDialog.open||e.touches.length||e.changedTouches.length!==1)return;
+  const touch=e.changedTouches[0];
+  if(document.elementFromPoint(touch.clientX,touch.clientY)?.closest('button')!==button)return;
+  e.preventDefault();
+  typeDialog.close(button.value);
+ },{passive:false});
  setupCreation();
  for(const area of [$('grid'),$('bookingMenu'),$('moveNotice')]){
   for(const event of ['selectstart','copy','dragstart','contextmenu'])area.addEventListener(event,e=>e.preventDefault());

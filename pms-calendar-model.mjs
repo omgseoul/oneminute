@@ -13,7 +13,24 @@ export function sanitizeSettings(s={}){return {price:s.price===true,multiplier:s
 export function sampleBookings(today){const names=['Alex Morgan','김서연','Yuki Tanaka','Daniel Kim','Emma Wilson','박지우','Lin Wei','Sofia Martin','Noah Lee','이하준','Mia Chen','James Park','Hana Sato','Lucas Brown','최윤서','Olivia Han','Leo Wang','김도현','Amelia Clark','Ryan Choi'];const channels=['booking','airbnb','booking','direct','agoda'];let n=0;const list=[];
  rooms.forEach((room,ri)=>{let date=today-35*DAY+(ri%3)*DAY;while(date<today+370*DAY){const nights=1+(n*7+ri)%5;list.push({id:`demo-${n}`,room,name:names[(n+ri*3)%names.length],channel:channels[(n+ri)%5],in:date,out:date+nights*DAY,nights,price:nights*(68000+(ri%4)*9000),statuses:n%11===0?['VIP']:date<today&&date+nights*DAY>today?['Checkin','Pinsent']:[]});date+=(nights+((n+ri)%4===0?2:0))*DAY;n++}});return list;
 }
-export function canMove(bookings,id,room){const b=bookings.find(b=>b.id===id);return !!b&&rooms.includes(room)&&room!==b.room&&!bookings.some(x=>x.id!==id&&x.room===room&&x.in<b.out&&x.out>b.in)}
+export const maxStack=3;
+// Assign the first free lane, reusing it at checkout. The lane count is peak occupancy.
+export function stackRoom(rows){
+ const ends=[],lanes=new Map();
+ for(const b of [...rows].sort((a,b)=>a.in-b.in||a.out-b.out)){
+  let lane=ends.findIndex(end=>end<=b.in);
+  if(lane<0)lane=ends.length;
+  ends[lane]=b.out;
+  lanes.set(b.id,lane);
+ }
+ return {lanes,count:ends.length};
+}
+export function canMove(bookings,id,room){
+ const b=bookings.find(b=>b.id===id);
+ if(!b||!rooms.includes(room)||room===b.room)return false;
+ const overlapping=bookings.filter(x=>x.room===room&&x.in<b.out&&x.out>b.in);
+ return stackRoom([...overlapping,b]).count<=maxStack;
+}
 export function moveBooking(bookings,id,room){if(!canMove(bookings,id,room))return false;bookings.find(b=>b.id===id).room=room;return true}
 export function toggleStatus(b,status){if(!statusNames.includes(status))return;b.statuses=b.statuses||[];if(b.statuses.includes(status)){b.statuses=b.statuses.filter(x=>x!==status);return}if(status==='Checkin')b.statuses=b.statuses.filter(x=>x!=='Checkout');if(status==='Checkout')b.statuses=b.statuses.filter(x=>x!=='Checkin');b.statuses.push(status)}
 export function barBounds(b,start,days,fill){const offset=fill==='full'?0:.5;const a=(b.in-start)/DAY+offset,z=(b.out-start)/DAY+offset;return {left:Math.max(0,a),right:Math.min(days,z),arrival:a>=0,departure:z<=days}}

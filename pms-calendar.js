@@ -224,7 +224,7 @@ function renderInfo(){
    <button id="editFlags" aria-label="예약 아이콘 설정" aria-expanded="false">${badges}<span>＋</span></button>
   </div>
   <div id="flags" class="booking-detail-wide" hidden>${statusNames.map(s=>`<button data-flag="${s}" aria-pressed="${b.statuses.includes(s)}">${statusIcon(s)}${s}</button>`).join('')}</div>
-  <div class="booking-pin-field"><span>비밀번호 발송 :</span><span class="pin-history">${sent?(d.manual?'직접 전달 완료':'발송 완료'):'미발송'}</span>${sent?`<small>발송일 : ${stamp(d.sentAt)}</small>`:''}</div>
+  <div class="booking-pin-field"><span>비밀번호 발송 :</span>${sent?`<span class="pin-history" title="${d.manual?'직접 전달 완료':'발송 완료'}">완료</span>`:'<span>—</span>'}${sent?`<small>발송일 : ${stamp(d.sentAt)}</small>`:''}</div>
   <label class="replyLabel">회신상태 :<select id="replyState">${['회신불필요','회신필요','회신완료'].map(v=>`<option ${v===d.reply?'selected':''}>${v}</option>`).join('')}</select></label>
   ${field('비밀번호',d.code||'미설정')}${field('예약일',stamp(d.booked))}
   ${field('전화번호','없음')}${field('모바일','없음')}

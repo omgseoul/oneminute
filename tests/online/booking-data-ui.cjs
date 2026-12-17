@@ -18,7 +18,7 @@ function fixture(){
  const summary=$('.booking-data-item summary');assert(!summary.querySelector('.pin-badge'));
  const detail=$('.booking-data-item[data-booking="home:101"] .booking-contact-details');
  assert.deepEqual([...detail.querySelectorAll('.booking-reference-numbers>*,.booking-pin-field')].map(el=>el.firstElementChild.textContent),['예약번호 :','Beds24 예약번호 :','비밀번호 발송 :']);
- assert([...detail.children].slice(0,2).every(el=>el.classList.contains('booking-detail-wide')));
+ assert(detail.firstElementChild.classList.contains('booking-detail-wide'));assert(!detail.querySelector('.booking-pin-field').classList.contains('booking-detail-wide'));
  assert.match(detail.querySelector('.booking-pin-field small').textContent,/09:00/);
  assert.match(detail.children[3].textContent,/예약일 : .*12:00/);
  assert.deepEqual([...detail.children].slice(-2).map(el=>el.firstElementChild.textContent),['국적 :','인원 :']);
@@ -30,7 +30,7 @@ function fixture(){
  assert.equal(home.querySelector('.booking-data-details').textContent,expected.get('home:101'),'same booking has identical details in both views');
  assert.equal(home.querySelector('.reservation-summary-price').textContent,'288,000원');
  const otherBooking=$('#bookingList [data-booking="other:101"]');otherBooking.open=true;await tick();
- assert.match(otherBooking.querySelector('.booking-contact-details').textContent,/비밀번호 : 9281/);assert(!otherBooking.querySelector('.booking-pin-field'));assert(otherBooking.querySelector('.pin-send').hidden);assert(home.querySelector('.booking-pin-field'));assert(!home.querySelector('.pin-send').hidden);
+ assert.match(otherBooking.querySelector('.booking-contact-details').textContent,/비밀번호 : 9281/);assert(otherBooking.querySelector('.booking-pin-field').textContent.includes('—'));assert(otherBooking.querySelector('.pin-send').hidden);assert(home.querySelector('.booking-pin-field'));assert(!home.querySelector('.pin-send').hidden);
  assert(w.calls.some(c=>c.action==='booking_detail'&&c.data.property_id==='other'&&c.data.booking_id===101));
  const missing=$('#bookingList [data-booking="home:102"]');missing.open=true;await tick();
  assert.equal(missing.querySelector('.booking-data-details').textContent,expected.get('home:102'));

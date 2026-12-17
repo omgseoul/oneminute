@@ -1,4 +1,6 @@
+import {reviewReply} from './reply-review.mjs';
 import {runManualTest} from './manual-test.mjs';
+import {checkReplyLanguage,addUsage} from './language-check.mjs';
 import {scopedData,ROOM_RULES} from './room-policy.mjs';
 import {combinedInstructions,deliveryEnabled,unavailableReply} from './alert-rules.mjs';
 import {propertyRules,enforcePropertyRouting,fallbackReply} from './property-policy.mjs';
@@ -50,9 +52,9 @@ export function buildRequest(job){
  const data=scopedData(job).map(row=>({id:String(row.id),number:row.number,category:row.category,rooms:row.rooms||'전체',action:row.action||'답변만',title:row.title,answer:row.answer}));
  return {model:MODEL,store:false,service_tier:'default',reasoning:{effort:'low'},max_output_tokens:2048,
   prompt_cache_options:{mode:'explicit',ttl:'30m'},
-  input:[{role:'developer',content:combinedInstructions(job,RULES+'\n'+ROOM_RULES+(actionFormat(job)===FORMAT?'':'\n'+ACTION_RULES),propertyRules(job))},{role:'user',content:[
+  input:[{role:'developer',content:combinedInstructions(job,RULES+(job.reply_language?'\nVerified target language for the guest-facing reply: '+job.reply_language+'. Keep staff reason in Korean.':'')+'\n'+ROOM_RULES+(actionFormat(job)===FORMAT?'':'\n'+ACTION_RULES),propertyRules(job))},{role:'user',content:[
    {type:'input_text',text:JSON.stringify({DATA:data}),prompt_cache_breakpoint:{mode:'explicit'}},
-   {type:'input_text',text:JSON.stringify({room_number:job.room_number||null,room_topics:job.room_topics||[],conversation:job.history,attachment_requires_staff:!!job.has_attachment})}
+   {type:'input_text',text:JSON.stringify({room_number:job.room_number||null,room_topics:job.room_topics||[],conversation:job.history,attachment_requires_staff:!!job.has_attachment,reply_language:job.reply_language||'Use the latest guest message language. Korean DATA and Korean staff reasons NEVER determine the guest reply language.'})}
   ]}],text:{format:actionFormat(job)}};
 }
 export function validateAnswer(value,job){
@@ -102,15 +104,19 @@ export function createGuestAIHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=
      result.estimated=![output.usage?.input_tokens,output.usage?.output_tokens].every(n=>Number.isSafeInteger(n)&&n>=0);
      if(output.status!=='completed')throw Error('incomplete');
      const text=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
-     const parsed=JSON.parse(text);
-     const validated=validateAnswer(parsed,job);
+     const checked=await checkReplyLanguage({parsed:JSON.parse(text),job,key:credentials.key,fetcher,buildRequest,validateAnswer,onUsage:(u,e)=>{addUsage(usage,u,e);if(e)result.estimated=true;}});
+     const {parsed,validated}=checked;
      result={...result,...validated,parts:parsed.parts,sources:scopedData(job).filter(x=>parsed.parts.some(p=>p.sources.includes(String(x.id)))).map(x=>({id:x.id,number:x.number,title:x.title})),reply_topic:validated.disposition==='answer'?replyTopic(parsed,job):null};
     }
-   }catch{result.reason='자동답변 검증 또는 연결 실패 · 직원 확인 필요';if(attempted&&!received)result.estimated=true;}
+   }catch(e){result.reason=String(e?.message||'').startsWith('reply_language')?'게스트 회신 언어 확인 실패 · 직원 확인 필요':'자동답변 검증 또는 연결 실패 · 직원 확인 필요';if(attempted&&!received)result.estimated=true;}
   }
   if(result.disposition==='handoff')result.reply='';
   const finished=await rpc('guest_ai_finish',{p_id:job.id,p_lease:job.lease_id,p_result:{...result,...usage,response_id:responseId}});
   await dispatch(finished.event_id);
+ }
+ async function drainReviews(){
+  const until=Date.now()+45000;
+  try{let reviewed=0;for(let n=0;n<24&&reviewed<4&&Date.now()<until;n++){const job=await rpc('guest_reply_review_claim');if(job.empty)break;if(!job.skip){reviewed++;await reviewReply({job,rpc,fetcher,model:MODEL});}}}catch{/* Durable reviews remain needed until retried. */}
  }
  async function drain(){
   const until=Date.now()+48000;
@@ -131,7 +137,7 @@ export function createGuestAIHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=
    if(new URL(req.url).pathname.endsWith('/worker')){
     const secret=req.headers.get('x-webhook-secret'),cron=req.headers.get('x-worker-secret');
     const authorized=(!!env('PUSH_ADMIN_SECRET')&&secret===env('PUSH_ADMIN_SECRET'))||(cron?.length===64&&await rpc('guest_ai_verify_worker',{p_secret:cron}));
-    if(!authorized)return reply({ok:false},401);waitUntil(drain());return reply({ok:true,queued:true},202);
+    if(!authorized)return reply({ok:false},401);waitUntil(Promise.allSettled([drain(),drainReviews()]));return reply({ok:true,queued:true},202);
    }
    const raw=await req.text();if(new TextEncoder().encode(raw).length>110000)return reply({ok:false,message:'입력 내용이 너무 큽니다.'},413);
    const b=JSON.parse(raw),data=b.data||{};

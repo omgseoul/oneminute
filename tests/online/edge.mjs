@@ -94,6 +94,7 @@ async function testWebhookReply({mode='automatic', disposition='answer', skipCla
    return res({ok:true});
   }
   if(url.includes('/rpc/guest_ai_credentials'))return res({enabled:true,key:'fixture'});
+  if(url.includes('/v1/responses')&&JSON.parse(options.body).text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({target_language:'en',matches:true,confident:true})}]}]});
   if(url.includes('/v1/responses'))return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({reply:'Check-in starts at 3 PM.',disposition,reason:'',alert_kind:disposition==='answer'?'none':'handoff',parts:[{question:'Check-in time?',sources:['1'],needs_human:disposition!=='answer'}]})}]}]});
   if(url.includes('/bookings/messages')&&options.method==='POST'){
    writes.push(body);

@@ -1,5 +1,5 @@
-import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms3';
-import {statusIcon} from './pms-calendar-icons.mjs?v=20261217-pms3';
+import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms4';
+import {statusIcon} from './pms-calendar-icons.mjs?v=20261217-pms4';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,19 +23,33 @@ async function loadBranches(config){
  const saved=read(settingsKey+'-branches');
  selected=Array.isArray(saved)?[...new Set(saved.filter(id=>byBranch(id)))]:[];
  if(!selected.length)selected=[branches.find(p=>p.own).id];
- drawPicker();
-}
-function drawPicker(){
- $('branches').innerHTML=branches.map((p,i)=>{
-  const order=selected.indexOf(p.id);
-  return `<button data-index="${i}" aria-pressed="${order>=0}"><span>${esc(p.name)}</span><small>${order<0?'':order+1}</small></button>`;
- }).join('');
- $('allBranches').setAttribute('aria-pressed',String(selected.length===branches.length));
-}
-function selectBranches(ids){
- disarm();hideMenu();selected=ids;
- write(settingsKey+'-branches',ids);
- drawPicker();$('viewport').scrollTop=0;render();
+ const control=window.omgPropertySelector.mountStatic({
+  host:$('branchPicker'),properties:list,alwaysShow:true,
+  onChange(ids){
+   disarm();hideMenu();
+   selected=[...selected.filter(id=>ids.includes(id)),...ids.filter(id=>!selected.includes(id))];
+   write(settingsKey+'-branches',selected);
+   showOrder();$('viewport').scrollTop=0;render();
+  }
+ });
+ control.setSelectedIds(selected,false);
+ function showOrder(){
+  const root=control.root;
+  for(const input of root.querySelectorAll('input[data-id]')){
+   const rank=selected.indexOf(input.dataset.id)+1;
+   const label=input.closest('label');
+   if(rank)label.dataset.order=String(rank);
+   else delete label.dataset.order;
+  }
+  if(selected.length<branches.length||branches.length===1){
+   const name=byBranch(selected[0]).name;
+   root.querySelector('.property-picker-name').textContent=name;
+   const button=root.querySelector('button');
+   button.title=selected.map(id=>byBranch(id).name).join(', ');
+   button.setAttribute('aria-label','지점 선택 · '+button.title);
+  }
+ }
+ showOrder();
 }
 function branchKey(p){return p.own?dataKey:dataKey+':'+p.id}
 function saveDemo(){
@@ -138,14 +152,14 @@ function drawColors(colors){
   };
  }
 }
-function colorStyle(key){const c=settings.colors[key];return `background:${c}28;color:#24405b;box-shadow:inset 0 -2px ${c}70`}
+function colorStyle(key){const c=settings.colors[key];return `background:${c}38;color:#24405b;box-shadow:inset 0 -2px ${c}70`}
 function sidebar(v){folded=v;document.body.classList.toggle('collapsed',v);$('menu').setAttribute('aria-label',v?'사이드바 펼치기':'사이드바 숨기기');$('menu').innerHTML=v?'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-12-3 4 3 4"/></svg>';write(settingsKey+'-sidebar',v);requestAnimationFrame(render)}
 function disarm(){armed=null;$('moveNotice').hidden=true;document.querySelectorAll('.move-armed').forEach(e=>e.classList.remove('move-armed'))}
 function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLeft,y=vp.scrollTop;days=mode==='week'?7:new Date(Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth()+1,0)).getUTCDate();const roomWidth=mobile()?76:96,rowHeight=settings.density==='comfortable'?48:mobile()?40:36;dayWidth=Math.max(mobile()?86:mode==='month'?48:96,(vp.clientWidth-roomWidth)/days);document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
  let html='<div class="grid-head"><div class="head-main"><div class="corner">객실</div><div class="dates">'+dates.map(d=>`<div class="day${classes(d)}" title="${full(d)}${d===today?' Today':''}"><b>${new Date(d).getUTCDate()}</b><span>${'일월화수목금토'[new Date(d).getUTCDay()]}</span></div>`).join('')+'</div></div>';
  html+='</div>';
  for(const branch of selected){
-  html+=`<div class="branch-title" data-site="${esc(branch)}"><b>${esc(byBranch(branch).name)}</b></div>`;
+  if(selected.length>1)html+=`<div class="branch-title" data-site="${esc(branch)}"><b>${esc(byBranch(branch).name)}</b></div>`;
  for(const [type,groupRooms] of groups){const label=type.split(' ').map((word,index)=>Array.from(word,(c,i)=>`<span${index&&i===0?' class="word-start"':''}>${esc(c)}</span>`).join('')).join('');html+=`<div class="room-group"><div class="type-rail" title="${esc(type)}" aria-label="${esc(type)}"><div aria-hidden="true">${label}</div></div><div class="room-rows">`;
   for(const room of groupRooms){
    const visible=bookings.filter(b=>b.branch===branch&&b.room===room&&b.out+(settings.fill==='half'?DAY/2:0)>start&&b.in<start+days*DAY);
@@ -193,14 +207,6 @@ function cancelHold(){if(hold){clearTimeout(hold.timer);hold=null}}
 function finishDrag(e,cancelled=false){if(!drag)return;const active=drag;drag=null;cancelAnimationFrame(scrollFrame);active.el.releasePointerCapture?.(active.pointer);const moved=!cancelled&&moveBooking(active.rows,active.id,active.target);disarm();render();if(moved){saveDemo();notify(`${active.target}호로 이동했습니다. 날짜는 유지됩니다.`)}else notify(cancelled?'객실 이동을 취소했습니다.':active.target&&active.target!==bookings.find(b=>b.id===active.id)?.room?'같은 객실에 겹치는 예약은 최대 3건까지 가능합니다.':'다른 객실로 드래그해 주세요.');suppressClickUntil=Date.now()+600}
 function bind(){
  setupCreation();
- $('branches').onclick=e=>{
-  const item=e.target.closest('[data-index]');if(!item)return;
-  const id=branches[item.dataset.index].id;
-  const next=selected.includes(id)?selected.filter(x=>x!==id):[...selected,id];
-  if(next.length)selectBranches(next);
-  else notify('최소 한 지점을 선택해 주세요.');
- };
- $('allBranches').onclick=()=>selectBranches(selected.length===branches.length?[branches.find(p=>p.own).id]:[...selected,...branches.map(p=>p.id).filter(id=>!selected.includes(id))]);
  for(const area of [$('grid'),$('bookingMenu'),$('moveNotice')]){
   for(const event of ['selectstart','copy','dragstart','contextmenu'])area.addEventListener(event,e=>e.preventDefault());
  }

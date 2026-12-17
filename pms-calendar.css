@@ -51,3 +51,31 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 #branchPicker .property-picker-id{grid-column:3}
 #branchPicker .property-picker-option input{grid-column:4}
 #branchPicker .property-picker-option>span{grid-column:2}
+#reservationCard{border-radius:13px;border:1px solid #dce3ed;background:#fff;color:#203b52;overflow:hidden;font-family:Arial,'Noto Sans KR',sans-serif}
+#summaryRow{display:flex;align-items:center;width:100%;gap:9px;padding:12px 10px;color:#697e90;font-size:12px;white-space:nowrap}
+#summaryRow strong{flex:1;text-align:left;font-size:14px;color:#203548;overflow:hidden;text-overflow:ellipsis}
+#summaryRow:after{content:'⌄';color:#8296a8;font-size:16px}
+#summaryRow[aria-expanded=true]:after{transform:rotate(180deg)}
+#summaryRow img,.booking-site-row img{width:17px;height:17px}
+#reservationCard .status-tag{background:#eaf3ff;color:#28669f;border-radius:6px}
+#reservationCard .booking-contact-details{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+#reservationCard .booking-pin-field small{width:100%}
+#reservationCard .booking-reference-block{gap:4px}
+#reservationCard .booking-reference-block>div{min-width:0}
+#reservationCard .booking-reference-numbers{min-width:0}
+#reservationCard .roomHistory,.replyLabel,#lockPanel label{display:flex;align-items:center;justify-content:space-between;color:#718195;font-size:11px;gap:3px}
+.replyLabel{white-space:nowrap;font-weight:600}
+.replyLabel select,#demoCode{min-width:0;border:1px solid #dfe8f2;background:#f3f8fd;color:#346594;font:inherit;padding:5px 1px;border-radius:6px}
+#editFlags,#flags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;padding:0;max-width:98px}
+#editFlags>span,#flags button{border-radius:7px;background:#edf6ff;border:1px solid #d6e5f3;display:grid;place-items:center;color:#477396}
+#editFlags>span:last-child{width:28px;height:28px;border:1px dashed #91a5b8;background:#fff}
+#reservationCard #flags{max-width:none;justify-content:flex-start}
+#flags button{font-size:10px;padding:5px;background:white}
+#flags button[aria-pressed=true]{background:#ddecfa}
+#lockPanel label{font-size:13px;padding:12px 0}
+#lockPanel small,#demoFeedback{font-size:11px;color:#637d94}
+#demoFeedback:empty{display:none}
+#chatPanel{margin-top:14px}
+#chatLog{min-height:34vh;max-height:52dvh}
+#reservationDialog:has(#chatPanel:not([hidden])){min-height:75dvh}
+@media(max-width:380px){#reservationDialog .detail-shell{padding:0 7px}#reservationCard .booking-data-details{padding:0 9px 10px}#summaryRow{gap:6px}#reservationCard .booking-contact-details{column-gap:6px}.replyLabel{font-size:10px}}

@@ -1,5 +1,5 @@
-import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms4';
-import {statusIcon} from './pms-calendar-icons.mjs?v=20261217-pms4';
+import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms5';
+import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms5';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -118,7 +118,7 @@ function setupCreation(){
   if(!name)return error('이름을 입력해 주세요.');
   if(!(z>a))return error('체크아웃은 체크인 이후로 선택해 주세요.');
   if(occupied(draft.branch,draft.room,a,z))return error('선택한 기간에 기존 예약이 있습니다.');
-  bookings.push({...draft,id:'new-'+crypto.randomUUID(),name,in:a,out:z,nights:(z-a)/DAY,channel:$('newChannel').value,price:$('newPrice').valueAsNumber,statuses:[]});
+  bookings.push({...draft,id:'new-'+crypto.randomUUID(),created:Date.now()+9*3600000,name,in:a,out:z,nights:(z-a)/DAY,channel:$('newChannel').value,price:$('newPrice').valueAsNumber,statuses:[]});
   saveDemo();$('newStay').close();
   if(z<=start||a>=start+days*DAY)start=a;
   render();notify('가상 예약을 생성했습니다.');
@@ -179,7 +179,127 @@ function shift(n){if(mode==='week')start+=n*7*DAY;else{const d=new Date(start),l
 function openSettings(){$('settingsDialog').returnValue='';hideMenu();disarm();if(mobile())sidebar(true);$('showPrice').checked=settings.price;$('showMultiplier').checked=settings.multiplier;$('fillMode').value=settings.fill;$('density').value=settings.density;drawColors(settings.colors);$('settingsDialog').showModal()}
 function hideMenu(){menuId=null;$('bookingMenu').hidden=true;document.querySelector('.status-parent').classList.remove('open');$('statusMenuButton').setAttribute('aria-expanded','false')}
 function openMenu(id,x,y){if(drag)return;const b=bookings.find(b=>b.id===id);if(!b)return;menuId=id;$('menuGuest').textContent=`${b.room} · ${b.name}`;$('armMove').innerHTML=armed===id?'객실이동 취소':'객실이동 <small>1회</small>';$('statusSubmenu').innerHTML=statusNames.map(s=>`<button role="menuitemcheckbox" data-status="${s}" aria-checked="${b.statuses.includes(s)}">${statusIcon(s)}${s}<span>${b.statuses.includes(s)?'✓':''}</span></button>`).join('');const menu=$('bookingMenu');menu.hidden=false;menu.classList.toggle('flip',!mobile()&&x+350>innerWidth);menu.style.left=Math.min(Math.max(8,x),innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(Math.max(8,y),innerHeight-(mobile()?350:280)-8)+'px';$('armMove').focus();suppressClickUntil=Date.now()+350}
-function openDetail(id){hideMenu();disarm();const b=bookings.find(b=>b.id===id);if(!b)return;detailId=id;$('chatText').value='';$('guest').textContent=b.name;$('roomHeading').textContent=byBranch(b.branch).name+' · '+b.room;$('stayHeading').textContent=short(b.in)+'–'+short(b.out)+' · '+channelNames[b.channel];$('price').textContent=b.price.toLocaleString('ko-KR')+'원';$('infoPanel').innerHTML=`<div style="font-size:12px;color:#687e91">예약사이트　<strong>${channelNames[b.channel]}</strong></div><div class="detail-dates"><div><label>체크인</label><b>${full(b.in)}</b></div><span>→</span><div><label>체크아웃</label><b>${full(b.out)}</b></div></div><div class="fields"><div class="wide"><label>예약번호 :</label>　SIM-${b.id}</div><div class="wide"><label>PMS 예약번호 :</label>　${b.id}</div><div><label>비밀번호 발송 :</label> <span class="badge">${b.statuses.includes('Pinsent')?'발송 완료':'미발송'}</span></div><div><label>회신상태 :</label> <span class="badge">회신불필요</span></div><div><label>비밀번호 :</label>　••••</div><div><label>숙박 :</label>　${b.nights}박</div><div class="wide"><label>객실배정내역 :</label>　${b.room}호</div></div><div class="status-icons">${b.statuses.map(statusIcon).join('')}</div>`;tab('info');$('reservationDialog').showModal();history.pushState({pmsReservation:true},'','#'+id)}
+const demoDetails=new Map();
+const current=()=>bookings.find(b=>b.id===detailId);
+function facts(b){
+ if(!demoDetails.has(b.id)){
+  const number=Array.from(b.id).reduce((v,c)=>(v*31+c.charCodeAt(0))%90000000,0)+10000000;
+  demoDetails.set(b.id,{number,code:String(number).slice(-4),reply:'회신불필요',ai:false,booked:b.id.startsWith('new-')?(Number.isFinite(b.created)&&Math.abs(b.created)<8640000000000000?b.created:null):b.in-30*DAY+9*3600000});
+ }
+ return demoDetails.get(b.id);
+}
+function renderInfo(){
+ const b=current(),d=facts(b),sent=b.statuses.includes('Pinsent');
+ const field=(label,value)=>`<p class="booking-detail-field"><span>${label} :</span><strong>${esc(value)}</strong></p>`;
+ const site=channelNames[b.channel],state=b.statuses.includes('Checkout')?'체크아웃':b.statuses.includes('Checkin')?'체크인':'신규';
+ const stamp=t=>t?short(t)+'. '+new Date(t).toISOString().slice(11,16):'—';
+ const badges=b.statuses.map(statusIcon).join('');
+ $('infoPanel').innerHTML=`
+ <p class="booking-site-row"><span>예약사이트</span><strong>${channelIcon(b.channel)}${site}</strong><span class="status-tag">${state}</span></p>
+ <p class="booking-full-dates"><span>체크인 <time>${full(b.in)}</time></span><span>→</span><span>체크아웃 <time>${full(b.out)}</time></span></p>
+ <div class="booking-contact-details">
+  <div class="booking-reference-block booking-detail-wide">
+   <div>${field('예약번호','SIM-'+d.number)}${field('Beds24 예약번호','—')}</div>
+   <button id="editFlags" aria-label="예약 아이콘 설정" aria-expanded="false">${badges}<span>＋</span></button>
+  </div>
+  <div id="flags" class="booking-detail-wide" hidden>${statusNames.map(s=>`<button data-flag="${s}" aria-pressed="${b.statuses.includes(s)}">${statusIcon(s)}${s}</button>`).join('')}</div>
+  <div class="booking-pin-field"><span>비밀번호 발송 :</span><span class="pin-history">${sent?(d.manual?'직접 전달 완료':'발송 완료'):'미발송'}</span>${sent?`<small>발송일 : ${stamp(d.sentAt)}</small>`:''}</div>
+  <label class="replyLabel">회신상태 :<select id="replyState">${['회신불필요','회신필요','회신완료'].map(v=>`<option ${v===d.reply?'selected':''}>${v}</option>`).join('')}</select></label>
+  ${field('비밀번호',d.code||'미설정')}${field('예약일',stamp(d.booked))}
+  ${field('전화번호','없음')}${field('모바일','없음')}
+  ${field('국적','—')}${field('인원','성인 2 · 아동 0')}
+  <div class="booking-detail-wide roomHistory">${field('객실배정내역',b.room+'호')}<small>시각 미확인</small></div>
+ </div>`;
+ $('replyState').onchange=e=>d.reply=e.target.value;
+ $('editFlags').onclick=()=>{
+  $('flags').hidden=!$('flags').hidden;
+  $('editFlags').setAttribute('aria-expanded',String(!$('flags').hidden));
+ };
+ $('flags').onclick=e=>{
+  const item=e.target.closest('[data-flag]');if(!item)return;
+  toggleStatus(b,item.dataset.flag);saveDemo();render();renderInfo();
+ };
+ $('demoCode').value=d.code;$('demoAI').checked=d.ai;
+}
+function expandCard(open){
+ $('summaryRow').setAttribute('aria-expanded',String(open));
+ $('reservationBody').hidden=!open;
+}
+function openDetail(id,push=true){
+ hideMenu();disarm();
+ const b=bookings.find(b=>b.id===id);if(!b)return;
+ detailId=id;
+ const property=byBranch(b.branch).name;
+ $('summaryRow').innerHTML=`<strong>${esc(b.name)}</strong><span>${b.room}</span><span>${short(b.in)}–${short(b.out)}</span><span>${esc(Array.from(property).slice(0,3).join(''))}</span>${channelIcon(b.channel)}`;
+ $('roomHeading').textContent=property+' · '+b.room;
+ $('price').textContent='KRW '+b.price.toLocaleString('ko-KR');
+ $('chatText').value='';$('demoFeedback').textContent='';
+ $('openThread').href='#thread/'+encodeURIComponent(id)+'?property='+encodeURIComponent(b.branch);
+ renderInfo();tab('info');viewThread(false);
+ $('reservationDialog').showModal();
+ if(push)history.pushState({pmsReservation:id},'','#'+encodeURIComponent(id));
+}
+function viewThread(open){
+ $('calendarBack').textContent=open?'‹ 예약정보':'‹ 달력으로';
+ $('chatPanel').hidden=!open;
+ $('detailActions').hidden=open;
+ expandCard(!open);
+ $('reservationDialog').scrollTop=0;
+ if(open)showChat();
+}
+function tab(name){
+ for(const key of ['info','lock']){
+  $(key+'Panel').hidden=name!==key;
+  $(key+'Tab').setAttribute('aria-selected',String(name===key));
+ }
+}
+function closeDetail(){
+ if(history.state?.pmsThread)history.go(-2);
+ else if(history.state?.pmsReservation)history.back();
+ else $('reservationDialog').close();
+}
+function bindDetails(){
+ $('summaryRow').onclick=()=>expandCard($('reservationBody').hidden);
+ $('calendarBack').onclick=()=>history.back();
+ $('closeReservation').onclick=closeDetail;
+ $('reservationDialog').addEventListener('cancel',e=>{e.preventDefault();history.back()});
+ $('reservationDialog').onclick=e=>{
+  if(e.target!==$('reservationDialog'))return;
+  const r=e.target.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetail();
+ };
+ window.addEventListener('popstate',e=>{
+  if(!$('reservationDialog').open){
+   if(e.state?.pmsReservation&&bookings.some(b=>b.id===e.state.pmsReservation&&selected.includes(b.branch))){
+    openDetail(e.state.pmsReservation,false);viewThread(!!e.state.pmsThread);
+   }
+   return;
+  }
+  if(e.state?.pmsReservation===detailId){viewThread(!!e.state.pmsThread);if(!e.state.pmsThread)tab('info');}
+  else $('reservationDialog').close();
+ });
+ $('infoTab').onclick=()=>tab('info');$('lockTab').onclick=()=>tab('lock');
+ $('openThread').onclick=e=>{
+  e.preventDefault();
+  history.pushState({pmsReservation:detailId,pmsThread:true},'',e.currentTarget.href);
+  viewThread(true);
+ };
+ $('demoCode').onchange=e=>{
+  facts(current()).code=e.target.value.replace(/\D/g,'');renderInfo();
+ };
+ $('demoAI').onchange=e=>facts(current()).ai=e.target.checked;
+ function deliver(manual){
+  const b=current(),d=facts(b);
+  if(!d.code){$('demoFeedback').textContent='도어락·AI에서 가상 번호를 입력해 주세요.';return}
+  if(!manual)chats.set(detailId,[...(chats.get(detailId)||[]),'[모의 발송] '+b.room+'호 비밀번호 '+d.code]);
+  d.manual=manual;d.sentAt=Date.now()+9*3600000;
+  if(!b.statuses.includes('Pinsent'))toggleStatus(b,'Pinsent');
+  saveDemo();render();renderInfo();
+  $('demoFeedback').textContent=manual?'가상 예약에 직접 전달 완료로 기록했습니다.':'가상 대화방에만 전송했습니다.';
+ }
+ $('sendDemoPin').onclick=()=>deliver(false);
+ $('manualDemoPin').onclick=()=>deliver(true);
+}
 const chats=new Map();
 function showChat(){
  const b=bookings.find(b=>b.id===detailId);
@@ -193,14 +313,6 @@ function showChat(){
  }
  log.scrollTop=log.scrollHeight;
 }
-function tab(name){
- for(const key of ['info','lock','chat']){
-  $(key+'Panel').hidden=name!==key;
-  $(key+'Tab').classList.toggle('active',name===key);
- }
- if(name==='chat')showChat();
-}
-function closeDetail(){if(history.state?.pmsReservation)history.back();else $('reservationDialog').close()}
 function targetAt(x,y){const bounds=$('viewport').getBoundingClientRect();if(x<bounds.left||x>bounds.right||y<bounds.top+document.querySelector('.grid-head').offsetHeight||y>bounds.bottom)return null;const row=document.elementFromPoint(x,y)?.closest('.room-row');return row&&row.dataset.branch===drag.branch?+row.dataset.room:null}
 function drawDrag(){if(!drag)return;const vp=$('viewport'),rect=vp.getBoundingClientRect(),top=rect.top+document.querySelector('.grid-head').offsetHeight;if(drag.y<top+30)vp.scrollTop-=5;else if(drag.y>rect.bottom-30)vp.scrollTop+=5;drag.el.style.transform=`translateY(${drag.y-drag.startY+vp.scrollTop-drag.scrollY}px)`;document.querySelectorAll('.drop-valid,.drop-invalid').forEach(e=>e.classList.remove('drop-valid','drop-invalid'));drag.target=targetAt(drag.x,drag.y);if(drag.target){const row=document.querySelector(`.room-row[data-branch="${CSS.escape(drag.branch)}"][data-room="${drag.target}"]`);row?.classList.add(canMove(drag.rows,drag.id,drag.target)?'drop-valid':'drop-invalid')}scrollFrame=requestAnimationFrame(drawDrag)}
 function cancelHold(){if(hold){clearTimeout(hold.timer);hold=null}}
@@ -214,7 +326,7 @@ function bind(){
  window.addEventListener('pointercancel',cancelHold);
 
  $('menu').onclick=()=>sidebar(!folded);document.querySelector('.backdrop').onclick=()=>sidebar(true);$('calendarNav').onclick=()=>sidebar(true);$('displaySettings').onclick=$('menuSettings').onclick=openSettings;$('prev').onclick=()=>shift(-1);$('next').onclick=()=>shift(1);$('today').onclick=()=>{const nextToday=todayStamp(session.timezone);if(nextToday!==today){today=nextToday;loadBookings()}start=today;changePeriod()};for(const id of ['week','month'])$(id).onclick=()=>{mode=id;changePeriod()};$('dateRange').onclick=()=>{$('datePop').returnValue='';$('dateInput').value=iso(start);$('datePop').showModal()};$('datePop').addEventListener('close',()=>{if($('datePop').returnValue==='apply'&&$('dateInput').value){start=Date.parse($('dateInput').value+'T00:00:00Z');changePeriod()}});
- $('settingsDialog').addEventListener('close',()=>{if($('settingsDialog').returnValue!=='save')return;settings=sanitizeSettings({price:$('showPrice').checked,multiplier:$('showMultiplier').checked,fill:$('fillMode').value,density:$('density').value,colors:Object.fromEntries([...document.querySelectorAll('[data-channel]')].map(e=>[e.dataset.channel,e.value]))});write(settingsKey,settings);render()});$('resetColors').onclick=()=>drawColors(defaults.colors);$('resetDemo').onclick=()=>{disarm();loadBookings(true);chats.clear();saveDemo();render();notify('가상 예약을 초기화했습니다.')};$('cancelMove').onclick=()=>{disarm();render()};
+ $('settingsDialog').addEventListener('close',()=>{if($('settingsDialog').returnValue!=='save')return;settings=sanitizeSettings({price:$('showPrice').checked,multiplier:$('showMultiplier').checked,fill:$('fillMode').value,density:$('density').value,colors:Object.fromEntries([...document.querySelectorAll('[data-channel]')].map(e=>[e.dataset.channel,e.value]))});write(settingsKey,settings);render()});$('resetColors').onclick=()=>drawColors(defaults.colors);$('resetDemo').onclick=()=>{disarm();loadBookings(true);chats.clear();demoDetails.clear();saveDemo();render();notify('가상 예약을 초기화했습니다.')};$('cancelMove').onclick=()=>{disarm();render()};
  $('grid').addEventListener('contextmenu',e=>{const el=e.target.closest('.booking');if(el&&e.pointerType!=='touch'&&menuId!==el.dataset.id){e.preventDefault();cancelHold();openMenu(el.dataset.id,e.clientX,e.clientY)}});$('grid').onclick=e=>{const el=e.target.closest('.booking');if(!el||Date.now()<suppressClickUntil||armed===el.dataset.id)return;openDetail(el.dataset.id)};
  $('grid').addEventListener('pointerdown',e=>{const el=e.target.closest('.booking');if(e.button!==0)return;
  if(!el){
@@ -227,7 +339,7 @@ function bind(){
  $('grid').addEventListener('pointermove',e=>{if(drag){e.preventDefault();drag.y=e.clientY;return}if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>9)cancelHold()});$('grid').addEventListener('pointerup',e=>{cancelHold();finishDrag(e)});$('grid').addEventListener('pointercancel',e=>{cancelHold();finishDrag(e,true)});$('viewport').addEventListener('scroll',()=>{cancelHold();if(!drag)hideMenu()});
  $('armMove').onclick=()=>{const id=menuId;if(id===armed){disarm();hideMenu();render();return}armed=id;hideMenu();$('moveNotice').hidden=false;$('moveNotice').querySelector('span').textContent='선택한 예약을 위·아래로 드래그 · 날짜 고정 · 최대 3건 · 1회';render()};$('statusMenuButton').onclick=()=>{const p=document.querySelector('.status-parent');p.classList.toggle('open');$('statusMenuButton').setAttribute('aria-expanded',String(p.classList.contains('open')))};$('statusSubmenu').onclick=e=>{const item=e.target.closest('[data-status]');if(!item||!menuId)return;toggleStatus(bookings.find(b=>b.id===menuId),item.dataset.status);saveDemo();hideMenu();render()};$('statusMenuButton').onkeydown=e=>{if(e.key==='ArrowRight'){document.querySelector('.status-parent').classList.add('open');$('statusSubmenu').querySelector('button').focus()}};
  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#bookingMenu')&&!$('bookingMenu').hidden)hideMenu()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){cancelHold();hideMenu();if(drag)finishDrag(e,true);else{disarm();render()}}});window.addEventListener('blur',()=>{cancelHold();if(drag)finishDrag(null,true)});window.addEventListener('resize',()=>{hideMenu();if(drag)finishDrag(null,true);render()});
- $('calendarBack').onclick=$('closeReservation').onclick=closeDetail;$('reservationDialog').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});$('reservationDialog').onclick=e=>{if(e.target===$('reservationDialog')){const r=$('reservationDialog').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetail()}};window.addEventListener('popstate',()=>{if($('reservationDialog').open)$('reservationDialog').close()});$('infoTab').onclick=()=>tab('info');$('lockTab').onclick=()=>tab('lock');$('chatTab').onclick=()=>tab('chat');
+ bindDetails();
  $('chatForm').onsubmit=e=>{
   e.preventDefault();
   const text=$('chatText').value.trim();

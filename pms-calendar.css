@@ -98,7 +98,7 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 @media(max-width:700px){.type-rail{line-height:1.05}}
 
 .room-label{line-height:1;align-items:center;font-variant-numeric:tabular-nums}
-.room-label>span{display:block;text-box-trim:trim-both;text-box-edge:cap alphabetic}
+.room-label>span{display:block;flex:none;white-space:nowrap;text-box-trim:trim-both;text-box-edge:cap alphabetic}
 .booking .name{line-height:1.15}
 .booking.short-bar{padding-inline:2px;gap:0}
 .booking.short-bar .status-icons:not(:empty){max-width:15px}
@@ -107,3 +107,8 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 .narrow-days .day.today-col b{height:20px;min-width:22px}
 .narrow-days .day span{font-size:10px}
 .narrow-days .metric{font:8px Arial,sans-serif;letter-spacing:-.25px}
+
+.room-label{min-width:0;overflow:hidden}
+.head-main .corner{padding:0;justify-content:center}
+.dates{flex:1;min-width:0}
+.track .cell,.dates .day,.metric-row .metric{flex:1 1 0;min-width:0}

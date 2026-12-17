@@ -75,6 +75,8 @@ async function moveTo102(id){
  await page.mouse.up();
 }
 const baseHeight=(await dest.boundingBox()).height;
+assert.ok(Math.abs(baseHeight-29.16)<.05);
+assert.ok(Math.abs((await b.boundingBox()).height-21.06)<.05);
 await moveTo102(473);
 assert.ok(await confirmType.isVisible());
 assert.match(await page.locator('#moveFrom').innerText(),/Single · 201호/);
@@ -97,18 +99,29 @@ const positions=await Promise.all([10,473,590].map(id=>dest.locator('[data-id="d
 assert.equal(new Set(positions.map(p=>p.y)).size,3);
 await page.locator('#month').click();await page.locator('#today').click();assert.equal(await page.locator('.day').first().getAttribute('title'),'2026.12.17 Today');await page.locator('#week').click();await page.locator('#menu').click();await shot('PMS_PC_MenuHidden');await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await shot('PMS_Mobile');
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<.05,actual+' vs '+expected);
-near((await page.locator('.day').first().boundingBox()).width,68.8);
+near((await page.locator('.day').first().boundingBox()).width,51.6);
 near((await page.locator('.corner').first().boundingBox()).width,72.2);
-near((await page.locator('.room-row').first().boundingBox()).height,36);
-near(await page.locator('.booking .name').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),10.45);
+near((await page.locator('.room-row').first().boundingBox()).height,32.4);
+near(await page.locator('.booking .name').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),9.9275);
 assert.equal(await page.locator('#menuGuest').count(),0);
+near((await page.locator('.booking').first().boundingBox()).height,25.11);
+await page.locator('#month').click();
+near((await page.locator('.day').first().boundingBox()).width,51.6);
+await shot('CompactMonth');
+assert.ok(await page.locator('.room-row').evaluateAll(rows=>rows.every(row=>{
+ const center=el=>{const r=el.getBoundingClientRect();return r.y+r.height/2};
+ const label=row.querySelector('.room-label span');
+ return Math.abs(center(label)-center(row))<.3 &&
+  [...row.querySelectorAll('.booking')].every(bar=>Math.abs((center(bar)-row.getBoundingClientRect().y)%32.4-16.2)<.1);
+})), 'Room numbers and each stacked bar are centered');
+await page.locator('#week').click();
 const empty=page.locator('[data-room="102"] .cell').nth(2);
 await empty.dispatchEvent('pointerdown',{pointerType:'touch',button:0,clientX:282,clientY:195,pointerId:9});
 await page.waitForTimeout(580);
 assert.equal(await page.locator('#newStay').isVisible(),true);
 await page.locator('#dismissNew').click();
 assert.equal(await page.locator('.booking .name').first().evaluate(el=>getComputedStyle(el).userSelect),'none');
-assert.ok(await page.locator('.room-group').first().evaluate(g=>g.clientHeight===[...g.querySelectorAll('.room-row')].reduce((v,r)=>v+r.offsetHeight,0)));
+assert.ok(await page.locator('.room-group').first().evaluate(g=>Math.abs(g.getBoundingClientRect().height-parseFloat(getComputedStyle(g).borderBottomWidth)-[...g.querySelectorAll('.room-row')].reduce((v,r)=>v+r.getBoundingClientRect().height,0))<.05));
 assert.equal(await page.locator('#today').isVisible(),true);assert.equal(await page.locator('#displaySettings').isVisible(),false);await page.locator('#menu').click();await picker.click();await shot('MobilePicker');
 assert.ok(await page.locator('.property-picker-panel').isVisible());
 await picker.click();await page.locator('#menuSettings').click();await page.locator('#fillMode').selectOption('full');await page.locator('#settingsDialog button[value=save]').click();await page.waitForTimeout(50);await page.locator('#viewport').evaluate(e=>e.scrollLeft=0);const visible=page.locator('.booking').first();await visible.dispatchEvent('pointerdown',{pointerType:'touch',button:0,clientX:140,clientY:170,pointerId:4});await page.waitForTimeout(550);assert.equal(await page.locator('#bookingMenu').isVisible(),true);await page.locator('#statusMenuButton').click();await shot('PMS_Mobile_Status');await page.locator('[data-status=Cleaning]').click();await visible.dispatchEvent('pointerup',{pointerType:'touch',pointerId:4});await page.waitForTimeout(400);await visible.click();assert.equal(await page.locator('#reservationDialog').evaluate(e=>e.open),true);assert.equal(Math.round((await page.locator('#reservationDialog').boundingBox()).width),390);assert.equal(await page.locator('#reservationCard [role=tab]').count(),2);

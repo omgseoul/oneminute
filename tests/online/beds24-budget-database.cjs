@@ -7,6 +7,8 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await db.exec(old.slice(old.indexOf('create table if not exists omg_private.online_sync_state'),old.lastIndexOf('commit;')));
  await db.exec(fs.readFileSync('supabase/setup/rate_management.sql','utf8'));
  const sql=fs.readFileSync('supabase/setup/beds24_request_budget.sql','utf8');await db.exec(sql);await db.exec(sql);
+ await db.exec(fs.readFileSync('supabase/setup/beds24_sync_wait_states.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/setup/beds24_sync_wait_states.sql','utf8'));
  const call=async(q,args=[])=>(await db.query(q,args)).rows[0]?.v;
  const ctl=(a,p=id(1),data={})=>call('select public.online_sync_control($1,$2,$3) v',[a,p,JSON.stringify(data)]);
  const acquire=(p=id(1),priority=1,feature='online')=>ctl('acquire',p,{feature,priority,endpoint:'/bookings',method:'GET'});
@@ -60,5 +62,18 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await defer('iot',id(1),{id:id(70),lease:id(71)});
  const iot=await call('select to_jsonb(j) v from omg_private.iot_jobs j where id=$1',[id(70)]);assert.equal(iot.status,'waiting');assert.equal(iot.attempt,2,'API waits do not consume lock failure attempts');
 
+ // Sync state exposes successful cache reuse separately from contention.
+ await db.exec("update omg_private.online_sync_state set next_at=null,leased_until=null");
+ const scope='thread:900',begin=()=>ctl('begin',id(1),{scope});
+ let sync=await begin();assert(sync.lease);assert.equal((await begin()).reason,'in_progress');
+ await ctl('finish',id(1),{scope,lease:sync.lease,success:false,deferred_reason:'busy',retry_at:new Date(Date.now()+3000).toISOString()});
+ let waiting=await begin();assert.equal(waiting.reason,'busy');assert(Date.parse(waiting.retry_at)<Date.now()+10000,'brief contention is not delayed by the old fixed minute');
+ await db.exec("update omg_private.online_sync_state set next_at=null");sync=await begin();
+ await ctl('finish',id(1),{scope,lease:id(999),success:true});assert.equal((await begin()).reason,'in_progress','wrong lease cannot report success');
+ await ctl('finish',id(1),{scope,lease:sync.lease,success:true});assert.equal((await begin()).reason,'recent');
+ await ctl('finish',id(1),{scope,lease:sync.lease,success:false,deferred_reason:'busy'});assert.equal((await begin()).reason,'recent','repeated finish cannot overwrite a completed sync');
+ await ctl('cooldown',id(1),{seconds:123,reason:'provider_limit'});assert.equal((await ctl('check',id(2))).reason,'provider_limit','shared account retains actual 429 provenance');
+ assert.equal((await ctl('begin',id(2),{scope:'thread:901'})).reason,'provider_limit');
+ assert.equal((await ctl('check',id(3))).skip,false,'unrelated accounts remain independent');
  console.log('Beds24 database: account serialization, independent accounts, reserve, resets, priority, telemetry, metadata privacy, safe wait and service-only authorization passed');
  }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

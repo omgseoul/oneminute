@@ -1,9 +1,12 @@
 // Shared across the Beds24 and IoT workers. No tokens, URLs with query values,
 // guest content or PINs are included in accounting records.
+export function beds24WaitMessage(reason='limit') {
+ return ({busy:'다른 Beds24 요청을 처리 중입니다.',pace:'Beds24 요청 간격을 조절 중입니다.',in_progress:'이 대화를 동기화 중입니다.',priority:'자동메시지를 먼저 처리하고 있습니다.',budget:'자동메시지용 호출 여유를 확보하기 위해 조회를 잠시 대기합니다.',provider_limit:'Beds24 호출 한도에 도달해 회복을 기다리고 있습니다.',control:'Beds24 연결 상태를 확인하지 못했습니다.',retry_wait:'Beds24 조회를 다시 준비하고 있습니다.',limit:'Beds24 연결 보호를 위해 잠시 대기합니다.'})[reason]||'Beds24 조회를 잠시 대기합니다.';
+}
 export class Beds24Deferred extends Error {
  constructor(retryAt,reason='limit') {
   const at=Date.parse(retryAt);
-  super('Beds24 요청 대기 · '+(reason==='priority'?'자동메시지를 먼저 처리하고 있습니다.':'한도 회복 또는 앞선 요청의 처리를 기다리고 있습니다.'));
+  super(beds24WaitMessage(reason));
   this.name='Beds24Deferred';this.status=429;this.deferred=true;this.notSent=true;
   this.retryAt=new Date(Number.isFinite(at)?at:Date.now()+60000).toISOString();this.reason=reason;
  }
@@ -22,7 +25,7 @@ export function createBeds24Budget({rpc,fetcher=fetch,now=()=>Date.now(),sleep=m
   const endpoint=path.split('?')[0],method=init.method||'GET',start=now();let ticket;
   try {
    const existing=await control('check',property);
-   if(existing.skip)throw new Beds24Deferred(existing.retry_at);
+   if(existing.skip)throw new Beds24Deferred(existing.retry_at,existing.reason||'limit');
    for(let i=0;i<9;i++) {
     ticket=await control('acquire',property,{feature,priority,endpoint,method});
     if(ticket.lease)break;
@@ -42,8 +45,8 @@ export function createBeds24Budget({rpc,fetcher=fetch,now=()=>Date.now(),sleep=m
   await control('record',property,{lease:ticket.lease,...observation}).catch(()=>{});
   if(response.status===429||observation.remaining===0) {
    const seconds=observation.cooldown_seconds??observation.reset_seconds??302;
-   await control('cooldown',property,{seconds}).catch(()=>{});
-   if(response.status===429)throw new Beds24Deferred(new Date(now()+seconds*1000).toISOString());
+   await control('cooldown',property,{seconds,reason:response.status===429?'provider_limit':'budget'}).catch(()=>{});
+   if(response.status===429)throw new Beds24Deferred(new Date(now()+seconds*1000).toISOString(),'provider_limit');
   }
   return response;
  }

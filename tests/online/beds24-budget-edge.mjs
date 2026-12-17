@@ -31,3 +31,10 @@ test('automatic delivery waits before send and after explicit refusal, but prese
   else{assert(calls.some(x=>x.n==='beds24_defer_work'));assert(!calls.some(x=>x.p_action==='finish'));assert.equal(sends,mode==='before'?0:1);}
  }
 });
+
+test('contention and reserve messages never claim actual provider exhaustion',async()=>{
+ for(const reason of ['busy','pace','priority','budget','control','limit'])assert(!new Beds24Deferred(new Date().toISOString(),reason).message.includes('한도'));
+ let reason;const rpc=async(n,{p_action,p_data})=>{if(p_action==='acquire')return{lease:'permit'};if(p_action==='cooldown')reason=p_data.reason;return{};};
+ const b=createBeds24Budget({rpc,fetcher:async()=>new Response('{}',{status:429})});
+ await assert.rejects(b.fetch('p','/bookings',{}),e=>e.reason==='provider_limit'&&e.message.includes('한도'));assert.equal(reason,'provider_limit');
+});

@@ -18,6 +18,9 @@ jobs:
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
           node --check online.js
+          node --test tests/online/sync-retry.cjs tests/online/beds24-budget-edge.mjs
+          node tests/online/beds24-budget-database.cjs
+          node tests/online/sync-retry-ui.cjs
           node --test tests/online/rate-model.mjs
           node --test tests/online/rate-advisor.mjs
           node tests/online/rate-ai-database.cjs

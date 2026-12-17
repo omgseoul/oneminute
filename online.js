@@ -241,6 +241,7 @@
   return number+' (통화 미확인)';
  }
  const pinLabels={scheduled:'발송 예정',sent:'발송 완료',unsent:'미발송',failed:'발송 실패',unknown:'확인 필요',resend:'재발송 필요',excluded:'발송 제외'};
+ const pinBadges={scheduled:'예정',sent:'완료',unsent:'미발송',failed:'실패',unknown:'확인',resend:'재발송',excluded:'—'};
  function pinLabel(v){return pinLabels[v?.state]||'확인 필요';}
  const bookingVersion=b=>JSON.stringify(['icons-v2',b.arrival,b.departure,b.status,b.room_name,b.data?.price,b.data?.apiReference,b.pin_delivery?.configured,b.pin_delivery?.state,b.pin_delivery?.sent_at]);
  async function getReservationDetail(b,force=false){
@@ -303,7 +304,7 @@
   const field=window.OMSBookingAnnotations?.field||((label,v,wide=false)=>`<p class="booking-detail-field${wide?' booking-detail-wide':''}"><span>${label} :</span> <strong>${escape(v)}</strong></p>`);
   const deliveryDate=tracked?.state==='sent'?tracked.sent_at:tracked?.state==='scheduled'?tracked.due_at:null;
   const deliveryLabel=tracked?.state==='sent'?'발송일':'발송예정';
-  const pin=tracked?.active?`<div class="booking-pin-field"><span>비밀번호 발송 :</span> <button type="button" class="text-link pin-history">${escape(pinLabel(tracked))}</button>${deliveryDate?`<small>${deliveryLabel} : ${escape(dateTime(deliveryDate))}</small>`:''}</div>`:'<div class="booking-pin-field"><span>비밀번호 발송 :</span><span>—</span></div>';
+  const pin=tracked?.active?`<div class="booking-pin-field"><span>비밀번호 발송 :</span> <button type="button" class="text-link pin-history" title="${escape(pinLabel(tracked))}" aria-label="${escape(pinLabel(tracked))} 이력">${escape(pinBadges[tracked.state]||'확인')}</button>${deliveryDate?`<small>${deliveryLabel} : ${escape(dateTime(deliveryDate))}</small>`:''}</div>`:'<div class="booking-pin-field"><span>비밀번호 발송 :</span><span>—</span></div>';
   return `<div class="booking-reference-block booking-detail-wide"><div class="booking-reference-numbers">${field('예약번호',d.reference||b.data?.apiReference||'-',true)}${field('Beds24 예약번호',d.id||b.id,true)}</div>${window.OMSBookingAnnotations?.iconPicker(b,d)||''}</div>`+pin+(window.OMSReplyStatus?.markup()||'')
    +field('비밀번호',value(d.password,tracked?.configured===false||d.id&&!d.warning?'미설정':'확인 필요'))
    +field('예약일',dateTime(b.booked_at))

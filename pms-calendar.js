@@ -1,5 +1,5 @@
-import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms5';
-import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms5';
+import {stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261217-pms6';
+import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261217-pms6';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,7 +155,14 @@ function drawColors(colors){
 function colorStyle(key){const c=settings.colors[key];return `background:${c}38;color:#24405b;box-shadow:inset 0 -2px ${c}70`}
 function sidebar(v){folded=v;document.body.classList.toggle('collapsed',v);$('menu').setAttribute('aria-label',v?'사이드바 펼치기':'사이드바 숨기기');$('menu').innerHTML=v?'<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m7-12-3 4 3 4"/></svg>';write(settingsKey+'-sidebar',v);requestAnimationFrame(render)}
 function disarm(){armed=null;$('moveNotice').hidden=true;document.querySelectorAll('.move-armed').forEach(e=>e.classList.remove('move-armed'))}
-function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLeft,y=vp.scrollTop;days=mode==='week'?7:new Date(Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth()+1,0)).getUTCDate();const roomWidth=mobile()?76:96,rowHeight=settings.density==='comfortable'?48:mobile()?40:36;dayWidth=Math.max(mobile()?86:mode==='month'?48:96,(vp.clientWidth-roomWidth)/days);document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
+function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLeft,y=vp.scrollTop;days=mode==='week'?7:new Date(Date.UTC(new Date(start).getUTCFullYear(),new Date(start).getUTCMonth()+1,0)).getUTCDate();
+ const baseWidth=mobile()?76:96;
+ const roomWidth=baseWidth*.95,rowHeight=(settings.density==='comfortable'?48:mobile()?40:36)*.9;
+ const available=vp.clientWidth-roomWidth;
+ dayWidth=Math.round(64*.8*Math.max(mobile()?86:mode==='month'?48:96,(vp.clientWidth-baseWidth)/days))/64;
+ // Keep the period step, filling spare desktop width with subsequent dates.
+ days=Math.max(days,Math.ceil(available/dayWidth));
+ document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
  let html='<div class="grid-head"><div class="head-main"><div class="corner">객실</div><div class="dates">'+dates.map(d=>`<div class="day${classes(d)}" title="${full(d)}${d===today?' Today':''}"><b>${new Date(d).getUTCDate()}</b><span>${'일월화수목금토'[new Date(d).getUTCDay()]}</span></div>`).join('')+'</div></div>';
  html+='</div>';
  for(const branch of selected){
@@ -164,7 +171,7 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
   for(const room of groupRooms){
    const visible=bookings.filter(b=>b.branch===branch&&b.room===room&&b.out+(settings.fill==='half'?DAY/2:0)>start&&b.in<start+days*DAY);
    const {lanes,count}=stackRoom(visible);
-   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label">${room}</div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${5+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates)}
+   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label">${room}</div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${4.5+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates)}
  }
  html+='<div class="calendar-foot">시뮬레이션 · 가상 예약 / 실제 예약 미반영</div>';$('grid').style.width=(roomWidth+days*dayWidth)+'px';$('grid').innerHTML=html;
  for(const rail of document.querySelectorAll('.type-rail')){
@@ -178,7 +185,7 @@ function changePeriod(){disarm();hideMenu();$('viewport').scrollTo(0,0);render()
 function shift(n){if(mode==='week')start+=n*7*DAY;else{const d=new Date(start),last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n+1,0)).getUTCDate();start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,Math.min(d.getUTCDate(),last))}changePeriod()}
 function openSettings(){$('settingsDialog').returnValue='';hideMenu();disarm();if(mobile())sidebar(true);$('showPrice').checked=settings.price;$('showMultiplier').checked=settings.multiplier;$('fillMode').value=settings.fill;$('density').value=settings.density;drawColors(settings.colors);$('settingsDialog').showModal()}
 function hideMenu(){menuId=null;$('bookingMenu').hidden=true;document.querySelector('.status-parent').classList.remove('open');$('statusMenuButton').setAttribute('aria-expanded','false')}
-function openMenu(id,x,y){if(drag)return;const b=bookings.find(b=>b.id===id);if(!b)return;menuId=id;$('menuGuest').textContent=`${b.room} · ${b.name}`;$('armMove').innerHTML=armed===id?'객실이동 취소':'객실이동 <small>1회</small>';$('statusSubmenu').innerHTML=statusNames.map(s=>`<button role="menuitemcheckbox" data-status="${s}" aria-checked="${b.statuses.includes(s)}">${statusIcon(s)}${s}<span>${b.statuses.includes(s)?'✓':''}</span></button>`).join('');const menu=$('bookingMenu');menu.hidden=false;menu.classList.toggle('flip',!mobile()&&x+350>innerWidth);menu.style.left=Math.min(Math.max(8,x),innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(Math.max(8,y),innerHeight-(mobile()?350:280)-8)+'px';$('armMove').focus();suppressClickUntil=Date.now()+350}
+function openMenu(id,x,y){if(drag)return;const b=bookings.find(b=>b.id===id);if(!b)return;menuId=id;$('armMove').innerHTML=armed===id?'객실이동 취소':'객실이동 <small>1회</small>';$('statusSubmenu').innerHTML=statusNames.map(s=>`<button role="menuitemcheckbox" data-status="${s}" aria-checked="${b.statuses.includes(s)}">${statusIcon(s)}${s}<span>${b.statuses.includes(s)?'✓':''}</span></button>`).join('');const menu=$('bookingMenu');menu.hidden=false;menu.classList.toggle('flip',!mobile()&&x+350>innerWidth);menu.style.left=Math.min(Math.max(8,x),innerWidth-menu.offsetWidth-8)+'px';menu.style.top=Math.min(Math.max(8,y),innerHeight-(mobile()?316:252)-8)+'px';$('armMove').focus();suppressClickUntil=Date.now()+350}
 const demoDetails=new Map();
 const current=()=>bookings.find(b=>b.id===detailId);
 function facts(b){
@@ -316,7 +323,37 @@ function showChat(){
 function targetAt(x,y){const bounds=$('viewport').getBoundingClientRect();if(x<bounds.left||x>bounds.right||y<bounds.top+document.querySelector('.grid-head').offsetHeight||y>bounds.bottom)return null;const row=document.elementFromPoint(x,y)?.closest('.room-row');return row&&row.dataset.branch===drag.branch?+row.dataset.room:null}
 function drawDrag(){if(!drag)return;const vp=$('viewport'),rect=vp.getBoundingClientRect(),top=rect.top+document.querySelector('.grid-head').offsetHeight;if(drag.y<top+30)vp.scrollTop-=5;else if(drag.y>rect.bottom-30)vp.scrollTop+=5;drag.el.style.transform=`translateY(${drag.y-drag.startY+vp.scrollTop-drag.scrollY}px)`;document.querySelectorAll('.drop-valid,.drop-invalid').forEach(e=>e.classList.remove('drop-valid','drop-invalid'));drag.target=targetAt(drag.x,drag.y);if(drag.target){const row=document.querySelector(`.room-row[data-branch="${CSS.escape(drag.branch)}"][data-room="${drag.target}"]`);row?.classList.add(canMove(drag.rows,drag.id,drag.target)?'drop-valid':'drop-invalid')}scrollFrame=requestAnimationFrame(drawDrag)}
 function cancelHold(){if(hold){clearTimeout(hold.timer);hold=null}}
-function finishDrag(e,cancelled=false){if(!drag)return;const active=drag;drag=null;cancelAnimationFrame(scrollFrame);active.el.releasePointerCapture?.(active.pointer);const moved=!cancelled&&moveBooking(active.rows,active.id,active.target);disarm();render();if(moved){saveDemo();notify(`${active.target}호로 이동했습니다. 날짜는 유지됩니다.`)}else notify(cancelled?'객실 이동을 취소했습니다.':active.target&&active.target!==bookings.find(b=>b.id===active.id)?.room?'같은 객실에 겹치는 예약은 최대 3건까지 가능합니다.':'다른 객실로 드래그해 주세요.');suppressClickUntil=Date.now()+600}
+const typeFor=room=>groups.find(([,numbers])=>numbers.includes(room))?.[0];
+function commitMove(active){
+ if(!moveBooking(active.rows,active.id,active.target)){
+  notify('같은 객실에 겹치는 예약은 최대 3건까지 가능합니다.');
+  return;
+ }
+ saveDemo();render();notify(`${active.target}호로 이동했습니다. 날짜는 유지됩니다.`);
+}
+function finishDrag(e,cancelled=false){
+ if(!drag)return;
+ const active=drag;
+ if(!cancelled)active.target=targetAt(active.x,e.clientY);
+ drag=null;cancelAnimationFrame(scrollFrame);
+ if(active.el.hasPointerCapture(active.pointer))active.el.releasePointerCapture(active.pointer);
+ disarm();render();suppressClickUntil=Date.now()+600;
+ if(cancelled)return notify('객실 이동을 취소했습니다.');
+ const booking=active.rows.find(b=>b.id===active.id);
+ if(!active.target||active.target===booking.room)return notify('다른 객실로 드래그해 주세요.');
+ if(!canMove(active.rows,active.id,active.target))return notify('같은 객실에 겹치는 예약은 최대 3건까지 가능합니다.');
+ const from=typeFor(booking.room),to=typeFor(active.target);
+ if(from===to)return commitMove(active);
+ const dialog=$('typeChange');
+ $('moveFrom').textContent=from+' · '+booking.room+'호';
+ $('moveTo').textContent=to+' · '+active.target+'호';
+ $('moveStay').textContent=booking.name+' · '+short(booking.in)+'–'+short(booking.out);
+ dialog.returnValue='';
+ dialog.addEventListener('close',()=>{
+  if(dialog.returnValue==='confirm')commitMove(active);
+ },{once:true});
+ dialog.showModal();
+}
 function bind(){
  setupCreation();
  for(const area of [$('grid'),$('bookingMenu'),$('moveNotice')]){

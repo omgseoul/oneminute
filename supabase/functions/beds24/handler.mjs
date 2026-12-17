@@ -1,5 +1,5 @@
 import {createRateAdvisor} from './rate-advisor.mjs';
-import {createBeds24Budget,propertyMetadata} from '../_shared/beds24-budget.mjs';
+import {createBeds24Budget,propertyMetadata,beds24WaitMessage} from '../_shared/beds24-budget.mjs';
 import {createRates,isRateWrite} from './rates.mjs';
 import {createBookingReconciliation} from './booking-reconciliation.mjs';
 import {createBookingIcons,isBookingIconWrite,bookingIconCodes,selectBookingIcons} from './booking-icons.mjs';
@@ -308,9 +308,12 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
     if(revenueSync){if(a.kind!=='owner')throw Error('관리자 로그인이 필요합니다.');revenueImportRange(d);}else if(bookingsSync)dateRange(d);
     const scope=bookingsSync?'bookings:'+d.basis+':'+d.from+':'+d.to:id?'thread:'+id:'inbox',read=bookingData?'booking_data':bookingsSync?'bookings':id?'thread':'inbox';
     const claim=await control('begin',p,{scope});
-    if(claim.skip&&revenueSync)return reply({ok:true,complete:false,cached:true,retry_at:claim.retry_at,warning:claim.limited?'Beds24 요청 제한으로 대기 중입니다.':'최근 조회 또는 처리 중인 요청이 있어 저장된 자료를 표시합니다.'});
-    if(claim.skip)return reply({...await scoped(read),cached:true,retry_at:claim.retry_at,warning:claim.limited?'Beds24 요청 제한 · 저장된 내역을 표시합니다.':'최근 동기화 내역을 표시합니다.'});
-    let success=false,warning;
+    if(claim.skip){
+     const reason=claim.reason||(claim.limited?'limit':'in_progress'),recent=reason==='recent';
+     const sync={sync_status:recent?'recent':'waiting',deferred_reason:recent?undefined:reason,retry_at:claim.retry_at,last_success:claim.last_success,cached:true,...(!recent?{warning:beds24WaitMessage(reason)+' 저장된 내역을 표시합니다.'}:{})};
+     return reply(revenueSync?{ok:true,complete:false,...sync}:{...await scoped(read),...sync});
+    }
+    let success=false,warning,deferred;
     try{const c=await credentials(p);if(!c.beds_property_id)throw Error('기본정보에서 연동할 숙소를 선택하고 저장해주세요.');
      if(bookingsSync){
       let q='propertyId='+c.beds_property_id;const before=new Date(Date.parse(d.from)-86400000).toISOString().slice(0,10),after=new Date(Date.parse(d.to)+86400000).toISOString().slice(0,10);
@@ -320,10 +323,11 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
       await reconciliation.range(p,c,{...d,before_sync:beforeSync},seen);
      }else{if(id)await booking(p,c,id);const age=claim.last_success?Math.min(30,Math.max(2,Math.ceil((Date.now()-Date.parse(claim.last_success))/86400000)+1)):30;await messages(p,c,id,true,age);}
      await push(p);await internal('synced',p);success=true;
-    }catch(e){warning=e.message+' · 저장된 내역을 표시합니다.';}
-    finally{await control('finish',p,{scope,lease:claim.lease,success});}
-    if(revenueSync){const gate=success?{}:await control('check',p);return reply({ok:true,complete:success,cached:!success,property_id:p,from:d.from,to:d.to,...(gate.retry_at?{retry_at:gate.retry_at}:{}),...(warning?{warning}:{})});}
-    return reply({...await scoped(read),cached:!success,...(warning?{warning}:{})});
+    }catch(e){warning=e.message+' · 저장된 내역을 표시합니다.';if(e.deferred)deferred={deferred_reason:e.reason,retry_at:e.retryAt};}
+    finally{await control('finish',p,{scope,lease:claim.lease,success,...deferred});}
+    const sync={sync_status:success?'synced':deferred?'waiting':'failed',...deferred,...(success?{last_success:new Date().toISOString()}:{}),...(warning?{warning}:{})};
+    if(revenueSync){const gate=success?{}:await control('check',p);return reply({ok:true,complete:success,cached:!success,property_id:p,from:d.from,to:d.to,...sync,...(gate.retry_at?{retry_at:gate.retry_at}:{})});}
+    return reply({...await scoped(read),cached:!success,...sync});
    }
    const c=await credentials(p);
    if(b.action==='properties'){const props=[];await pages('/properties?includeAllRooms=true&includeUnitDetails=true',{token:c.secret.token},async items=>props.push(...items.map(selectProperty)));await internal('inventory',p,{properties:props});return reply(await scoped('settings'));}

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {calendarSize,stackRoom,DAY,todayStamp,barBounds,moveBooking,canMove,toggleStatus,sanitizeSettings} from '../../pms-calendar-model.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {quote,calendarSize,stackRoom,DAY,todayStamp,barBounds,moveBooking,canMove,toggleStatus,sanitizeSettings} from '../../pms-calendar-model.mjs';
 test('Today uses property timezone, including UTC date boundary',()=>{assert.equal(new Date(todayStamp('Asia/Seoul',new Date('2026-12-16T18:00Z'))).toISOString().slice(0,10),'2026-12-17')});
 test('Room move preserves dates and allows overlap, permits checkout boundary',()=>{const rows=[{id:'a',room:101,in:0,out:2*DAY,statuses:[]},{id:'b',room:102,in:DAY,out:3*DAY},{id:'c',room:103,in:2*DAY,out:4*DAY}];assert.equal(canMove(rows,'a',102),true);assert.equal(moveBooking(rows,'a',103),true);assert.deepEqual([rows[0].in,rows[0].out],[0,2*DAY]);assert.equal(moveBooking(rows,'a',999),false)});
 test('Half/full visual occupancy never mutates reservation dates',()=>{const b={in:DAY,out:3*DAY};assert.deepEqual(barBounds(b,0,7,'half'),{left:1.5,right:3.5,arrival:true,departure:true});assert.equal(barBounds(b,0,7,'full').left,1);assert.equal(barBounds(b,2*DAY,7,'half').arrival,false);assert.equal(b.in,DAY)});
@@ -26,4 +26,16 @@ test('Calendar sizes preserve the original and compact layouts with a midpoint',
   if(mobile)assert.equal(large.dayWidth,86);
   if(week)assert.ok(Math.abs(small.dayWidth*7+small.roomWidth-(mobile?384:1280))<.01);
  }
+});
+test('Trial prices and restrictions use occupied nights and arrival limits',()=>{
+ const a=Date.parse('2026-12-18'),rule={from:'2026-12-18',to:'2026-12-18',percent:120,min:2,max:3};
+ const type={price:60000,rules:[rule]};
+ assert.equal(quote(type,a,a+2*DAY).total,132000);
+ assert.ok(quote(type,a,a+DAY).error);
+ assert.ok(quote(type,a,a+4*DAY).error);
+ type.rules.push({...rule,sale:'closed'});
+ assert.ok(quote(type,a,a+2*DAY).error);
+ assert.equal(quote(type,a-DAY,a).total,60000);
+ type.rules.at(-1).sale='noout';
+ assert.ok(quote(type,a-DAY,a).error);
 });

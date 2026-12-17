@@ -25,13 +25,13 @@ export function stackRoom(rows){
  }
  return {lanes,count:ends.length};
 }
-export function canMove(bookings,id,room){
+export function canMove(bookings,id,room,allowed=rooms){
  const b=bookings.find(b=>b.id===id);
- if(!b||!rooms.includes(room)||room===b.room)return false;
+ if(!b||!allowed.includes(room)||room===b.room)return false;
  const overlapping=bookings.filter(x=>x.room===room&&x.in<b.out&&x.out>b.in);
  return stackRoom([...overlapping,b]).count<=maxStack;
 }
-export function moveBooking(bookings,id,room){if(!canMove(bookings,id,room))return false;bookings.find(b=>b.id===id).room=room;return true}
+export function moveBooking(bookings,id,room,allowed=rooms){if(!canMove(bookings,id,room,allowed))return false;bookings.find(b=>b.id===id).room=room;return true}
 export function toggleStatus(b,status){if(!statusNames.includes(status))return;b.statuses=b.statuses||[];if(b.statuses.includes(status)){b.statuses=b.statuses.filter(x=>x!==status);return}if(status==='Checkin')b.statuses=b.statuses.filter(x=>x!=='Checkout');if(status==='Checkout')b.statuses=b.statuses.filter(x=>x!=='Checkin');b.statuses.push(status)}
 export function barBounds(b,start,days,fill){const offset=fill==='full'?0:.5;const a=(b.in-start)/DAY+offset,z=(b.out-start)/DAY+offset;return {left:Math.max(0,a),right:Math.min(days,z),arrival:a>=0,departure:z<=days}}
 
@@ -53,4 +53,25 @@ export function calendarSize({viewSize,density},mobile,week,viewport,days){
   roomFont:between(mobile?11.4:12.35,mobile?12:13),
   dateFont:between(mobile?13.3:15.2,mobile?14:16)
  };
+}
+
+export function dayPolicy(type,date){
+ const key=iso(date);
+ const rule=type.rules?.findLast(r=>r.from<=key&&key<=r.to);
+ const percent=rule?.percent??100;
+ return {price:Math.round(type.price*percent/100),percent,min:rule?.min??1,max:rule?.max??365,sale:rule?.sale??'open'};
+}
+export function quote(type,arrival,departure){
+ const nights=(departure-arrival)/DAY;
+ if(!Number.isInteger(nights)||nights<1||nights>365)return {error:'숙박 기간은 1~365박으로 선택해 주세요.'};
+ const first=dayPolicy(type,arrival);
+ if(nights<first.min||nights>first.max)return {error:'이 날짜는 '+first.min+'~'+first.max+'박만 예약할 수 있습니다.'};
+ if(first.sale==='noin'||dayPolicy(type,departure).sale==='noout')return {error:'체크인 또는 체크아웃이 제한된 날짜입니다.'};
+ let total=0;
+ for(let d=arrival;d<departure;d+=DAY){
+  const policy=dayPolicy(type,d);
+  if(policy.sale==='closed')return {error:'판매 중지 날짜가 포함되어 있습니다.'};
+  total+=policy.price;
+ }
+ return {total};
 }

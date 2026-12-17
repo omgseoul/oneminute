@@ -241,4 +241,54 @@ assert.ok(await longNumber.evaluate(el=>{
   && span.getBoundingClientRect().width<=el.clientWidth;
 }));
 await shot('LongNumber');
+{
+ const id='10000000-0000-4000-8000-000000000001';
+ let workspace=null;
+ await page.exposeFunction('trialApi',args=>{
+  if(args.p_branch!==id)throw Error('wrong branch');
+  if(!args.p_data)return {data:{ok:true,workspace}};
+  if(args.p_revision!==(workspace?.revision||0))return {data:{ok:false,code:'conflict'}};
+  workspace={...args.p_data,revision:args.p_revision+1,history:[]};
+  return {data:{ok:true,revision:workspace.revision}};
+ });
+ await page.route('**/supabase-client.js',route=>route.fulfill({contentType:'text/javascript',body:`
+ window.omgSession={require:async()=>({sessionKind:'owner',ownerId:'manager',propertyId:'${id}',timezone:'Asia/Seoul'})};
+ window.omgSupabase={rpc:(name,args)=>name==='pms_trial'?window.trialApi(args):{data:{ok:true,properties:[{property_id:'${id}',property_name:'테스트',is_own:true}]}}};
+ `}));
+ await go();
+ async function roomsPanel(){
+  if(!await page.locator('#manageRooms').isVisible())await page.click('#menu');
+  await page.click('#manageRooms');
+ }
+ await roomsPanel();
+ await page.fill('[data-key=name]','싱글');
+ await page.fill('[data-key=label]','R1');
+ await page.click('.add-room');
+ await page.locator('[data-key=label]').last().fill('r1');
+ await page.click('#saveRooms');
+ assert.match(await page.innerText('#roomError'),/중복/);
+ await page.locator('[data-key=label]').last().fill('R2');
+ await page.click('#catalog summary');await page.click('[data-op=rule]');await page.fill('[data-key=percent]','120');
+ await shot('Rooms');
+ await page.click('#saveRooms');
+ await page.waitForSelector('[data-room="R1"]');
+ assert.equal(await page.locator('.booking').count(),0);
+ await page.locator('[data-room="R1"] .cell').first().dispatchEvent('pointerdown',{pointerType:'touch',button:0,clientX:70,clientY:135,pointerId:9});
+ await page.fill('#newName','가상 손님');
+ assert.equal(await page.inputValue('#newPrice'),'81600');
+ await page.click('#stayForm button');
+ await page.waitForSelector('#syncState',{state:'hidden'});
+ await go();await page.click('.booking');await page.click('#editTrial');
+ await page.fill('#newName','이름 변경');await page.click('#stayForm button');
+ await page.waitForSelector('#reservationDialog',{state:'hidden'});
+ await roomsPanel();
+ await page.locator('[data-key=label]').first().fill('A101');
+ await page.click('#saveRooms');await page.waitForSelector('[data-room="A101"] .booking');
+ await go();
+ assert.equal(await page.innerText('[data-room="A101"] .name'),'이름 변경');
+ await page.click('.booking');page.once('dialog',d=>d.accept());await page.click('#cancelTrial');
+ await page.waitForSelector('#syncState',{state:'hidden'});
+ assert.equal(workspace.stays.length,0);
+ await page.unroute('**/supabase-client.js');
+}
 role='staff';await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');role='owner';manage=false;await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');assert.ok(!remote.some(x=>/beds24|functions\/v1/.test(x)));assert.deepEqual(errors,[]);console.log('PASS: administrator gate, settings persistence, Today, status, one-shot vertical drag, collision model, desktop popup, mobile long press, mobile full screen, responsive layout, no booking APIs');}finally{await browser.close();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});

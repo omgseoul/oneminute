@@ -19,8 +19,11 @@ final class AutoMessageReportView {
     private static TextView text(Context c,String s,boolean bold){TextView t=PopupHeader.text(c,s,12,NAVY,bold);t.setLineSpacing(0,1.12f);return t;}
     private static LinearLayout row(Context c,String label,String value,boolean bold){
         LinearLayout r=new LinearLayout(c);r.setGravity(Gravity.CENTER_VERTICAL);r.setPadding(dp(c,10),dp(c,5),dp(c,10),dp(c,5));
-        TextView key=text(c,label,true);r.addView(key,new LinearLayout.LayoutParams(0,-2,0.36f));
-        TextView val=text(c,value,bold);val.setTag("report-field-"+label);val.setPadding(dp(c,8),0,0,0);r.addView(val,new LinearLayout.LayoutParams(0,-2,0.64f));return r;
+        TextView key=text(c,label,true);key.setTag("report-label-"+label);
+        // Fit the longest label at the user's font size, leaving the remaining width for content.
+        int labelWidth=(int)Math.ceil(key.getPaint().measureText("채널 예약번호"))+dp(c,2);
+        r.addView(key,new LinearLayout.LayoutParams(labelWidth,-2));
+        TextView val=text(c,value,bold);val.setTag("report-field-"+label);val.setPadding(dp(c,4),0,0,0);r.addView(val,new LinearLayout.LayoutParams(0,-2,1));return r;
     }
     static View build(Context c,AutoMessageReport report){
         LinearLayout root=column(c);root.setTag("auto-message-report");

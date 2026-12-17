@@ -148,6 +148,7 @@ final class NativeMessageBadgeProbe {
             verifySplit(instrumentation,c);
             Notification actual=new Notification.Builder(c,NativeMessageBadge.CHANNEL).setLargeIcon(android.graphics.Bitmap.createBitmap(24,24,android.graphics.Bitmap.Config.ARGB_8888)).setSmallIcon(R.drawable.ic_oms_notification).setContentTitle("새 메세지 도착").setContentText("보낸 사람 · 안녕하세요").build();
             NativeMessageBadge.postAlert(c,actual);NativeMessageBadge.postAlert(c,actual);
+            awaitCounts(c,0,1);
             check(appNotificationCount(c)==1,"One real message notification, no extra unread bulletin");
             NativeMessageBadge.fromWeb(c,TOKEN,2);expect(c,2);
             verifyLogo(c,summary(c));

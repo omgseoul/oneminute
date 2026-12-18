@@ -274,9 +274,9 @@ function draftType(){return draft.room==null?catalogFor(draft.branch)?.find(t=>t
 function showForm(edit){
  $('newTypeField').hidden=draft.room!=null;
  if(draft.room==null){$('newType').innerHTML=catalogFor(draft.branch).map(t=>`<option value="${esc(t.id)}"${t.id===draft.typeId?' selected':''}>${esc(t.name)}</option>`).join('');}
- $('newStay').querySelector('header b').textContent=edit?'예약 수정':'새 예약';
- $('stayForm').querySelector('button').textContent=edit?'변경 저장':'가상 예약 생성';
- $('newStay').querySelector('.demo-note').textContent=spaces.has(draft.branch)?'관리 계정에 저장되는 가상 예약입니다. 실제 고객 정보는 입력하지 마세요.':'이 기기에서만 사용하는 가상 예약입니다. 예시 이름을 입력해 주세요.';
+ $('newStay').querySelector('header b').textContent=edit?'예약 수정':draft.copy?'예약 복사':'새 예약';
+ $('stayForm').querySelector('button').textContent=edit?'변경 저장':draft.copy?'미배정 예약으로 저장':'가상 예약 생성';
+ $('newStay').querySelector('.demo-note').textContent=draft.copy?'원본은 그대로 유지됩니다. 날짜나 객실 타입을 바꾸면 금액을 다시 계산합니다. 체크인과 발송 상태는 복사되지 않습니다.':spaces.has(draft.branch)?'관리 계정에 저장되는 가상 예약입니다. 실제 고객 정보는 입력하지 마세요.':'이 기기에서만 사용하는 가상 예약입니다. 예시 이름을 입력해 주세요.';
  $('newStay').showModal();
 }
 function setupCreation(){
@@ -318,14 +318,14 @@ function setupCreation(){
   if(!old)bookings.push(b);
   if(spaces.has(b.branch)){
    $('newStay').inert=true;
-   try{await persist(b.branch,stayLabel(b)+' 예약 '+(old?'수정':'생성'))}
+   try{await persist(b.branch,stayLabel(b)+' 예약 '+(old?'수정':draft.copy?'복사':'생성'))}
    catch(e){return error(e.message)}
    finally{$('newStay').inert=false}
   }else saveDemo();
   $('newStay').close();
-  if(old)closeDetail();
+  if(old||draft.copy)closeDetail();
   if(z<=start||a>=start+days*DAY)start=a;
-  render();if($('assignmentDialog').open)drawAssignment();notify(old?'가상 예약을 수정했습니다.':'가상 예약을 생성했습니다.');
+  render();if($('assignmentDialog').open)drawAssignment();notify(old?'가상 예약을 수정했습니다.':draft.copy?'미배정 예약으로 복사했습니다.':'가상 예약을 생성했습니다.');
  };
 }
 function branchReport(id){
@@ -548,15 +548,19 @@ function renderInfo(){
   <div class="booking-detail-wide roomHistory">${field('객실배정내역',stayLabel(b))}<small>시각 미확인</small>${b.group?field('연결 숙박','SIM-'+facts(bookings.find(x=>x.id===b.group)||b).number):''}</div>
  </div>`;
  if(spaces.has(b.branch)){
-  $('infoPanel').insertAdjacentHTML('beforeend','<div id="stayActions"><button id="editTrial">예약 수정</button><button id="assignTrial">객실 배정</button><button id="splitTrial">숙박 분할</button><button id="cancelTrial">예약 취소</button></div>');
-  $('editTrial').onclick=()=>{
-   draft={branch:b.branch,room:b.room,typeId:stayType(b)?.id,edit:b.id};
-   $('newTitle').textContent=byBranch(b.branch).name+' · '+stayLabel(b);
+  $('infoPanel').insertAdjacentHTML('beforeend','<div id="stayActions"><button id="editTrial">예약 수정</button><button id="copyTrial">예약 복사</button><button id="assignTrial">객실 배정</button><button id="splitTrial">숙박 분할</button><button id="cancelTrial">예약 취소</button></div>');
+  function fillStay(copy){
+   if(writes.has(b.branch)||unavailable.has(b.branch))return notify('저장 상태를 확인해 주세요.');
+   draft={branch:b.branch,room:copy?null:b.room,typeId:stayType(b)?.id,edit:copy?null:b.id,copy};
+   $('stayForm').reset();
+   $('newTitle').textContent=byBranch(b.branch).name+' · '+stayLabel(draft);
    $('newName').value=b.name;$('newChannel').value=b.channel;
    $('newIn').value=iso(b.in);$('newOut').min=iso(b.in+DAY);$('newOut').value=iso(b.out);
-   $('newPrice').value=b.price;$('newError').textContent='';showForm(true);
-  };
-  $('assignTrial').hidden=$('splitTrial').hidden=!assignmentReady.has(b.branch);
+   $('newPrice').value=b.price;$('newError').textContent='';showForm(!copy);
+  }
+  $('editTrial').onclick=()=>fillStay(false);
+  $('copyTrial').onclick=()=>fillStay(true);
+  $('copyTrial').hidden=$('assignTrial').hidden=$('splitTrial').hidden=!assignmentReady.has(b.branch);
   $('assignTrial').onclick=()=>openAssignStay(b);
   $('splitTrial').disabled=b.out-b.in<=DAY||b.statuses.includes('Checkout');
   $('splitTrial').onclick=()=>openSplit(b);

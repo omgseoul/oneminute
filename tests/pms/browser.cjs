@@ -24,7 +24,7 @@ await page.locator('#stayForm button').click();
 await go();assert.equal(await page.locator('.booking').filter({hasText:'테스트'}).count(),1);
 await page.locator('#resetDemo').click();
 
-const b=page.locator('[data-id="demo-10"]');await b.click({button:'right'});await page.locator('#statusMenuButton').hover();await page.locator('[data-status=VIP]').click();assert.match(await b.getAttribute('aria-label'),/VIP/);await page.waitForTimeout(400);await b.click();assert.equal(await page.locator('#reservationDialog').evaluate(e=>e.open),true);assert.ok((await page.locator('#reservationDialog').boundingBox()).width<700);assert.equal(await page.locator('#reservationCard [role=tab]').count(),2);
+const b=page.locator('[data-id="demo-10"]');await b.click({button:'right'});await page.locator('#statusMenuButton').hover();await page.locator('[data-status=VIP]').click();assert.match(await b.getAttribute('aria-label'),/VIP/);await page.waitForTimeout(400);await b.click();assert.equal(await page.locator('#reservationDialog').evaluate(e=>e.open),true);assert.ok((await page.locator('#reservationDialog').evaluate(node=>node.getBoundingClientRect().toJSON())).width<700);assert.equal(await page.locator('#reservationCard [role=tab]').count(),2);
 assert.equal(await page.locator('#chatTab').count(),0);
 await shot('Reservation'+page.viewportSize().width);
 await page.locator('#lockTab').click();
@@ -59,7 +59,7 @@ await page.locator('#openThread').click();
 assert.match(await page.locator('#chatLog div').last().textContent(),/모의 발송/);
 await page.locator('#closeReservation').click();
 await page.locator('#reservationDialog').waitFor({state:'hidden'});
-await b.click({button:'right'});await page.locator('#armMove').click();const source=await b.boundingBox(),target=await page.locator('.room-row[data-room="102"]').boundingBox(),before=await b.getAttribute('aria-label');await page.mouse.move(source.x+20,source.y+source.height/2);await page.mouse.down();await page.mouse.move(source.x+130,target.y+target.height/2,{steps:12});await page.waitForTimeout(100);await page.mouse.up();assert.equal(await b.locator('xpath=ancestor::div[@data-room]').getAttribute('data-room'),'102');assert.equal(await page.locator('.move-armed').count(),0);assert.equal((await b.getAttribute('aria-label')).split(',').slice(1).join(','),before.split(',').slice(1).join(','));await page.reload();await page.waitForSelector('.booking');assert.equal(await b.locator('xpath=ancestor::div[@data-room]').getAttribute('data-room'),'102');
+await b.click({button:'right'});await page.locator('#armMove').click();const source=await b.evaluate(node=>node.getBoundingClientRect().toJSON()),target=await page.locator('.room-row[data-room="102"]').evaluate(node=>node.getBoundingClientRect().toJSON()),before=await b.getAttribute('aria-label');await page.mouse.move(source.x+20,source.y+source.height/2);await page.mouse.down();await page.mouse.move(source.x+130,target.y+target.height/2,{steps:12});await page.waitForTimeout(100);await page.mouse.up();assert.equal(await b.locator('xpath=ancestor::div[@data-room]').getAttribute('data-room'),'102');assert.equal(await page.locator('.move-armed').count(),0);assert.equal((await b.getAttribute('aria-label')).split(',').slice(1).join(','),before.split(',').slice(1).join(','));await page.reload();await page.waitForSelector('.booking');assert.equal(await b.locator('xpath=ancestor::div[@data-room]').getAttribute('data-room'),'102');
 const confirmType=page.locator('#typeChange');
 assert.equal(await confirmType.isVisible(),false);
 const dest=page.locator('.room-row[data-room="102"]');
@@ -67,7 +67,7 @@ async function moveTo102(id){
  const el=page.locator('[data-id="demo-'+id+'"]');
  await el.click({button:'right'});
  await page.locator('#armMove').click();
- const a=await el.boundingBox(),z=await dest.boundingBox();
+ const a=await el.evaluate(node=>node.getBoundingClientRect().toJSON()),z=await dest.evaluate(node=>node.getBoundingClientRect().toJSON());
  await page.mouse.move(a.x+15,a.y+a.height/2);
  await page.mouse.down();
  await page.mouse.move(a.x+15,z.y+z.height/2,{steps:10});
@@ -76,7 +76,7 @@ async function moveTo102(id){
 }
 const baseHeight=await dest.evaluate(row=>row.getBoundingClientRect().height);
 assert.ok(Math.abs(baseHeight-29.16)<.05);
-assert.ok(Math.abs((await b.boundingBox()).height-21.06)<.05);
+assert.ok(Math.abs((await b.evaluate(node=>node.getBoundingClientRect().toJSON())).height-21.06)<.05);
 await moveTo102(473);
 assert.ok(await confirmType.isVisible());
 assert.match(await page.locator('#moveFrom').innerText(),/Single · 201호/);
@@ -95,18 +95,18 @@ await moveTo102(358);
 assert.equal(await dest.locator('[data-id="demo-358"]').count(),0);
 await go();
 assert.ok(Math.abs(await dest.evaluate(row=>row.getBoundingClientRect().height)-baseHeight*3)<.06);
-const positions=await Promise.all([10,473,590].map(id=>dest.locator('[data-id="demo-'+id+'"]').boundingBox()));
+const positions=await Promise.all([10,473,590].map(id=>dest.locator('[data-id="demo-'+id+'"]').evaluate(node=>node.getBoundingClientRect().toJSON())));
 assert.equal(new Set(positions.map(p=>p.y)).size,3);
 await page.locator('#month').click();await page.locator('#today').click();assert.equal(await page.locator('.day').first().getAttribute('title'),'2026.12.17 Today');await page.locator('#week').click();await page.locator('#menu').click();await shot('PMS_PC_MenuHidden');await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await shot('PMS_Mobile');
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<.05,actual+' vs '+expected);
-near((await page.locator('.day').first().boundingBox()).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
-near((await page.locator('.corner').first().boundingBox()).width,52);
-near((await page.locator('.room-row').first().boundingBox()).height,32.4);
+near((await page.locator('.day').first().evaluate(node=>node.getBoundingClientRect().toJSON())).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
+near((await page.locator('.corner').first().evaluate(node=>node.getBoundingClientRect().toJSON())).width,52);
+near((await page.locator('.room-row').first().evaluate(node=>node.getBoundingClientRect().toJSON())).height,32.4);
 near(await page.locator('.booking .name').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)),9.9275);
 assert.equal(await page.locator('#menuGuest').count(),0);
-near((await page.locator('.booking').first().boundingBox()).height,25.11);
+near((await page.locator('.booking').first().evaluate(node=>node.getBoundingClientRect().toJSON())).height,25.11);
 await page.locator('#month').click();
-near((await page.locator('.day').first().boundingBox()).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
+near((await page.locator('.day').first().evaluate(node=>node.getBoundingClientRect().toJSON())).width,(await page.locator('#viewport').evaluate(el=>el.clientWidth)-52)/7);
 await shot('CompactMonth');
 assert.ok(await page.locator('.room-row').evaluateAll(rows=>rows.every(row=>{
  const center=el=>{const r=el.getBoundingClientRect();return r.y+r.height/2};
@@ -124,7 +124,7 @@ assert.equal(await page.locator('.booking .name').first().evaluate(el=>getComput
 assert.ok(await page.locator('.room-group').first().evaluate(g=>Math.abs(g.getBoundingClientRect().height-parseFloat(getComputedStyle(g).borderBottomWidth)-[...g.querySelectorAll('.room-row')].reduce((v,r)=>v+r.getBoundingClientRect().height,0))<.05));
 assert.equal(await page.locator('#today').isVisible(),true);assert.equal(await page.locator('#displaySettings').isVisible(),false);await page.locator('#menu').click();await picker.click();await shot('MobilePicker');
 assert.ok(await page.locator('.property-picker-panel').isVisible());
-await picker.click();await page.locator('#menuSettings').click();await page.locator('#fillMode').selectOption('full');await page.locator('#settingsDialog button[value=save]').click();await page.waitForTimeout(50);await page.locator('#viewport').evaluate(e=>e.scrollLeft=0);const visible=page.locator('.booking').first();await visible.dispatchEvent('pointerdown',{pointerType:'touch',button:0,clientX:140,clientY:170,pointerId:4});await page.waitForTimeout(550);assert.equal(await page.locator('#bookingMenu').isVisible(),true);await page.locator('#statusMenuButton').click();await shot('PMS_Mobile_Status');await page.locator('[data-status=Cleaning]').click();await visible.dispatchEvent('pointerup',{pointerType:'touch',pointerId:4});await page.waitForTimeout(400);await visible.click();assert.equal(await page.locator('#reservationDialog').evaluate(e=>e.open),true);assert.equal(Math.round((await page.locator('#reservationDialog').boundingBox()).width),390);assert.equal(await page.locator('#reservationCard [role=tab]').count(),2);
+await picker.click();await page.locator('#menuSettings').click();await page.locator('#fillMode').selectOption('full');await page.locator('#settingsDialog button[value=save]').click();await page.waitForTimeout(50);await page.locator('#viewport').evaluate(e=>e.scrollLeft=0);const visible=page.locator('.booking').first();await visible.dispatchEvent('pointerdown',{pointerType:'touch',button:0,clientX:140,clientY:170,pointerId:4});await page.waitForTimeout(550);assert.equal(await page.locator('#bookingMenu').isVisible(),true);await page.locator('#statusMenuButton').click();await shot('PMS_Mobile_Status');await page.locator('[data-status=Cleaning]').click();await visible.dispatchEvent('pointerup',{pointerType:'touch',pointerId:4});await page.waitForTimeout(400);await visible.click();assert.equal(await page.locator('#reservationDialog').evaluate(e=>e.open),true);assert.equal(Math.round((await page.locator('#reservationDialog').evaluate(node=>node.getBoundingClientRect().toJSON())).width),390);assert.equal(await page.locator('#reservationCard [role=tab]').count(),2);
 assert.equal(await page.locator('#chatTab').count(),0);
 await shot('Reservation'+page.viewportSize().width);
 await page.locator('#lockTab').click();
@@ -167,15 +167,15 @@ const finger=(type,x,y)=>touch.send('Input.dispatchTouchEvent',{type:'touch'+typ
 await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true});
 const b=page.locator('[data-id="demo-10"]');
 async function drag(){
- const bb=await b.boundingBox();
+ const bb=await b.evaluate(node=>node.getBoundingClientRect().toJSON());
  await finger('Start',bb.x+20,bb.y+12);
  await page.waitForTimeout(720);
  await finger('End');
  assert.equal(await page.locator('#menuGuest').count(),0);
  await shot('Context');
  await page.locator('#armMove').click();
- const dest=await page.locator('[data-room="201"]').boundingBox();
- const a=await b.boundingBox();
+ const dest=await page.locator('[data-room="201"]').evaluate(node=>node.getBoundingClientRect().toJSON());
+ const a=await b.evaluate(node=>node.getBoundingClientRect().toJSON());
  await finger('Start',a.x+20,a.y+12);
  await finger('Move',a.x+20,dest.y+15);
  await finger('End');
@@ -187,7 +187,7 @@ async function drag(){
  await confirmType.waitFor({state:'hidden'});
  assert.equal(await page.locator('[data-room="102"] [data-id="demo-10"]').count(),1);
  await drag();
- const confirmBox=await page.locator('#typeChange .primary').boundingBox();
+ const confirmBox=await page.locator('#typeChange .primary').evaluate(node=>node.getBoundingClientRect().toJSON());
  await finger('Start',confirmBox.x+20,confirmBox.y+20);
  await finger('End');
  await page.locator('[data-room="201"] [data-id="demo-10"]').waitFor();
@@ -222,12 +222,12 @@ async function drag(){
   await shot('View-'+size);
  }
  await chooseSize('large',false);
- near((await page.locator('.corner').first().boundingBox()).width,52);
+ near((await page.locator('.corner').first().evaluate(node=>node.getBoundingClientRect().toJSON())).width,52);
  await page.setViewportSize({width:1440,height:900});
  await page.locator('#month').click();
  await chooseSize('large');
- near((await page.locator('.corner').first().boundingBox()).width,96);
- near((await page.locator('.room-row').first().boundingBox()).height,36);
+ near((await page.locator('.corner').first().evaluate(node=>node.getBoundingClientRect().toJSON())).width,96);
+ near((await page.locator('.room-row').first().evaluate(node=>node.getBoundingClientRect().toJSON())).height,36);
  await chooseSize('small');
  await page.setViewportSize({width:384,height:740});
 }
@@ -238,8 +238,8 @@ await page.route('**/pms-calendar-model.mjs*',route=>route.fulfill({
 await go();
 const longNumber=page.locator('[data-room="123456"] .room-label');
 const normalNumber=page.locator('[data-room="101"] .room-label');
-near((await longNumber.boundingBox()).width,34);
-near((await normalNumber.boundingBox()).width,34);
+near((await longNumber.evaluate(node=>node.getBoundingClientRect().toJSON())).width,34);
+near((await normalNumber.evaluate(node=>node.getBoundingClientRect().toJSON())).width,34);
 assert.ok(await longNumber.evaluate(el=>{
  const span=el.firstElementChild;
  return parseFloat(getComputedStyle(span).fontSize)<parseFloat(getComputedStyle(el).fontSize)

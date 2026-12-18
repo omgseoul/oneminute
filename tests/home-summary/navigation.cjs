@@ -36,6 +36,9 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.route('**/*',r=>{const path=new URL(r.request().url()).pathname.slice(1);if(path==='messages.html')return r.fulfill({contentType:'text/html',body:'<h1>Staff inbox</h1>'});if(path==='app.html')return r.fulfill({contentType:'text/html',body:html});if(!path.includes('..')&&fs.existsSync(path)&&fs.statSync(path).isFile())return r.fulfill({path});return r.fulfill({status:204,body:''});});
  const counts=async expected=>page.waitForFunction(expected=>['homeTaskTotal','homeScheduleTotal','homeCleaningTotal','homeWorkingTotal'].map(id=>document.getElementById(id).textContent).join(',')===expected.join(','),expected);
  await page.goto('https://omgworks24.com/app.html');await counts(['3','1','7','1']);
+ // Measure the settled page, after the entry transform and font loading finish.
+ await page.waitForFunction(()=>document.querySelector('#appShell.ready')&&!document.documentElement.matches('.omg-booting,.omg-revealing,.omg-leaving'));
+ await page.evaluate(()=>document.fonts.ready);
  // Match the owner's four-branch cleaning / three-person staff summary on a phone.
  await page.setViewportSize({width:390,height:754});
  await page.evaluate(()=>{
@@ -50,10 +53,10 @@ const read=f=>fs.readFileSync(f,'utf8');
   },scale);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const fit=await page.evaluate(()=>({viewport:innerHeight,scroll:document.documentElement.scrollHeight,staff:document.getElementById('homeStaffDisplay').getBoundingClientRect().toJSON(),bar:document.querySelector('.home-bottom').getBoundingClientRect().toJSON(),buttons:[...document.querySelector('.home-bottom').children].map(e=>e.getBoundingClientRect().height)}));
-  assert(fit.scroll<=fit.viewport+1,'the shown owner summary fits without page scrolling');
+  await page.screenshot({path:'/tmp/oms-home-summary-fit-'+scale+'.png',fullPage:true});
+  assert(fit.scroll<=fit.viewport+1,'the shown owner summary fits without page scrolling: '+JSON.stringify({scale,...fit}));
   assert(fit.staff.bottom+8<=fit.bar.top+1,'the entire staff row clears the bottom navigation');
   assert(fit.bar.height<60,'bottom navigation stays compact');assert(fit.buttons.every(height=>height>=44),'navigation buttons retain their touch height');
-  await page.screenshot({path:'/tmp/oms-home-summary-fit-'+scale+'.png',fullPage:true});
  }
  // Extra content remains reachable by scrolling; compact layout must not hide overflow.
  await page.evaluate(()=>{const staff=document.getElementById('homeStaffDisplay');for(let i=0;i<6;i++)staff.append(staff.querySelector('.working-grid').cloneNode(true));});

@@ -1,15 +1,27 @@
 name: Verify PMS simulation
 on:
   pull_request:
-    paths: ['pms-calendar*', 'app.html', 'tests/pms/**', '.github/workflows/pms-simulation-checks.yml']
+    paths: ['pms-calendar*', 'app.html', 'tests/pms/**', 'supabase/migrations/*_pms_*.sql', '.github/workflows/pms-simulation-checks.yml']
   push:
     branches: [main]
-    paths: ['pms-calendar*', 'tests/pms/**', '.github/workflows/pms-simulation-checks.yml']
+    paths: ['pms-calendar*', 'tests/pms/**', 'supabase/migrations/*_pms_*.sql', '.github/workflows/pms-simulation-checks.yml']
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pms_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,3 +34,7 @@ jobs:
           node --check pms-calendar.js
           node --test tests/pms/model.mjs
           node tests/pms/browser.cjs
+          node tests/pms/assignment.cjs
+      - name: Verify migrations in disposable Postgres
+        env: {PGPASSWORD: postgres}
+        run: psql -h 127.0.0.1 -U postgres -d pms_test -v ON_ERROR_STOP=1 -f tests/pms/assignment-db.sql

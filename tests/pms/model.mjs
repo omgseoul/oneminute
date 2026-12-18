@@ -39,3 +39,24 @@ test('Trial prices and restrictions use occupied nights and arrival limits',()=>
  type.rules.at(-1).sale='noout';
  assert.ok(quote(type,a-DAY,a).error);
 });
+import {assignmentReport,splitStay} from '../../pms-calendar-model.mjs';
+test('Split preserves total and checkout boundary over multiple segments',()=>{
+ const b={id:'a',price:10001,in:0,out:3*DAY,statuses:['Checkin','VIP']};
+ const [a,z]=splitStay(b,DAY,'b');
+ assert.equal(a.out,z.in);assert.equal(a.price+z.price,b.price);
+ assert.deepEqual(z.statuses,['VIP']);assert.equal(z.group,a.group);
+ assert.throws(()=>splitStay(b,b.out,'bad'));
+ assert.throws(()=>splitStay(b,0,'bad'));
+});
+test('Type demand includes waiting stays, room conflicts and adjacent stays differ',()=>{
+ const cat=[{id:'t',rooms:[{label:'R1'},{label:'R2'}]}];
+ const stay=(id,room,a,b)=>({id,room,typeId:'t',in:a*DAY,out:b*DAY});
+ const rows=[stay('a','R1',0,2),stay('b','R1',1,3),stay('c','R1',3,4)];
+ let r=assignmentReport(cat,rows,0,5*DAY);
+ assert.deepEqual([...r.clashes],['a','b']);assert.equal(r.shortages.length,0);
+ rows.push(stay('d',null,0,4));r=assignmentReport(cat,rows,0,5*DAY);
+ assert.equal(r.waiting.length,1);assert.equal(r.shortages.length,1);
+ assert.equal(r.shortages[0].start,DAY);assert.equal(r.shortages[0].end,2*DAY);
+ assert.equal(r.shortages[0].missing,1);
+ assert.equal(assignmentReport(cat,rows,2*DAY,3*DAY).clashes.size,0);
+});

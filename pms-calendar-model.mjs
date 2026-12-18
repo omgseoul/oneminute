@@ -75,3 +75,46 @@ export function quote(type,arrival,departure){
  }
  return {total};
 }
+
+// Checkout is exclusive. Compare demand by type independently of room collisions.
+export function assignmentReport(catalog,stays,from,until){
+ const byRoom=new Map(),types=new Map(),clashes=new Set(),shortages=[],excess=new Set();
+ for(const t of catalog){
+  types.set(t.id,{t,rows:[]});
+  for(const r of t.rooms)byRoom.set(r.label,{id:t.id,rows:[]});
+ }
+ const waiting=[];
+ for(const b of stays){
+  if(b.out<=from||b.in>=until)continue;
+  const room=byRoom.get(b.room);
+  if(!room)waiting.push(b);
+  else room.rows.push(b);
+  types.get(room?.id??b.typeId)?.rows.push(b);
+ }
+ for(const {rows} of byRoom.values()){
+  rows.sort((a,b)=>a.in-b.in);
+  for(let i=1,end=rows[0];i<rows.length;i++){
+   if(rows[i].in<end.out){clashes.add(end.id);clashes.add(rows[i].id)}
+   if(rows[i].out>end.out)end=rows[i];
+  }
+ }
+ for(const {t,rows} of types.values()){
+  for(let d=from;d<until;d+=DAY){
+   const active=rows.filter(b=>b.in<=d&&b.out>d);
+   const missing=active.length-t.rooms.length;
+   if(missing<=0)continue;
+   active.forEach(b=>excess.add(b.id));
+   const last=shortages.at(-1);
+   if(last?.type===t&&last.end===d&&last.missing===missing)last.end+=DAY;
+   else shortages.push({type:t,start:d,end:d+DAY,missing});
+  }
+ }
+ return {waiting,clashes,shortages,excess};
+}
+export function splitStay(b,cut,newId){
+ if(!Number.isInteger((cut-b.in)/DAY)||cut<=b.in||cut>=b.out)throw RangeError('숙박 중간 날짜를 선택해 주세요.');
+ const price=Math.round(b.price*(cut-b.in)/(b.out-b.in));
+ const group=b.group||b.id;
+ return [{...b,group,out:cut,nights:(cut-b.in)/DAY,price,statuses:b.statuses.filter(x=>x!=='Checkout')},
+  {...b,group,id:newId,in:cut,nights:(b.out-cut)/DAY,price:b.price-price,statuses:b.statuses.filter(x=>x==='VIP'||x==='Checkout')}];
+}

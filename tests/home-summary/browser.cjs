@@ -70,10 +70,10 @@ const read=f=>fs.readFileSync(f,'utf8');
    assert(Math.abs(rects.staffIcon.y-rects.guestIcon.y)<1,'message icons align vertically');
    assert(Math.abs(rects.copy.y-rects.guestCopy.y)<1,'message labels align vertically');
    assert(rects.badges.right<=rects.card.right&&rects.badges.left>=rects.card.left,'badges stay in tile');
-   assert(Math.abs(rects.card.height-67)<1,'message tile uses the standard menu height');
+   assert(Math.abs(rects.card.height-48)<1,'message tile uses the compact Fluent menu height');
    assert(Math.abs(rects.card.height-rects.aboveCard.height)<0.01,'employee menu matches the button above');
    assert(Math.abs(rects.guestCard.height-rects.card.height)<0.01,'guest menu uses the same standard height');
-   assert(Math.abs(rects.badges.top-rects.card.top-9)<1,'badge uses the original inset');
+   assert(Math.abs(rects.badges.top-rects.card.top+3)<1,'badge uses the compact Fluent top offset');
    assert.equal(rects.copy.x,baseline.copy.x);assert.equal(rects.copy.y,baseline.copy.y);assert.equal(rects.staffIcon.x,baseline.icon.x);assert.equal(rects.staffIcon.y,baseline.icon.y);
    if(staff===3)assert.deepEqual(rects.staff,baseline.red,'original red counter position and size are unchanged');
    if(bot){assert.equal(rects.bot.height,baseline.red.height,'blue height equals original red height');assert.equal(rects.bot.top,baseline.red.top);}

@@ -51,7 +51,9 @@ const read=f=>fs.readFileSync(f,'utf8');
  for(const width of [320,360,412]){
   await page.setViewportSize({width,height:850});if(!await panel.isVisible())await btn.click();
   const box=await panel.boundingBox();assert(box.x>=8&&box.x+box.width<=width-8&&box.y>=0&&box.y+box.height<=850);
-  const circles=await page.evaluate(()=>['#homeTodayPicker button','#homeCleaning .home-cleaning-icon','#homeEventPicker button'].map(s=>{const b=document.querySelector(s).getBoundingClientRect();return {width:b.width,height:b.height,x:b.x};}));assert.deepEqual(circles[0],circles[1]);assert.deepEqual(circles[0],circles[2]);
+  const circles=await page.evaluate(()=>['#homeTodayPicker button','#homeCleaning .home-cleaning-icon','#homeEventPicker button'].map(s=>{const b=document.querySelector(s).getBoundingClientRect();return {width:b.width,height:b.height,x:b.x};}));
+  for(const control of circles){assert.equal(control.width,30);assert.equal(control.height,30);}
+  assert.deepEqual(circles[0],circles[2]);assert(circles[1].x>circles[0].x,'cleaning selector is in its card header');
   await page.screenshot({path:`/tmp/oms-home-summary-today-picker-${width}.png`});await page.keyboard.press('Escape');assert(await panel.isHidden());
  }
  await btn.click();await page.locator('#homeEventPicker button').click();assert(await panel.isHidden(),'other icon closes only the dropdown');assert((await items.textContent()).includes('Seoul Nest 업무'));

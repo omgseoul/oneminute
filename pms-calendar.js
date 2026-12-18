@@ -1,5 +1,5 @@
-import {dayPolicy,quote,calendarSize,stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261218-pms10';
-import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261218-pms10';
+import {assignmentReport,splitStay,dayPolicy,quote,calendarSize,stackRoom,maxStack,DAY,groups,rooms,statusNames,channelNames,defaults,iso,todayStamp,sanitizeSettings,sampleBookings,canMove,moveBooking,toggleStatus,barBounds} from './pms-calendar-model.mjs?v=20261218-pms11';
+import {statusIcon,channelIcon} from './pms-calendar-icons.mjs?v=20261218-pms11';
 
 const $=id=>document.getElementById(id),mobile=()=>innerWidth<=700;
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,12 +52,14 @@ async function loadBranches(config){
  showOrder();
 }
 // Each managing property has a separate sandbox for each branch.
-const spaces=new Map(), unavailable=new Set(), writes=new Map();
+const spaces=new Map(), unavailable=new Set(), writes=new Map(), assignmentReady=new Set();
 const catalogFor=id=>spaces.get(id)?.catalog;
 const layout=id=>catalogFor(id)?.map(t=>[t.name,t.rooms.map(r=>r.label)])||groups;
 const numbers=id=>layout(id).flatMap(g=>g[1]);
 const roomNumber=row=>spaces.has(row.dataset.branch)?row.dataset.room:Number(row.dataset.room);
 const roomType=(id,room)=>catalogFor(id)?.find(t=>t.rooms.some(r=>r.label===room));
+const stayType=b=>roomType(b.branch,b.room)||catalogFor(b.branch)?.find(t=>t.id===b.typeId);
+const stayLabel=b=>b.room==null?"미배정":b.room+"호";
 const roomId=(id,room)=>roomType(id,room)?.rooms.find(r=>r.label===room)?.id;
 async function trial(id,extra={}){
  const {data,error}=await window.omgSupabase.rpc('pms_trial',{p_access_token:session.accessToken,p_branch:id,...extra});
@@ -69,22 +71,23 @@ async function fetchSpaces(){
   // Local preview fixtures use non-UUID branch identifiers.
   if(!/^[0-9a-f-]{36}$/i.test(p.id))return;
   try{
-   const {workspace}=await trial(p.id);
+   const {workspace,format}=await trial(p.id);
+   if(format===2)assignmentReady.add(p.id);
    if(workspace)spaces.set(p.id,workspace);
   }catch{unavailable.add(p.id)}
  }));
 }
 function savedStays(id){
  const w=spaces.get(id),labels=new Map(w.catalog.flatMap(t=>t.rooms.map(r=>[r.id,r.label])));
- return w.stays.map(b=>({...b,room:labels.get(b.roomId),branch:id,nights:(b.out-b.in)/DAY,statuses:[...b.statuses]}));
+ return w.stays.map(b=>({...b,room:labels.get(b.roomId)??null,typeId:b.typeId||w.catalog.find(t=>t.rooms.some(r=>r.id===b.roomId))?.id,branch:id,nights:(b.out-b.in)/DAY,statuses:[...b.statuses]}));
 }
 function persist(id,summary,catalog=catalogFor(id)){
  const w=spaces.get(id);
  const stays=structuredClone(w?bookings.filter(b=>b.branch===id).map(b=>{
   const {room,branch,...values}=b;
-  return {...values,roomId:roomId(id,room)};
+  return {...values,roomId:room==null?null:roomId(id,room),typeId:stayType(b)?.id};
  }):[]);
- const data={catalog,stays,summary};
+ const data={catalog,stays,summary,format:2};
  const job=(writes.get(id)||Promise.resolve()).then(async()=>{
   if(unavailable.has(id))throw Error('새로고침 후 다시 시도해 주세요.');
   const {revision}=await trial(id,{p_revision:w?.revision||0,p_data:data});
@@ -183,7 +186,7 @@ function setupRooms(){
   if(op==='add')editor[i].rooms.push(newRoom());
   else if(op==='remove'){
    const removed=row?[list[k]]:list[k].rooms;
-   if(spaces.get(site)?.stays.some(b=>removed.some(r=>r.id===b.roomId)))return alert('예약이 있는 객실은 먼저 예약을 이동해 주세요.');
+   if(spaces.get(site)?.stays.some(b=>removed.some(r=>r.id===b.roomId)||(!row&&b.typeId===list[k].id)))return alert('예약이 있는 객실은 먼저 예약을 이동해 주세요.');
    if(!confirm('선택한 항목을 목록에서 삭제할까요?'))return;
    list.splice(k,1);
   }else{const n=k+(op==='up'?-1:1);[list[k],list[n]]=[list[n],list[k]]}
@@ -260,14 +263,17 @@ function occupied(branch,room,a,z){
 function openNew(cell){
  const row=cell.closest('.room-row'),branch=row.dataset.branch,room=roomNumber(row),date=Number(cell.dataset.date);
  if(occupied(branch,room,date,date+DAY))return notify('이미 예약된 날짜입니다.');
- hideMenu();disarm();draft={branch,room};
+ hideMenu();disarm();draft={branch,room,typeId:roomType(branch,room)?.id};
  $('stayForm').reset();$('newError').textContent='';
  $('newTitle').textContent=byBranch(branch).name+' · '+room+'호';
  $('newIn').value=iso(date);$('newOut').value=$('newOut').min=iso(date+DAY);
  $('newPrice').value=nightly(room,date,branch);
  showForm(false);
 }
+function draftType(){return draft.room==null?catalogFor(draft.branch)?.find(t=>t.id===draft.typeId):roomType(draft.branch,draft.room)}
 function showForm(edit){
+ $('newTypeField').hidden=draft.room!=null;
+ if(draft.room==null){$('newType').innerHTML=catalogFor(draft.branch).map(t=>`<option value="${esc(t.id)}"${t.id===draft.typeId?' selected':''}>${esc(t.name)}</option>`).join('');}
  $('newStay').querySelector('header b').textContent=edit?'예약 수정':'새 예약';
  $('stayForm').querySelector('button').textContent=edit?'변경 저장':'가상 예약 생성';
  $('newStay').querySelector('.demo-note').textContent=spaces.has(draft.branch)?'관리 계정에 저장되는 가상 예약입니다. 실제 고객 정보는 입력하지 마세요.':'이 기기에서만 사용하는 가상 예약입니다. 예시 이름을 입력해 주세요.';
@@ -275,7 +281,8 @@ function showForm(edit){
 }
 function setupCreation(){
  $('newChannel').innerHTML=['direct','booking','airbnb','agoda'].map(k=>`<option value="${k}">${channelNames[k]}</option>`).join('');
- $('dismissNew').onclick=()=>$('newStay').close();
+ $('dismissNew').onclick=()=>$('newStay').close();$('newStay').oncancel=e=>{if($('newStay').inert)e.preventDefault()};
+ $('newType').onchange=()=>{draft.typeId=$('newType').value;$('newIn').onchange()};
  $('newIn').onchange=$('newOut').onchange=()=>{
   const a=$('newIn').valueAsNumber;
   if(!Number.isFinite(a))return;
@@ -283,7 +290,7 @@ function setupCreation(){
   if(!($('newOut').valueAsNumber>a))$('newOut').value=iso(a+DAY);
   const nights=($('newOut').valueAsNumber-a)/DAY;
   if(spaces.has(draft.branch)){
-   const q=quote(roomType(draft.branch,draft.room),a,$('newOut').valueAsNumber);
+   const q=quote(draftType(),a,$('newOut').valueAsNumber);
    $('newError').textContent=q.error||'';$('newPrice').value=q.total??'';return;
   }
   const week=nightly(draft.room,0,draft.branch)*5+nightly(draft.room,2*DAY,draft.branch)*2;
@@ -291,29 +298,139 @@ function setupCreation(){
   for(let i=0;i<nights%7;i++)price+=nightly(draft.room,a+i*DAY,draft.branch);
   $('newPrice').value=price;
  };
- $('stayForm').onsubmit=e=>{
+ $('stayForm').onsubmit=async e=>{
   e.preventDefault();
+  if(unavailable.has(draft.branch)||writes.has(draft.branch))return;
   const a=$('newIn').valueAsNumber,z=$('newOut').valueAsNumber,name=$('newName').value.trim();
   const error=msg=>$('newError').textContent=msg;
   if(!name)return error('이름을 입력해 주세요.');
   if(!(z>a))return error('체크아웃은 체크인 이후로 선택해 주세요.');
   const old=draft.edit?bookings.find(b=>b.id===draft.edit):null;
-  if(spaces.has(draft.branch)&&(!old||a!==old.in||z!==old.out)){
-   const q=quote(roomType(draft.branch,draft.room),a,z);
+  if(spaces.has(draft.branch)&&(!old||a!==old.in||z!==old.out||old.typeId!==draft.typeId)){
+   const q=quote(draftType(),a,z);
    if(q.error)return error(q.error);
   }
   const inUse=bookings.some(b=>b!==old&&b.branch===draft.branch&&b.room===draft.room&&b.in<z&&b.out>a);
-  if(inUse&&(!old||a!==old.in||z!==old.out))return error('선택한 기간에 기존 예약이 있습니다.');
+  if(draft.room!=null&&inUse&&(!old||a!==old.in||z!==old.out))return error('선택한 기간에 기존 예약이 있습니다.');
+  if(!Number.isInteger($('newPrice').valueAsNumber)||$('newPrice').valueAsNumber<0)return error('금액을 확인해 주세요.');
   const b=old||{branch:draft.branch,room:draft.room,id:'new-'+crypto.randomUUID(),created:Date.now()+9*3600000,statuses:[]};
-  Object.assign(b,{name,in:a,out:z,nights:(z-a)/DAY,channel:$('newChannel').value,price:$('newPrice').valueAsNumber});
+  Object.assign(b,{typeId:draft.typeId,name,in:a,out:z,nights:(z-a)/DAY,channel:$('newChannel').value,price:$('newPrice').valueAsNumber});
   if(!old)bookings.push(b);
-  saveStay(b,b.room+'호 예약 '+(old?'수정':'생성'));
+  if(spaces.has(b.branch)){
+   $('newStay').inert=true;
+   try{await persist(b.branch,stayLabel(b)+' 예약 '+(old?'수정':'생성'))}
+   catch(e){return error(e.message)}
+   finally{$('newStay').inert=false}
+  }else saveDemo();
   $('newStay').close();
   if(old)closeDetail();
   if(z<=start||a>=start+days*DAY)start=a;
-  render();notify(old?'가상 예약을 수정했습니다.':'가상 예약을 생성했습니다.');
+  render();if($('assignmentDialog').open)drawAssignment();notify(old?'가상 예약을 수정했습니다.':'가상 예약을 생성했습니다.');
  };
 }
+function branchReport(id){
+ return assignmentReport(catalogFor(id),bookings.filter(b=>b.branch===id),start,start+days*DAY);
+}
+function drawAssignment(){
+ const id=$('assignmentBranch').value,configured=spaces.has(id)&&assignmentReady.has(id)&&!unavailable.has(id);
+ $('assignmentPeriod').textContent=full(start)+' ~ '+full(start+(days-1)*DAY)+' · 가상 예약';
+ $('newWaiting').disabled=!configured||writes.has(id);
+ if(!configured){
+  $('assignmentSummary').textContent=!assignmentReady.has(id)?'객실 배정 기능은 서버 업데이트 후 사용할 수 있습니다.':'객실 관리에서 객실 구성을 먼저 저장해 주세요.';
+  $('assignmentList').innerHTML='';return;
+ }
+ const r=branchReport(id),rows=bookings.filter(b=>b.branch===id&&b.in<start+days*DAY&&b.out>start);
+ $('assignmentSummary').innerHTML=`<div><strong>${r.waiting.length}</strong>미배정</div><div><strong>${r.clashes.size}</strong>중복 예약</div><div><strong>${r.shortages.length}</strong>타입 초과 기간</div>`;
+ const warnings=r.shortages.map(x=>`<p class="shortage">${esc(x.type.name)} · ${short(x.start)}~${short(x.end-DAY)} · ${x.missing}실 부족</p>`).join('');
+ const groups=[['미배정 예약',r.waiting],['객실 중복 예약',rows.filter(b=>r.clashes.has(b.id))],['기타 타입 초과 예약',rows.filter(b=>r.excess.has(b.id)&&!r.clashes.has(b.id)&&b.room!=null)]];
+ $('assignmentList').innerHTML=warnings+groups.map(([title,items])=>`<h3>${title}</h3>${items.length?items.sort((a,b)=>a.in-b.in).map(b=>`<div class="assignment-item"><div><b>${esc(b.name)}</b><small>${short(b.in)}~${short(b.out)} · ${esc(stayType(b)?.name||'')} · ${esc(stayLabel(b))}</small></div><button data-detail="${esc(b.id)}">상세</button><button data-res="${esc(b.id)}">배정 ›</button></div>`).join(''):'<p>없음</p>'}`).join('');
+}
+function openAssignments(){
+ if(mobile())sidebar(true);hideMenu();disarm();
+ $('assignmentBranch').innerHTML=selected.map(id=>`<option value="${esc(id)}">${esc(byBranch(id).name)}</option>`).join('');
+ $('assignmentBranch').value=selected.find(id=>spaces.has(id)&&!unavailable.has(id))||selected[0];
+ drawAssignment();$('assignmentDialog').showModal();
+}
+let assigning=null,splitting=null;
+function openAssignStay(b){
+ if(!assignmentReady.has(b.branch)||unavailable.has(b.branch)||writes.has(b.branch))return notify('저장이 끝난 뒤 다시 시도해 주세요.');
+ assigning=b.id;
+ $('assignTitle').textContent=b.name+' · 객실 배정';
+ $('assignDates').textContent=short(b.in)+'~'+short(b.out)+' · '+stayLabel(b);
+ $('assignRoom').innerHTML='<option value="">객실 선택</option>'+catalogFor(b.branch).map(t=>`<optgroup label="${esc(t.name)}">${t.rooms.map(r=>{
+  const same=r.label===b.room,over=bookings.some(x=>x!==b&&x.branch===b.branch&&x.room===r.label&&x.in<b.out&&x.out>b.in);
+  const allowed=same||canMove(bookings.filter(x=>x.branch===b.branch),b.id,r.label,numbers(b.branch));
+  return `<option value="${esc(r.label)}"${same?' selected':''}${allowed?'':' disabled'}>${esc(r.label)}${over?' (중복 예약)':''}</option>`;
+ }).join('')}</optgroup>`).join('');
+ $('assignError').textContent='';$('releaseRoom').disabled=b.room==null || b.statuses.includes('Checkin') || b.statuses.includes('Checkout');
+ $('assignStay').showModal();
+}
+async function finishAssignment(room){
+ const b=bookings.find(b=>b.id===assigning);
+ if(!b||writes.has(b.branch)||unavailable.has(b.branch))return;
+ const old=stayType(b),target=room==null?old:roomType(b.branch,room);
+ const error=msg=>$('assignError').textContent=msg;
+ if(!target)return error('객실 타입을 확인해 주세요.');
+ if(room===b.room){$('assignStay').close();return}
+ if(room==null&&(b.statuses.includes('Checkin')||b.statuses.includes('Checkout')))return error('체크인한 예약은 미배정으로 변경할 수 없습니다.');
+ if(room!=null&&!canMove(bookings.filter(x=>x.branch===b.branch),b.id,room,numbers(b.branch)))return error('객실 동시 예약은 최대 3건까지 가능합니다.');
+ if(old?.id!==target.id&&!confirm('객실 타입을 '+old?.name+'에서 '+target.name+'으로 변경할까요?'))return;
+ if(room!=null&&bookings.some(x=>x!==b&&x.branch===b.branch&&x.room===room&&x.in<b.out&&x.out>b.in)&&!confirm('선택한 객실에는 겹치는 예약이 있습니다. 그래도 배정할까요?'))return;
+ // Room assignment changes neither dates nor booking amount.
+ b.room=room;b.typeId=target.id;b.statuses=b.statuses.filter(s=>s!=='Pinsent');
+ $('assignStay').inert=true;
+ try{
+  await persist(b.branch,stayLabel(b)+' 객실 배정 변경');
+  $('assignStay').close();render();
+  if($('assignmentDialog').open)drawAssignment();
+  if($('reservationDialog').open){$('roomHeading').textContent=byBranch(b.branch).name+' · '+stayLabel(b);$('summaryRow').querySelector('span').textContent=stayLabel(b);renderInfo()}
+  notify('객실 배정을 저장했습니다.');
+ }catch(e){error(e.message);if($('assignmentDialog').open)drawAssignment()}finally{$('assignStay').inert=false}
+}
+function openSplit(b){
+ if(!assignmentReady.has(b.branch)||unavailable.has(b.branch)||writes.has(b.branch)||b.out-b.in<=DAY||b.statuses.includes('Checkout'))return;
+ splitting=b.id;$('splitRange').textContent=b.name+' · '+short(b.in)+'~'+short(b.out);
+ $('splitDate').min=$('splitDate').value=iso(b.in+DAY);$('splitDate').max=iso(b.out-DAY);
+ $('splitError').textContent='';$('splitDialog').showModal();
+}
+function setupAssignments(){
+ $('assignments').onclick=$('openAssignments').onclick=openAssignments;
+ $('closeAssignments').onclick=()=>$('assignmentDialog').close();
+ $('assignmentBranch').onchange=drawAssignment;
+ $('assignmentList').onclick=e=>{
+  const el=e.target.closest('[data-res]');const b=el&&bookings.find(b=>b.id===el.dataset.res);
+  if(b)openAssignStay(b);
+  else if(e.target.closest('[data-detail]'))openDetail(e.target.closest('[data-detail]').dataset.detail);
+ };
+ $('newWaiting').onclick=()=>{
+  const branch=$('assignmentBranch').value,t=catalogFor(branch)?.[0];
+  if(!t||!assignmentReady.has(branch)||unavailable.has(branch)||writes.has(branch))return;
+  draft={branch,room:null,typeId:t.id};$('stayForm').reset();
+  $('newTitle').textContent=byBranch(branch).name+' · 미배정';
+  $('newIn').value=iso(start);$('newOut').min=$('newOut').value=iso(start+DAY);$('newError').textContent='';
+  $('newPrice').value=dayPolicy(t,start).price;showForm(false);
+ };
+ $('closeAssignStay').onclick=()=>$('assignStay').close();
+ $('assignStay').oncancel=e=>{if($('assignStay').inert)e.preventDefault()};
+ $('assignForm').onsubmit=e=>{e.preventDefault();finishAssignment($('assignRoom').value)};
+ $('releaseRoom').onclick=()=>{if(confirm('객실만 해제하시겠습니까? 예약은 유지됩니다.'))finishAssignment(null)};
+ $('closeSplit').onclick=()=>$('splitDialog').close();
+ $('splitDialog').oncancel=e=>{if($('splitDialog').inert)e.preventDefault()};
+ $('splitForm').onsubmit=async e=>{
+  e.preventDefault();const b=bookings.find(x=>x.id===splitting);
+  if(!b||writes.has(b.branch)||unavailable.has(b.branch))return;
+  const error=msg=>$('splitError').textContent=msg;
+  try{
+   const [first,last]=splitStay(b,$('splitDate').valueAsNumber,'new-'+crypto.randomUUID());
+   last.room=null;last.typeId=stayType(b).id;
+   bookings=bookings.filter(x=>x!==b).concat(first,last);
+   $('splitDialog').inert=true;
+   await persist(b.branch,'숙박 분할 · '+short(last.in));
+   $('splitDialog').close();closeDetail();render();notify('숙박을 두 구간으로 분할했습니다.');
+  }catch(e){error(e.message)}finally{$('splitDialog').inert=false}
+ };
+}
+
 const palette=[...Object.values(defaults.colors),'#4b9fc1','#5468c5','#bf6393','#d89146','#a59442','#63965b','#518d97','#64748b'];
 function drawColors(colors){
  $('channelColors').innerHTML=Object.entries(channelNames).map(([key,name])=>{
@@ -368,7 +485,10 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
   document.documentElement.style.setProperty('--room',roomWidth+'px');document.documentElement.style.setProperty('--row',rowHeight+'px');document.documentElement.style.setProperty('--day',dayWidth+'px');const dates=Array.from({length:days},(_,i)=>start+i*DAY),classes=d=>([0,6].includes(new Date(d).getUTCDay())?' weekend':'')+(d===today?' today-col':'');$('dateRange').textContent=`${new Date(start).getUTCFullYear()}.${short(start)} – ${short(start+(days-1)*DAY)}`;
  let html='<div class="grid-head"><div class="head-main"><div class="corner">객실</div><div class="dates">'+dates.map(d=>`<div class="day${classes(d)}" title="${full(d)}${d===today?' Today':''}"><b>${new Date(d).getUTCDate()}</b><span>${'일월화수목금토'[new Date(d).getUTCDay()]}</span></div>`).join('')+'</div></div>';
  html+='</div>';
+ let waitingCount=0,clashCount=0,shortageCount=0;
  for(const branch of selected){
+  const issue=spaces.has(branch)?branchReport(branch):null;
+  if(issue){waitingCount+=issue.waiting.length;clashCount+=issue.clashes.size;shortageCount+=issue.shortages.length;}
   if(selected.length>1)html+=`<div class="branch-title" data-site="${esc(branch)}"><b>${esc(byBranch(branch).name)}</b></div>`;
  if(unavailable.has(branch)){html+='<div class="calendar-foot">서버 저장 상태를 확인할 수 없습니다. 새로고침해 주세요.</div>';continue}
  for(const [type,groupRooms] of layout(branch)){const label=type.split(' ').map((word,index)=>Array.from(word,(c,i)=>`<span${index&&i===0?' class="word-start"':''}>${esc(c)}</span>`).join('')).join('');html+=`<div class="room-group"><div class="type-rail" title="${esc(type)}" aria-label="${esc(type)}"><div aria-hidden="true">${label}</div></div><div class="room-rows">`;
@@ -376,9 +496,12 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
    const visible=bookings.filter(b=>b.branch===branch&&b.room===room&&b.out+(settings.fill==='half'?DAY/2:0)>start&&b.in<start+days*DAY);
    const {lanes,count}=stackRoom(visible);
    const policy=roomType(branch,room);
-   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label${count>1?' overlap':''}" title="${esc(room)}"><span>${esc(room)}</span></div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}${policy&&dayPolicy(policy,d).sale==='closed'?' closed-day':''}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${width<38?' short-bar':''}${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${barInset+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates,branch)}
+   html+=`<div class="room-row" style="height:${Math.max(1,count)*rowHeight}px" data-branch="${esc(branch)}" data-room="${room}"><div class="room-label${count>1?' overlap':''}" title="${esc(room)}"><span>${esc(room)}</span></div><div class="track" style="width:${days*dayWidth}px">`+dates.map(d=>`<div data-date="${d}" class="cell${classes(d)}${policy&&dayPolicy(policy,d).sale==='closed'?' closed-day':''}"></div>`).join('');for(const b of visible){const bound=barBounds(b,start,days,settings.fill),width=(bound.right-bound.left)*dayWidth-3;if(width<3)continue;html+=`<button class="booking${issue?.clashes.has(b.id)?' conflict-bar':''}${width<38?' short-bar':''}${bound.arrival?' arrival':''}${bound.departure?' departure':''}${armed===b.id?' move-armed':''}" data-id="${b.id}" style="top:${barInset+lanes.get(b.id)*rowHeight}px;left:${bound.left*dayWidth+1}px;width:${width}px;${colorStyle(b.channel)}" aria-label="${room}호 ${esc(b.name)}, ${full(b.in)} 체크인, ${full(b.out)} 체크아웃${b.statuses.length?', '+b.statuses.join(', '):''}" title="${esc(b.name)} · ${short(b.in)}–${short(b.out)} · ${channelNames[b.channel]}"><span class="status-icons">${b.statuses.map(statusIcon).join('')}</span><span class="name">${esc(b.name)}</span></button>`}html+='</div></div>'}html+='</div></div>'+metrics(groupRooms[0],dates,branch)}
  }
  html+='<div class="calendar-foot">시뮬레이션 · 가상 예약 / 실제 예약 미반영</div>';$('grid').style.width=(roomWidth+days*dayWidth)+'px';$('grid').innerHTML=html;
+ const configured=selected.some(id=>spaces.has(id)&&assignmentReady.has(id)&&!unavailable.has(id));
+ $('assignmentNotice').hidden=!configured;
+ $('openAssignments').textContent='객실 배정 · 미배정 '+waitingCount+' · 중복 '+clashCount+' · 초과 기간 '+shortageCount+' ›';
  fitRoomNumbers();
  for(const rail of document.querySelectorAll('.type-rail')){
   const label=rail.firstElementChild;
@@ -386,6 +509,7 @@ function render(){if(!bookings||drag)return;const vp=$('viewport'),x=vp.scrollLe
    label.lastElementChild.remove();label.lastElementChild.textContent='…';
   }
  }
+ if($('assignmentDialog').open)drawAssignment();
  vp.scrollTo(x,y);for(const id of ['week','month']){$(id).classList.toggle('active',mode===id);$(id).setAttribute('aria-pressed',String(mode===id))}}
 function changePeriod(){disarm();hideMenu();$('viewport').scrollTo(0,0);render()}
 function shift(n){if(mode==='week')start+=n*7*DAY;else{const d=new Date(start),last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n+1,0)).getUTCDate();start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+n,Math.min(d.getUTCDate(),last))}changePeriod()}
@@ -421,20 +545,24 @@ function renderInfo(){
   ${field('비밀번호',d.code||'미설정')}${field('예약일',stamp(d.booked))}
   ${field('전화번호','없음')}${field('모바일','없음')}
   ${field('국적','—')}${field('인원','성인 2 · 아동 0')}
-  <div class="booking-detail-wide roomHistory">${field('객실배정내역',b.room+'호')}<small>시각 미확인</small></div>
+  <div class="booking-detail-wide roomHistory">${field('객실배정내역',stayLabel(b))}<small>시각 미확인</small>${b.group?field('연결 숙박','SIM-'+facts(bookings.find(x=>x.id===b.group)||b).number):''}</div>
  </div>`;
  if(spaces.has(b.branch)){
-  $('infoPanel').insertAdjacentHTML('beforeend','<div id="stayActions"><button id="editTrial">예약 수정</button><button id="cancelTrial">예약 취소</button></div>');
+  $('infoPanel').insertAdjacentHTML('beforeend','<div id="stayActions"><button id="editTrial">예약 수정</button><button id="assignTrial">객실 배정</button><button id="splitTrial">숙박 분할</button><button id="cancelTrial">예약 취소</button></div>');
   $('editTrial').onclick=()=>{
-   draft={branch:b.branch,room:b.room,edit:b.id};
-   $('newTitle').textContent=byBranch(b.branch).name+' · '+b.room+'호';
+   draft={branch:b.branch,room:b.room,typeId:stayType(b)?.id,edit:b.id};
+   $('newTitle').textContent=byBranch(b.branch).name+' · '+stayLabel(b);
    $('newName').value=b.name;$('newChannel').value=b.channel;
    $('newIn').value=iso(b.in);$('newOut').min=iso(b.in+DAY);$('newOut').value=iso(b.out);
    $('newPrice').value=b.price;$('newError').textContent='';showForm(true);
   };
+  $('assignTrial').hidden=$('splitTrial').hidden=!assignmentReady.has(b.branch);
+  $('assignTrial').onclick=()=>openAssignStay(b);
+  $('splitTrial').disabled=b.out-b.in<=DAY||b.statuses.includes('Checkout');
+  $('splitTrial').onclick=()=>openSplit(b);
   $('cancelTrial').onclick=()=>{
-   if(!confirm(b.room+'호 가상 예약을 취소할까요?'))return;
-   bookings=bookings.filter(x=>x!==b);saveStay(b,b.room+'호 예약 취소');closeDetail();render();
+   if(!confirm(stayLabel(b)+' 가상 예약을 취소할까요?'))return;
+   bookings=bookings.filter(x=>x!==b);saveStay(b,stayLabel(b)+' 예약 취소');closeDetail();render();
   };
  }
  $('replyState').onchange=e=>d.reply=e.target.value;
@@ -444,6 +572,7 @@ function renderInfo(){
  };
  $('flags').onclick=e=>{
   const item=e.target.closest('[data-flag]');if(!item)return;
+  if(b.room==null&&['Checkin','Checkout','Pinsent'].includes(item.dataset.flag))return notify('먼저 객실을 배정해 주세요.');
   toggleStatus(b,item.dataset.flag);saveStay(b,b.room+'호 상태 변경');render();renderInfo();
  };
  $('demoCode').value=d.code;$('demoAI').checked=d.ai;
@@ -457,8 +586,8 @@ function openDetail(id,push=true){
  const b=bookings.find(b=>b.id===id);if(!b)return;
  detailId=id;
  const property=byBranch(b.branch).name;
- $('summaryRow').innerHTML=`<strong>${esc(b.name)}</strong><span>${b.room}</span><span>${short(b.in)}–${short(b.out)}</span><span>${esc(Array.from(property).slice(0,3).join(''))}</span>${channelIcon(b.channel)}`;
- $('roomHeading').textContent=property+' · '+b.room;
+ $('summaryRow').innerHTML=`<strong>${esc(b.name)}</strong><span>${esc(b.room??'미배정')}</span><span>${short(b.in)}–${short(b.out)}</span><span>${esc(Array.from(property).slice(0,3).join(''))}</span>${channelIcon(b.channel)}`;
+ $('roomHeading').textContent=property+' · '+stayLabel(b);
  $('price').textContent='KRW '+b.price.toLocaleString('ko-KR');
  $('chatText').value='';$('demoFeedback').textContent='';
  $('openThread').href='#thread/'+encodeURIComponent(id)+'?property='+encodeURIComponent(b.branch);
@@ -517,6 +646,7 @@ function bindDetails(){
  $('demoAI').onchange=e=>facts(current()).ai=e.target.checked;
  function deliver(manual){
   const b=current(),d=facts(b);
+  if(b.room==null){$('demoFeedback').textContent='먼저 객실을 배정해 주세요.';return}
   if(!d.code){$('demoFeedback').textContent='도어락·AI에서 가상 번호를 입력해 주세요.';return}
   if(!manual)chats.set(detailId,[...(chats.get(detailId)||[]),'[모의 발송] '+b.room+'호 비밀번호 '+d.code]);
   d.manual=manual;d.sentAt=Date.now()+9*3600000;
@@ -554,7 +684,7 @@ function commitMove(active){
   notify('같은 객실에 겹치는 예약은 최대 3건까지 가능합니다.');
   return;
  }
- saveStay(active.rows.find(b=>b.id===active.id),active.target+'호로 이동');render();notify(active.target+'호로 이동 · 날짜 유지');
+ stay.typeId=roomType(active.branch,active.target)?.id;if(spaces.has(active.branch))stay.statuses=stay.statuses.filter(s=>s!=='Pinsent');saveStay(stay,active.target+'호로 이동');render();notify(active.target+'호로 이동 · 날짜 유지');
 }
 function finishDrag(e,cancelled=false){
  if(!drag)return;
@@ -598,7 +728,7 @@ function bind(){
   e.preventDefault();
   typeDialog.close(button.value);
  },{passive:false});
- setupCreation();
+ setupCreation();setupAssignments();
  for(const area of [$('grid'),$('bookingMenu'),$('moveNotice')]){
   for(const event of ['selectstart','copy','dragstart','contextmenu'])area.addEventListener(event,e=>e.preventDefault());
  }

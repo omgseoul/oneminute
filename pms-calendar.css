@@ -158,3 +158,22 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 #catalog details button{width:100%;margin-top:6px}
 .cell.closed-day{background:repeating-linear-gradient(135deg,#eff2f6,#eff2f6 4px,#dce3ec 4px,#dce3ec 5px)}
 .room-row .room-label.overlap{color:#ab450b;background:#fff2da}
+#assignmentNotice{padding:5px 12px;border-bottom:1px solid #e0e7f1;background:#f5f8fb;flex:none}
+#openAssignments{font-size:12px;color:#286db8;font-weight:600;padding:3px 0}
+#assignmentDialog{width:min(520px,calc(100vw - 24px))}
+#assignmentSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#assignmentSummary>div{background:#eef3fa;border-radius:9px;padding:10px 5px;text-align:center;font-size:11px}
+#assignmentSummary strong{display:block;font-size:23px;color:#286db8}
+#assignmentList h3{margin:16px 0 4px;font-size:13px}
+#assignmentList .shortage{background:#fff1e9;color:#a54d21;padding:8px;border-radius:7px}
+.assignment-item{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;width:100%;padding:9px 4px;border-bottom:1px solid var(--line)}
+.assignment-item small{display:block;color:#637d94;overflow-wrap:anywhere}
+.assignment-item span{color:#286db8;white-space:nowrap}
+#newWaiting{width:100%;margin:4px 0}
+#assignStay label,#splitDialog label{justify-content:space-between}
+#assignRoom,#splitDate{max-width:66%;padding:7px;border:1px solid var(--line);border-radius:6px;background:white}
+#assignError,#splitError{color:#b04040}
+.booking.conflict-bar{outline:2px solid #b63f2d;outline-offset:-2px}
+#stayActions{flex-wrap:wrap}#stayActions button{min-width:21%}
+.assignment-item>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.assignment-item>button{flex:none;color:#286db8;border:1px solid #d7e2ee;border-radius:6px;padding:6px;font-size:11px;background:#fff}

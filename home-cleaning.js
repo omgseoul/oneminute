@@ -13,9 +13,9 @@ window.OMSHomeCleaning=(()=>{
   // Keep the picker attached while counts change so a multi-selection stays open.
   const control=host.querySelector('.home-cleaning-picker');
   if(control){for(const node of [...host.childNodes])if(node!==control)node.remove();}
-  else host.innerHTML=`<span class="home-cleaning-icon">${broom}</span>`;
+  else host.innerHTML=`<span class="home-cleaning-icon">${window.OMSHomeDisplay?.icon('cleaning')||broom}</span>`;
   if(!properties.length){host.insertAdjacentHTML('beforeend','<span class="home-cleaning-note">'+esc(emptyMessage)+'</span>');return;}
-  host.insertAdjacentHTML('beforeend',(single?`<div class="home-cleaning-inline">${['오늘','내일','모레'].map((name,i)=>`<span>${name} ${link(properties[0],i)}</span>`).join('<i aria-hidden="true">/</i>')}</div>`:`<div class="home-cleaning-scroll"><div class="home-cleaning-grid" style="--branches:${visible.length}"><span></span>${visible.map(p=>`<small title="${esc(p.name)}">${esc(Array.from(p.name).slice(0,3).join('').toLowerCase())}</small>`).join('')}${['오늘','내일'].map((name,i)=>`<strong>${name}</strong>${visible.map(p=>link(p,i)).join('')}`).join('')}</div></div>`)+(properties.length>5?'<a class="home-cleaning-more" href="online.html#cleaning" aria-label="청소관리 더 보기">more ›</a>':''));
+  host.insertAdjacentHTML('beforeend',(single?`<div class="home-cleaning-inline">${['오늘','내일','모레'].map((name,i)=>`<span>${name} ${link(properties[0],i)}</span>`).join('<i aria-hidden="true">/</i>')}</div>`:`<div class="home-cleaning-scroll"><div class="home-cleaning-grid" style="--branches:${visible.length}"><span class="home-cleaning-title">지점별 청소</span>${visible.map(p=>`<small title="${esc(p.name)}">${esc(Array.from(p.name).slice(0,3).join('').toLowerCase())}</small>`).join('')}${['오늘','내일'].map((name,i)=>`<strong>${name}</strong>${visible.map(p=>link(p,i)).join('')}`).join('')}</div></div>`)+(properties.length>5?'<a class="home-cleaning-more" href="online.html#cleaning" aria-label="청소관리 더 보기">more ›</a>':''));
  }
  function mount(session,isOwner){const host=document.getElementById('homeCleaning'),cache=window.OMSHomeSnapshot;if(!host)return;
   const accountId=isOwner?session.ownerId:(session.employeeId||session.userId);
@@ -31,7 +31,7 @@ window.OMSHomeCleaning=(()=>{
    if(signature===branchSignature)return;branchSignature=signature;
    picker?.close();stopPositioning?.();picker?.destroy();
    if(selected!==null)selected=selected.filter(id=>items.some(item=>item.value===id));
-   const paintIcon=()=>{const button=picker.root.querySelector('button');button.classList.add('home-cleaning-icon');button.innerHTML=broom;button.setAttribute('aria-label','청소정보 지점 선택');button.title='청소정보 지점 선택';};
+   const paintIcon=()=>{const button=picker.root.querySelector('button');button.classList.add('home-cleaning-icon');button.innerHTML=window.OMSHomeDisplay?.icon('cleaning')||broom;button.setAttribute('aria-label','청소정보 지점 선택');button.title='청소정보 지점 선택';};
    picker=omgPropertySelector.mountMulti({host:branchHost,items,title:'청소정보 지점',allLabel:'전체 지점',selectedValues:selected,
     onChange(ids){selected=ids;paintIcon();try{localStorage.setItem(selectionKey,JSON.stringify(ids));}catch{}draw();}
    });

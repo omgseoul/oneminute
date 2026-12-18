@@ -9,7 +9,7 @@ window.OMSHomeToday=(()=>{
   active?.destroy();
   const host=document.getElementById('homeTodayPicker');if(!host||!window.omgPropertySelector?.mountMulti)return;
   const state={key:key(session),ids:saved(session),revision:0,properties:[],picker:null,stop:null,flight:null,loadedAt:0,destroy(){this.stop?.();this.picker?.destroy();}};active=state;
-  const paint=()=>{const button=state.picker.root.querySelector('button');button.textContent='Today';button.setAttribute('aria-label','Today 지점 선택');button.title='Today 지점 선택';};
+  const paint=()=>{const button=state.picker.root.querySelector('button');button.innerHTML=window.OMSHomeDisplay?.icon('today')||'Today';button.setAttribute('aria-label','Today 지점 선택');button.title='Today 지점 선택';};
   function draw(properties){
    const signature=JSON.stringify(properties);if(signature===state.signature)return;
    state.signature=signature;state.properties=properties;
@@ -18,7 +18,7 @@ window.OMSHomeToday=(()=>{
    state.stop?.();state.picker?.destroy();
    state.picker=omgPropertySelector.mountMulti({host,items:properties.map(p=>({value:p.id,label:p.name})),title:'Today 지점',allLabel:'전체 지점',selectedValues:state.ids,
     onChange(selected){state.ids=selected;state.revision++;paint();try{localStorage.setItem(state.key,JSON.stringify(selected));}catch{}
-     const output=document.getElementById('todayOverviewItems');output.replaceChildren();const note=document.createElement('span');note.className='today-overview-empty';note.textContent=selected.length?'오늘 일정 불러오는 중':'선택한 지점이 없습니다.';output.append(note);
+     const output=document.getElementById('todayOverviewItems');output.replaceChildren();output.dataset.scheduleCount=selected.length?'—':'0';const note=document.createElement('span');note.className='today-overview-empty';note.textContent=selected.length?'오늘 일정 불러오는 중':'선택한 지점이 없습니다.';output.append(note);
      onChange();
     }});
    state.stop=window.OMSHomeDisplay?.keepPickerInView(state.picker);paint();

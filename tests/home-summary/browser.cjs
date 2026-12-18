@@ -52,40 +52,39 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().map(animation=>animation.finished.catch(()=>{})));});
  for(const width of [320,360,390,412]){
   await page.setViewportSize({width,height:850});
-  const baseline=await page.evaluate(()=>{
-   const menu=document.querySelector('#messageMenu'),red=document.querySelector('#messageCounter');
-   const reference=red.cloneNode(true);reference.id='originalRedCounter';reference.style.display='grid';reference.textContent='3';menu.append(reference);
-   const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
-   const result={red:rect('#originalRedCounter'),copy:rect('#messageMenu .copy'),icon:rect('#messageMenu .quick-visual')};reference.remove();return result;
-  });
-  let botOnlyLeft;
-  for(const [staff,bot] of [[3,1],[99,99],[120,150],[0,1],[2,0],[0,0]]){
-   await page.evaluate(([staff,bot])=>renderStaffMessageCounts(staff,bot),[staff,bot]);
-   assert.equal(await page.locator('#messageCounter').isVisible(),staff>0);
-   assert.equal(await page.locator('#botMessageCounter').isVisible(),bot>0);
-   const rects=await page.evaluate(()=>{
-    const rect=id=>document.querySelector(id).getBoundingClientRect().toJSON();
-    return {guestIcon:rect('#guestMessageMenu .quick-visual'),staffIcon:rect('#messageMenu .quick-visual'),guestCopy:rect('#guestMessageMenu .copy'),card:rect('#messageMenu'),guestCard:rect('#guestMessageMenu'),aboveCard:rect('#onlineManagement'),copy:rect('#messageMenu .copy'),badges:rect('#messageMenu .message-counters'),bot:rect('#botMessageCounter'),staff:rect('#messageCounter')};
-   });
-   assert(Math.abs(rects.staffIcon.y-rects.guestIcon.y)<1,'message icons align vertically');
-   assert(Math.abs((rects.copy.y+rects.copy.height/2)-(rects.guestCopy.y+rects.guestCopy.height/2))<1,'message labels stay vertically centered');
-   assert(rects.badges.right<=rects.card.right&&rects.badges.left>=rects.card.left,'badges stay in tile');
-   assert(Math.abs(rects.card.height-48)<1,'message tile uses the compact Fluent menu height');
-   assert(Math.abs(rects.card.height-rects.aboveCard.height)<0.01,'employee menu matches the button above');
-   assert(Math.abs(rects.guestCard.height-rects.card.height)<0.01,'guest menu uses the same standard height');
-   assert(Math.abs(rects.badges.top-rects.card.top-7)<1,'badge uses the compact Fluent top offset');
-   assert.equal(rects.copy.x,baseline.copy.x);assert.equal(rects.copy.y,baseline.copy.y);assert.equal(rects.staffIcon.x,baseline.icon.x);assert.equal(rects.staffIcon.y,baseline.icon.y);
-   if(staff===3)assert.deepEqual(rects.staff,baseline.red,'original red counter position and size are unchanged');
-   if(bot){assert.equal(rects.bot.height,baseline.red.height,'blue height equals original red height');assert.equal(rects.bot.top,baseline.red.top+18);}
-   if(staff===3&&bot===1)botOnlyLeft=rects.bot.left;
-   if(staff===0&&bot===1)assert.equal(rects.bot.left,botOnlyLeft,'blue does not shift into an empty red badge slot');
-   if(staff&&bot){assert(rects.bot.top>rects.staff.bottom,'blue bot sits below red staff');assert.equal(rects.bot.right,rects.staff.right);}
-   for(const badge of [staff?rects.staff:null,bot?rects.bot:null].filter(Boolean)){assert(badge.top>=rects.card.top&&badge.bottom<=rects.card.bottom,'badge remains inside the tile');}
-   const textBounds=await page.locator('#messageMenu .copy b').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().toJSON()});
-   assert(textBounds.right<=rects.badges.left,'message label does not overlap counters');
+  for(const fontScale of [1,1.3]){
+   // Larger glyphs reproduce the narrow fixed-height badge failure seen in mobile WebView.
+   await page.evaluate(scale=>document.querySelectorAll('.message-counter').forEach(e=>e.style.fontSize=((e.id==='botMessageCounter'?9:10)*scale)+'px'),fontScale);
+   for(const [staff,bot] of [[3,1],[24,24],[99,99],[120,150],[0,1],[2,0],[0,0]]){
+    await page.evaluate(([staff,bot])=>{renderStaffMessageCounts(staff,bot);const guest=document.getElementById('guestMessageCounter');guest.textContent=staff>99?'99+':String(staff);guest.style.display=staff?'grid':'none';},[staff,bot]);
+    assert.equal(await page.locator('#messageCounter').isVisible(),staff>0);
+    assert.equal(await page.locator('#botMessageCounter').isVisible(),bot>0);
+    const state=await page.evaluate(()=>{
+     const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
+     const badges=[...document.querySelectorAll('.message-counter')].filter(e=>getComputedStyle(e).display!=='none').map(e=>{const range=document.createRange();range.selectNodeContents(e);const style=getComputedStyle(e);return{id:e.id,box:e.getBoundingClientRect().toJSON(),text:range.getBoundingClientRect().toJSON(),card:e.closest('.quick-card').getBoundingClientRect().toJSON(),border:parseFloat(style.borderTopWidth),background:style.backgroundColor,color:style.color};});
+     const text=document.createRange();text.selectNodeContents(document.querySelector('#messageMenu .copy b'));const guestText=document.createRange();guestText.selectNodeContents(document.querySelector('#guestMessageMenu .copy b'));
+     return {card:rect('#messageMenu'),guestCard:rect('#guestMessageMenu'),aboveCard:rect('#onlineManagement'),copy:rect('#messageMenu .copy'),guestCopy:rect('#guestMessageMenu .copy'),icon:rect('#messageMenu .quick-visual'),guestIcon:rect('#guestMessageMenu .quick-visual'),stack:rect('#messageMenu .message-counters'),red:rect('#messageCounter'),blue:rect('#botMessageCounter'),text:text.getBoundingClientRect().toJSON(),guestText:guestText.getBoundingClientRect().toJSON(),badges};
+    });
+    assert(Math.abs(state.icon.y-state.guestIcon.y)<1,'message icons align');
+    assert(Math.abs((state.copy.y+state.copy.height/2)-(state.guestCopy.y+state.guestCopy.height/2))<1,'labels stay centered');
+    assert.equal(state.card.height,48);assert.equal(state.card.height,state.guestCard.height);assert.equal(state.card.height,state.aboveCard.height);
+    assert(state.stack.right<=state.card.right&&state.stack.left>=state.card.left,'stack stays inside its tile');
+    assert(state.text.right<=state.stack.left,'label never overlaps either counter');
+    if(!staff&&bot)assert(state.blue.top>=state.card.top+state.card.height/2,'bot-only count keeps its lower slot');
+    if(staff&&!bot)assert(state.red.bottom<=state.card.top+state.card.height/2,'red-only count keeps its upper slot');
+    if(staff&&bot){assert(state.red.bottom+2<=state.blue.top+.1,'red above blue with a gap');assert.equal(state.red.right,state.blue.right);}
+    if(staff)assert(state.guestText.right<=state.badges.find(b=>b.id==='guestMessageCounter').box.left,'guest label never overlaps its counter');
+    for(const badge of state.badges){
+     assert(badge.box.top>=badge.card.top&&badge.box.bottom<=badge.card.bottom,'badge remains inside tile');
+     assert(badge.text.top>=badge.box.top+badge.border&&badge.text.bottom<=badge.box.bottom-badge.border,'full numeral height stays inside the colored badge');
+     assert(badge.text.left>=badge.box.left+badge.border&&badge.text.right<=badge.box.right-badge.border,'24 and 99+ fit without clipping');
+     assert.equal(badge.color,'rgb(255, 255, 255)');
+     assert.equal(badge.background,badge.id==='botMessageCounter'?'rgb(36, 109, 204)':'rgb(220, 66, 66)');
+    }
+   }
+   await page.evaluate(()=>{renderStaffMessageCounts(24,120);const guest=document.getElementById('guestMessageCounter');guest.textContent='24';guest.style.display='grid';});
+   await page.screenshot({path:`/tmp/oms-home-summary-bot-${width}-${fontScale}.png`});
   }
-  await page.evaluate(()=>renderStaffMessageCounts(3,1));
-  await page.screenshot({path:`/tmp/oms-home-summary-bot-${width}.png`});
  }
  assert.deepEqual(errors,[]);console.log('PASS actual Home: immediate cached first frame after submenu, independent requests, unchanged values on network failure, zero updates, event deduplication and account isolation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

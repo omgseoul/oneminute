@@ -247,6 +247,7 @@
       for (const [key,panel] of Object.entries(panels)) if (panel) panel.hidden = !order.includes(key);
       if (!parent) return;
       const desired = [...order, ...Object.keys(panels).filter(key => !order.includes(key))].map(key => panels[key]).filter(Boolean);
+      desired.forEach((panel,index) => { panel.style.order = String(index); });
       const current = [...parent.children].filter(node => Object.values(panels).includes(node));
       if (desired.some((panel,index) => panel !== current[index])) {
         const anchor = byId('workingSection');

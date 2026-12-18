@@ -211,9 +211,14 @@ async function drag(){
  for(const [size,room,row] of [['medium',64,36.2],['large',76,40],['small',52,32.4]]){
   await chooseSize(size);
   await go();
-  near((await page.locator('.corner').first().boundingBox()).width,room);
-  near((await page.locator('.room-row').first().boundingBox()).height,row);
-  if(size==='large')await page.waitForFunction(()=>{const day=document.querySelector('.day');return day&&Math.abs(day.getBoundingClientRect().width-86)<.05;});
+  // ResizeObserver can replace the calendar between separate boundingBox reads.
+  // Wait for all expected dimensions in one frame, keeping the original tolerance.
+  await page.waitForFunction(({room,row,size})=>{
+   const corner=document.querySelector('.corner'),roomRow=document.querySelector('.room-row'),day=document.querySelector('.day');
+   return corner&&roomRow&&day&&Math.abs(corner.getBoundingClientRect().width-room)<.05
+    &&Math.abs(roomRow.getBoundingClientRect().height-row)<.05
+    &&(size!=='large'||Math.abs(day.getBoundingClientRect().width-86)<.05);
+  },{room,row,size});
   await shot('View-'+size);
  }
  await chooseSize('large',false);

@@ -54,11 +54,13 @@ const read=f=>fs.readFileSync(f,'utf8');
  const ids={events:'homeEventsDisplay',today:'todayOverview',cleaning:'homeCleaning',staff:'homeStaffDisplay',menu:'mainMenu'};
  const actual=()=>page.locator('#homeSections > *').evaluateAll(nodes=>nodes.filter(x=>!x.hidden&&x.id!=='workingSection').map(x=>x.id));
  assert.deepEqual(await actual(),order.map(k=>ids[k]),'every section including menu moves in the checked order');
+ const visualOrder=await page.locator('#homeSections > *').evaluateAll(nodes=>nodes.filter(x=>!x.hidden&&x.id!=='workingSection').sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(x=>x.id));
+ assert.deepEqual(visualOrder,order.map(k=>ids[k]),'saved order is also the visible order');
  const list=page.locator('#homeEventsList');
  assert.equal(await page.locator('#homeEventsToggle').count(),0,'Event uses scrolling without an expand arrow');
- assert.equal((await list.boundingBox()).height,52);
+ assert.equal((await list.boundingBox()).height,64);
  await list.hover();await page.mouse.wheel(0,140);await page.waitForFunction(()=>document.getElementById('homeEventsList').scrollTop>0);
- assert.equal((await list.boundingBox()).height,52,'scrolling keeps the two-row height');
+ assert.equal((await list.boundingBox()).height,64,'scrolling keeps the two-row height');
  assert.equal(await list.evaluate(el=>getComputedStyle(el).scrollbarColor),await page.locator('#todayOverviewItems').evaluate(el=>getComputedStyle(el).scrollbarColor),'same scrollbar styling as Today');
  await list.evaluate(el=>el.scrollTop=0);
  await page.evaluate(()=>{layoutOverride=['today','menu','cleaning','events','staff'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.querySelector('#homeSections').firstElementChild.id==='todayOverview');
@@ -66,9 +68,13 @@ const read=f=>fs.readFileSync(f,'utf8');
   await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));
   const boxes=await page.evaluate(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
-   return {icons:['.today-overview-label','#homeCleaning .home-cleaning-icon','#homeEventPicker button'].map(rect),contents:['#todayOverviewItems','#homeCleaning .home-cleaning-scroll','#homeEventsList'].map(rect),overflow:document.documentElement.scrollWidth>innerWidth};
+   return {icons:['.today-overview-label','#homeCleaning .home-cleaning-icon','#homeEventPicker button'].map(rect),contents:['#todayOverviewItems','#homeCleaning .home-cleaning-scroll','#homeEventsList'].map(rect),cleaning:rect('#homeCleaning'),overflow:document.documentElement.scrollWidth>innerWidth};
   });
-  assert(!boxes.overflow,'page fits viewport');for(const b of boxes.icons){assert.equal(b.width,boxes.icons[0].width);assert.equal(b.height,b.width);assert.equal(b.x,boxes.icons[0].x);}for(const b of boxes.contents)assert.equal(b.x,boxes.contents[0].x,'Today, cleaning and Event content align');
+  assert(!boxes.overflow,'page fits viewport');for(const b of boxes.icons){assert.equal(b.width,30);assert.equal(b.height,b.width);}
+  assert.equal(boxes.icons[0].x,boxes.icons[2].x,'Today and Event controls align');
+  assert.equal(boxes.contents[0].x,boxes.contents[2].x,'Today and Event content align');
+  assert(boxes.icons[1].right<=boxes.cleaning.right&&boxes.icons[1].x>boxes.cleaning.x,'cleaning control is inside the card header');
+  assert(boxes.contents[1].y>=boxes.icons[1].bottom,'cleaning grid is below its header');
   await page.screenshot({path:`/tmp/oms-home-summary-layout-${width}.png`,fullPage:true});
  }
  await page.evaluate(()=>{layoutOverride=['menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.getElementById('homeCleaning').hidden);

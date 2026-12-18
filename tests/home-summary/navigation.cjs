@@ -36,6 +36,32 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.route('**/*',r=>{const path=new URL(r.request().url()).pathname.slice(1);if(path==='messages.html')return r.fulfill({contentType:'text/html',body:'<h1>Staff inbox</h1>'});if(path==='app.html')return r.fulfill({contentType:'text/html',body:html});if(!path.includes('..')&&fs.existsSync(path)&&fs.statSync(path).isFile())return r.fulfill({path});return r.fulfill({status:204,body:''});});
  const counts=async expected=>page.waitForFunction(expected=>['homeTaskTotal','homeScheduleTotal','homeCleaningTotal','homeWorkingTotal'].map(id=>document.getElementById(id).textContent).join(',')===expected.join(','),expected);
  await page.goto('https://omgworks24.com/app.html');await counts(['3','1','7','1']);
+ // Match the owner's four-branch cleaning / three-person staff summary on a phone.
+ await page.setViewportSize({width:390,height:754});
+ await page.evaluate(()=>{
+  document.getElementById('todayMissionCount').textContent='13';
+  OMSHomeCleaning.render(document.getElementById('homeCleaning'),['One Minute','Omghouse','SeoulNest','lazybear'].map((name,i)=>({id:'p'+(i+1),name,days:[{day:'2026-12-18',count:[0,3,1,0][i]},{day:'2026-12-19',count:[2,1,2,0][i]}]})),true);
+  renderWorkingEmployees({own_property_id:'p1',own_property_name:'One Minute',employees:['멍멍','변지훈','신옥재'].map((name,i)=>({employee_id:'fit-'+i,display_name:name,property_id:'p1',property_name:'One Minute',has_clock_in_report:false}))},['p1']);
+ });
+ for(const scale of [1,1.3]){
+  if(scale!==1)await page.evaluate(scale=>{
+   const sizes=[...document.querySelectorAll('body *')].filter(e=>!['SCRIPT','STYLE','SVG','PATH'].includes(e.tagName)&&[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())).map(e=>{const style=getComputedStyle(e);return{e,font:parseFloat(style.fontSize),line:style.lineHeight};});
+   for(const {e,font,line}of sizes){e.style.fontSize=font*scale+'px';if(line!=='normal')e.style.lineHeight=parseFloat(line)*scale+'px';}
+  },scale);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const fit=await page.evaluate(()=>({viewport:innerHeight,scroll:document.documentElement.scrollHeight,staff:document.getElementById('homeStaffDisplay').getBoundingClientRect().toJSON(),bar:document.querySelector('.home-bottom').getBoundingClientRect().toJSON(),buttons:[...document.querySelector('.home-bottom').children].map(e=>e.getBoundingClientRect().height)}));
+  assert(fit.scroll<=fit.viewport+1,'the shown owner summary fits without page scrolling');
+  assert(fit.staff.bottom+8<=fit.bar.top+1,'the entire staff row clears the bottom navigation');
+  assert(fit.bar.height<60,'bottom navigation stays compact');assert(fit.buttons.every(height=>height>=44),'navigation buttons retain their touch height');
+  await page.screenshot({path:'/tmp/oms-home-summary-fit-'+scale+'.png',fullPage:true});
+ }
+ // Extra content remains reachable by scrolling; compact layout must not hide overflow.
+ await page.evaluate(()=>{const staff=document.getElementById('homeStaffDisplay');for(let i=0;i<6;i++)staff.append(staff.querySelector('.working-grid').cloneNode(true));});
+ assert(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight),'long staff summaries can still scroll');
+ await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+ const end=await page.evaluate(()=>({staff:document.getElementById('homeStaffDisplay').getBoundingClientRect().bottom,bar:document.querySelector('.home-bottom').getBoundingClientRect().top}));assert(end.staff+8<=end.bar+1,'the last row remains reachable above the navigation');
+ await page.reload();await counts(['3','1','7','1']);
+
  assert.equal(await page.locator('#homePropertyName').innerText(),'One Minute');
  assert.equal(await page.locator('#homePropertyName button').count(),0,'the property name is plain text');
  assert.equal(await page.evaluate(()=>typeof OMSHomeBranches),'undefined','saved header selection cannot apply a hidden filter');

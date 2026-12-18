@@ -213,7 +213,7 @@ async function drag(){
   await go();
   near((await page.locator('.corner').first().boundingBox()).width,room);
   near((await page.locator('.room-row').first().boundingBox()).height,row);
-  if(size==='large')near((await page.locator('.day').first().boundingBox()).width,86);
+  if(size==='large')await page.waitForFunction(()=>{const day=document.querySelector('.day');return day&&Math.abs(day.getBoundingClientRect().width-86)<.05;});
   await shot('View-'+size);
  }
  await chooseSize('large',false);

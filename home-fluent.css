@@ -59,3 +59,4 @@ html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 body:not(:has(#appShell.ready)) .home-bottom{display:none}
 .home-stat[hidden]{display:none}
 #homeSections #homeCleaning[hidden]+#homeStaffDisplay{border-top:1px solid #e5eaf0;border-radius:12px;margin-top:0}
+#homeCleaning .home-cleaning-more{display:block;text-align:right;margin-top:4px;line-height:18px}

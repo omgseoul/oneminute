@@ -2,7 +2,7 @@
 html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 #appShell.shell{width:min(100%,620px);padding:0 14px calc(90px + env(safe-area-inset-bottom))!important;min-height:100dvh}
 #appShell>.top{position:relative;margin:0 -14px!important;padding:calc(13px + env(safe-area-inset-top)) 16px 13px;min-height:58px!important;gap:10px;background:linear-gradient(115deg,#3d5678,#506a89);color:white;box-shadow:0 2px 8px #1b355016}
-.home-brand{display:inline-flex;align-items:baseline;flex:none;font-size:25px;line-height:1;font-weight:900;-webkit-text-stroke:.25px currentColor;letter-spacing:-1px;color:white;text-decoration:none}
+.home-brand{display:inline-flex;align-items:baseline;flex:none;font-size:25px;line-height:1;font-weight:900;-webkit-text-stroke:.25px currentColor;letter-spacing:-1px;color:white;text-decoration:none;transform:scaleX(1.08);transform-origin:left center;margin-right:5px}
 .home-logo-o{color:inherit}
 .home-property-name{flex:1;min-width:0;font-size:12px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #appShell .top-actions{gap:5px;flex:none}
@@ -50,8 +50,8 @@ html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 #homeSections .home-event-picker button svg,#homeSections .home-cleaning-icon svg{display:block;width:20px;height:20px}
 #homeSections .today-overview-items{height:52px;grid-auto-rows:26px}#homeSections .today-overview-item{height:26px;font-size:12px;font-weight:550;border-color:#edf0f4}.today-overview-item.task span{color:#6484a6}
 #homeSections .home-events-list{height:52px}#homeSections .home-events-list a{height:26px;font-size:10px}
-.home-bottom{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,620px);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #dfe5ec;background:#fffffff5;backdrop-filter:blur(14px)}
-.home-bottom a,.home-bottom button{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#7a899c;font:600 10px inherit;font-family:inherit;font-size:10px;font-weight:600;background:none;border:0;cursor:pointer;padding:3px}
+.home-bottom{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,620px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 8px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #dfe5ec;background:#fffffff5;backdrop-filter:blur(14px)}
+.home-bottom a,.home-bottom button{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#7a899c;font:600 10px inherit;font-family:inherit;font-size:10px;font-weight:600;background:none;border:0;cursor:pointer;padding:3px;min-width:0;white-space:nowrap}
 .home-bottom svg{display:block;width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.home-bottom [aria-current]{color:#456e9a}
 #homeMore{width:min(380px,calc(100% - 32px));border:1px solid #dce4ed;border-radius:16px;color:#273f58;padding:20px;box-shadow:0 15px 50px #19374726}#homeMore::backdrop{background:#1b314c66}
 #homeMore header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#homeMoreClose{background:none;border:0;font-size:26px;color:inherit;cursor:pointer}#homeMoreLinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}#homeMoreLinks a{padding:12px;background:#f1f5fa;text-decoration:none;color:#375b7f;border-radius:8px;font-size:13px}
@@ -63,13 +63,3 @@ body:not(:has(#appShell.ready)) .home-bottom{display:none}
 .home-stat[hidden]{display:none}
 #homeSections #homeCleaning[hidden]+#homeStaffDisplay{border-top:1px solid #e5eaf0;border-radius:12px;margin-top:0}
 #homeCleaning .home-cleaning-more{grid-column:2;display:block;text-align:right;margin-top:4px;line-height:18px}
-
-/* The name is now a real multi-select; keep only its text clipped, not the dropdown. */
-#homePropertyName{overflow:visible;white-space:normal;min-width:0}
-#homePropertyName .property-picker{width:100%;margin:0}
-#homePropertyName .property-picker-button{display:flex;width:100%;max-width:100%;min-width:0;height:31px;padding:0 2px;gap:5px;border:0;border-radius:5px;background:transparent;box-shadow:none;color:white;font-size:12px;font-weight:650;text-align:left;overflow:hidden}
-#homePropertyName .property-picker-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#homePropertyName .property-picker-button:after{content:'⌄';color:#d4e2f2;font-size:14px;flex:none}
-#homePropertyName .property-picker-button:focus-visible{outline:2px solid #d3e4fa;outline-offset:2px}
-.home-branch-retry{width:100%;padding:10px;border:0;border-radius:8px;background:#edf3fa;color:#375773;font:inherit;font-size:12px}
-@media(max-width:360px){#homePropertyName .property-picker-button{font-size:10px;gap:3px}}

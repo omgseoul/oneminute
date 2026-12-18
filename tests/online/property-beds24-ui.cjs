@@ -43,17 +43,29 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
    await page.setViewportSize({width,height:844});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'grouped settings fit '+width);
    assert(await page.locator('.property-bottom>a,.property-bottom>button').evaluateAll(xs=>xs.every(e=>e.scrollWidth===e.clientWidth&&e.getBoundingClientRect().height>=44)),'five navigation links retain text and touch targets');
+   const short=await page.locator('#propertyName').boundingBox();
+   await page.locator('#propertyName').fill('One Minute Seoul Extended Property Name '.repeat(2));await page.locator('#propertyName').press('End');
+   await page.waitForFunction(()=>document.getElementById('propertyName').scrollLeft>0);
+   const long=await page.locator('#propertyName').boundingBox();assert.equal(long.width,short.width,'long names scroll inside a fixed-width input');
+   assert(await page.locator('#propertyBasicSettings .property-grid').evaluate(e=>{const boxes=[...e.querySelectorAll('label,input')].map(n=>n.getBoundingClientRect());return boxes.every(r=>Math.abs(r.y+r.height/2-boxes[0].y-boxes[0].height/2)<1)&&e.getBoundingClientRect().height<=40;}),'both labels and inputs stay on one line');
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'long names do not widen the page');
+   await page.locator('#propertyName').fill('One Minute');
   }
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/online-property-grouped.png',fullPage:true});
   await page.locator('#propertyMoreButton').click();assert(await page.locator('#propertyMore').isVisible());await page.keyboard.press('Escape');assert(!await page.locator('#propertyMore').isVisible());
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
   assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'bottom navigation never covers the final save action');
-  // Safe-area padding can change without changing the navigation's content box.
+  const ordinary=await page.evaluate(()=>({header:document.querySelector('.property-header').getBoundingClientRect().height,bottom:document.querySelector('.property-bottom').getBoundingClientRect().height}));
   await page.evaluate(()=>document.documentElement.classList.add('oms-native'));
+  const native=await page.evaluate(()=>({header:document.querySelector('.property-header').getBoundingClientRect().height,bottom:document.querySelector('.property-bottom').getBoundingClientRect().height}));
+  assert.deepEqual(native,ordinary,'the native app does not add duplicate system-bar gaps');
+  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'/tmp/online-property-compact-native.png'});
+  // Actual safe-area padding can change without changing the content box.
+  await page.evaluate(()=>{document.documentElement.style.setProperty('--settings-safe-top','20px');document.documentElement.style.setProperty('--settings-safe-bottom','24px');});
   await page.waitForFunction(()=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--property-bottom-height'))-document.querySelector('.property-bottom').getBoundingClientRect().height)<1);
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
   assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'native safe area also reserves the whole navigation height');
-  await page.evaluate(()=>document.documentElement.classList.remove('oms-native'));
+  await page.evaluate(()=>{document.documentElement.classList.remove('oms-native');document.documentElement.style.removeProperty('--settings-safe-top');document.documentElement.style.removeProperty('--settings-safe-bottom');});
   await page.waitForFunction(()=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--property-bottom-height'))-document.querySelector('.property-bottom').getBoundingClientRect().height)<1);
   await page.locator('.contract-business-fields>summary').focus();await page.keyboard.press('Enter');assert(await page.locator('.contract-business-fields').evaluate(e=>e.open));await page.keyboard.press('Enter');
   assert.equal(await page.locator('#propertyLodgingInfo>summary h2').innerText(),'숙소 정보');assert.equal(await page.locator('#lodgingFields>summary h2').innerText(),'객실 정보');
@@ -80,4 +92,5 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   console.log('Property Beds24 UI: lazy cached read, code clearing, mapping with AI mode preservation, import/save separation, existing rooms retained, branch/deep-link isolation and mobile bounds passed');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 

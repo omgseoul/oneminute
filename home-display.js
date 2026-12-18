@@ -270,7 +270,7 @@
       const saved = JSON.parse(localStorage.getItem(selectionKey));
       if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) selected = saved;
     } catch { /* User may block local storage. */ }
-    let selectionRevision=0,started=false;
+    let selectionRevision=0;
     let busy = false, queued = false, signature = '', picker = null, stopPickerPositioning = null, branchSignature = '';
     const paintBadge = () => {
         if(!picker)return;const button = picker.root.querySelector('button');
@@ -293,7 +293,6 @@
         allLabel:'전체 지점',
         selectedValues:selected ?? [ownProperty],
         onChange(ids) {
-          if(window.OMSHomeBranches?.set(session,ids))return;
           selected = ids;selectionRevision++;
           paintBadge();
           try { localStorage.setItem(selectionKey, JSON.stringify(ids)); } catch {}
@@ -337,8 +336,7 @@
     addEventListener('pageshow', update);
     document.addEventListener('visibilitychange', update);
     setInterval(update, 45000);
-    window.OMSHomeBranches?.subscribe(session,'events',ids=>{selected=ids;selectionRevision++;signature='';if(picker){picker.setValues(ids,false);paintBadge();}list.textContent=ids.length?'이벤트 불러오는 중…':'선택한 지점이 없습니다.';if(started)update();});
-    started=true;await refresh();
+    await refresh();
   }
   window.OMSHomeDisplay = {mount, keepPickerInView, icon};
   for(const [selector,kind] of [['#homeTodayPicker button','today'],['#homeEventPicker button','events']]){

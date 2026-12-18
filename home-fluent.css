@@ -36,13 +36,17 @@ html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 #mainMenu .quick-visual svg{width:22px;height:22px}#mainMenu #missionMenu .quick-visual{color:#db8851}#mainMenu #guestMessageMenu .quick-visual{color:#28a78e}#mainMenu #messageMenu .quick-visual{color:#6d80b6}#mainMenu #accountManagement .quick-visual{color:#7c8ba5}#mainMenu #attendanceManagement .quick-visual,#mainMenu #staffWorkStatus .quick-visual{color:#299caa}
 #mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14px;line-height:1.2;font-weight:650;letter-spacing:-.4px;white-space:nowrap;color:#2c3b4f}
 #mainMenu .mission-counter{width:auto;min-width:25px;height:23px;flex-basis:auto;border-radius:7px;padding:0 6px;background:#eaf0f8;color:#436991;margin-left:auto}#mainMenu .mission-counter strong{font-size:12px}#mainMenu .mission-counter small{display:none}
-#mainMenu .message-counter{top:6px;right:7px;min-width:28px;height:16px;padding:0 3px;border-width:2px;font-size:9px}
-#mainMenu #guestMessageMenu .copy{padding-right:26px}
-#mainMenu #messageMenu .copy{padding-right:34px;min-width:0;flex:1}
+#mainMenu .message-counter{top:5px;right:7px;min-width:28px;min-height:18px;height:auto;padding:1px 4px;border-width:1px;font-size:10px;line-height:1.2;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:center;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#mainMenu #guestMessageMenu{padding-right:7px}
+#mainMenu #guestMessageMenu .copy{padding-right:0;min-width:0;flex:1}
+#mainMenu #guestMessageMenu .copy b{white-space:normal;word-break:keep-all}
+#mainMenu #guestMessageCounter{position:static;flex:none;align-self:flex-start;margin-top:-4px}
+#mainMenu #messageMenu{padding-right:7px}
+#mainMenu #messageMenu .copy{padding-right:0;min-width:0;flex:1}
 #mainMenu #messageMenu .copy b{white-space:normal;word-break:keep-all;line-height:1.1}
-#messageMenu .message-counters{position:absolute;top:6px;right:7px;height:34px;min-width:34px;width:34px}
-#messageMenu .message-counters #messageCounter{position:absolute;top:0;right:0}
-#messageMenu .message-counters #botMessageCounter{position:absolute;top:18px;right:0;min-width:28px;max-width:36px;padding:0 2px;font-size:8px}
+#messageMenu .message-counters{position:static;flex:none;align-self:center;margin-left:auto;display:grid;grid-template-rows:minmax(18px,max-content) minmax(18px,max-content);gap:2px;justify-items:end;height:auto;min-width:28px;width:max-content}
+#messageMenu .message-counters #messageCounter{position:static;grid-row:1;background:var(--red)}
+#messageMenu .message-counters #botMessageCounter{position:static;grid-row:2;min-width:28px;max-width:none;padding:1px 3px;font-size:9px;background:#246dcc}
 #homeSections .today-overview,#homeSections .home-events{background:white;border:1px solid #e5eaf0;box-shadow:0 1px 3px #2034500b;border-radius:11px;margin:0;padding:6px 12px;grid-template-columns:30px minmax(0,1fr);gap:8px}
 #homeSections .today-overview{order:4}#homeSections .home-events{order:5}
 #homeSections .today-overview-meta{justify-items:start}

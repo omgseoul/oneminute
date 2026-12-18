@@ -21,6 +21,6 @@ async function boot(kind='owner',storage={}){
  else assert.deepEqual([...home.properties],[]);
  b.w.close();
  }
- const app=new JSDOM(fs.readFileSync('app.html','utf8')).window.document;assert.equal(app.querySelectorAll('#onlineManagement').length,1);assert.equal(app.querySelector('#onlineManagement').closest('#secondaryMenu')?.id,'secondaryMenu');assert.equal(app.querySelector('#guestMessageMenu').getAttribute('href'),'guest-messages.html#inbox');assert.equal(app.querySelector('#messageMenu .copy b').textContent,'직원messenger');assert(!app.querySelector('.working-actions #onlineManagement'));assert(!fs.readFileSync('message-hub.js','utf8').includes('<button data-hub="guest"'));
+ const app=new JSDOM(fs.readFileSync('app.html','utf8')).window.document;assert.equal(app.querySelectorAll('#onlineManagement').length,1);assert.equal(app.querySelector('#onlineManagement').closest('#secondaryMenu')?.id,'secondaryMenu');assert.equal(app.querySelector('#guestMessageMenu').getAttribute('href'),'guest-messages.html#inbox');assert.equal(app.querySelector('#messageMenu .copy b').textContent,'직원 메신저');assert(!app.querySelector('.working-actions #onlineManagement'));assert(!fs.readFileSync('message-hub.js','utf8').includes('<button data-hub="guest"'));
  console.log('Unified inbox UI: owner/staff shared layout, QR badge/source, original room replies/read cursors, exclusive status filtering, safe text, navigation and home destinations passed');
 })().catch(e=>{console.error(e);process.exit(1)});

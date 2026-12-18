@@ -24,21 +24,24 @@ window.OMSHomeCleaning=(()=>{
   try{const value=JSON.parse(localStorage.getItem(selectionKey));if(Array.isArray(value)&&value.every(id=>typeof id==='string'))selected=value;}catch{}
   let revision=0,stopped=false,flight=null,lastStart=0,properties=[],loaded=false,picker=null,branchSignature='',stopPositioning=null;
   const branchHost=document.createElement('span');branchHost.className='home-event-picker home-cleaning-picker';
-  function draw(){render(host,selected===null?properties:properties.filter(p=>selected.includes(String(p.id))),isOwner,properties.length?'선택한 청소 지점이 없습니다.':'표시할 청소 지점이 없습니다.');}
+  function draw(){const visible=selected===null?properties:properties.filter(p=>selected.includes(String(p.id)));render(host,visible,isOwner,properties.length?'선택한 청소 지점이 없습니다.':'표시할 청소 지점이 없습니다.');if(loaded&&selected!==null&&!visible.length)host.dataset.todayTotal='0';}
+  const paintIcon=()=>{if(!picker)return;const button=picker.root.querySelector('button');button.classList.add('home-cleaning-icon');button.innerHTML=window.OMSHomeDisplay?.icon('cleaning')||broom;button.setAttribute('aria-label','청소정보 지점 선택');button.title='청소정보 지점 선택';};
   function renderPicker(){
    if(!window.omgPropertySelector?.mountMulti)return;
    const items=properties.map(p=>({value:String(p.id),label:p.name})),signature=JSON.stringify(items);
    if(signature===branchSignature)return;branchSignature=signature;
    picker?.close();stopPositioning?.();picker?.destroy();
-   if(selected!==null)selected=selected.filter(id=>items.some(item=>item.value===id));
-   const paintIcon=()=>{const button=picker.root.querySelector('button');button.classList.add('home-cleaning-icon');button.innerHTML=window.OMSHomeDisplay?.icon('cleaning')||broom;button.setAttribute('aria-label','청소정보 지점 선택');button.title='청소정보 지점 선택';};
+   const homeSelection=window.OMSHomeBranches?.ids(session);
+   if(homeSelection!==null&&homeSelection!==undefined)selected=homeSelection;else if(selected!==null)selected=selected.filter(id=>items.some(item=>item.value===id));
+
    picker=omgPropertySelector.mountMulti({host:branchHost,items,title:'청소정보 지점',allLabel:'전체 지점',selectedValues:selected,
-    onChange(ids){selected=ids;paintIcon();try{localStorage.setItem(selectionKey,JSON.stringify(ids));}catch{}draw();}
+    onChange(ids){if(window.OMSHomeBranches?.set(session,ids))return;selected=ids;paintIcon();try{localStorage.setItem(selectionKey,JSON.stringify(ids));}catch{}draw();}
    });
    if(!host.contains(branchHost))host.prepend(branchHost);
    stopPositioning=window.OMSHomeDisplay?.keepPickerInView(picker);paintIcon();
   }
   function accept(data){properties=data.properties||[];loaded=true;renderPicker();draw();}
+  window.OMSHomeBranches?.subscribe(session,'cleaning',ids=>{selected=ids;if(picker){picker.setValues(ids,false);paintIcon();}if(loaded)draw();});
   const saved=cache?.read('cleaningSummary',true);if(saved?.properties)accept(saved);
   async function refresh(){if(stopped||document.hidden||flight||Date.now()-lastStart<1500)return;lastStart=Date.now();const n=++revision;flight=true;try{const {data,error}=await omgSupabase.rpc('home_cleaning_summary',{p_access_token:session.accessToken});if(error||!data?.ok)throw Error(error?.message||data?.message||'청소 일정을 불러오지 못했습니다.');if(n!==revision||stopped)return;accept(data);host.title='최근 조회 '+new Date().toLocaleString('ko-KR');window.OMSHomeRecovery?.ok('청소');cache?.write('cleaningSummary',data,cache.day());}catch(e){window.OMSHomeRecovery?.fail('청소',e);host.title=e.message;if(!loaded){renderPicker();render(host,[],isOwner,'청소 정보를 불러오지 못했습니다.');}}finally{flight=false;}}
   refresh();let timer=setInterval(refresh,120000);addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);addEventListener('pagehide',()=>{stopped=true;revision++;clearInterval(timer);timer=null;});addEventListener('pageshow',()=>{stopped=false;if(!timer)timer=setInterval(refresh,120000);refresh();});

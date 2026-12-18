@@ -19,18 +19,19 @@ window.OMSHomeFluent=(()=>{
   const counts=[...document.querySelectorAll('#homeCleaning .is-today')];
   set('homeCleaningTotal',byId('homeCleaning').dataset.todayTotal??(counts.length&&counts.every(el=>/^\d+$/.test(el.textContent))?String(counts.reduce((s,el)=>s+Number(el.textContent),0)):'—'));
   const grid=byId('workingGrid');
-  set('homeWorkingTotal',grid.querySelector('.working-empty')?'—':String(grid.querySelectorAll('.working-person .online-dot.reported').length));
+  set('homeWorkingTotal',grid.dataset.reportedCount??(grid.querySelector('.working-empty')?'—':String(grid.querySelectorAll('.working-person .online-dot.reported').length)));
   document.querySelectorAll('.home-metrics [href^="#"]').forEach(a=>{const target=byId(a.hash.slice(1));a.hidden=target.hidden});
  };
  const obs=new MutationObserver(sync);
  for(const id of ['todayMissionCount','todayOverviewItems','homeCleaning','workingGrid'])obs.observe(byId(id),{subtree:true,childList:true,characterData:true});
  obs.observe(byId('todayOverviewItems'),{attributes:true,attributeFilter:['data-schedule-count'],subtree:true,childList:true,characterData:true});
+ obs.observe(byId('workingGrid'),{attributes:true,attributeFilter:['data-reported-count'],subtree:true,childList:true,characterData:true});
  for(const id of ['homeCleaning','homeStaffDisplay'])obs.observe(byId(id),{attributes:true,attributeFilter:['hidden','data-today-total']});
  sync();
  function configure(config,session){
   byId('homePropertyName').textContent=config.property?.property_name||config.property?.name||'';
   byId('homePropertyName').title=byId('homePropertyName').textContent;
-  byId('homeDate').textContent=new Intl.DateTimeFormat('ko-KR',{timeZone:session.timezone||'Asia/Seoul',month:'long',day:'numeric',weekday:'short'}).format(new Date());
+  window.OMSHomeBranches?.mount(config,session);
  }
  return {configure};
 })();

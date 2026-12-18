@@ -17,7 +17,7 @@ html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 .home-stat strong{display:block;font-size:27px;line-height:1.2;margin-top:6px;color:#4b719b;font-weight:700;font-variant-numeric:tabular-nums}
 .home-stat:nth-child(2) strong{color:#168b86}.home-stat:nth-child(3) strong{color:#387cba}
 #homeSections{gap:9px;margin-top:12px}
-#homeSections .home-cleaning{order:1;min-height:106px;border:1px solid #e5eaf0;border-radius:12px 12px 0 0;box-shadow:0 1px 3px #2034500b;background:white;margin:0;padding:37px 14px 12px;position:relative;display:block}
+#homeSections .home-cleaning{order:1;min-height:0;border:1px solid #e5eaf0;border-radius:12px 12px 0 0;box-shadow:0 1px 3px #2034500b;background:white;margin:0;padding:37px 14px 12px;position:relative;display:block}
 #homeCleaning:before{content:'지점별 청소';position:absolute;top:13px;left:14px;font-size:14px;font-weight:750}
 #homeCleaning>.home-cleaning-icon,#homeCleaning>.home-cleaning-picker{position:absolute;right:9px;top:6px;width:30px;height:30px}
 #homeSections #homeCleaning .home-cleaning-icon,#homeCleaning .property-picker-button{width:30px;height:30px;background:transparent;color:#71869b}

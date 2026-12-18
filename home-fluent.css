@@ -56,3 +56,6 @@ html,body{background:#f1f4f8;scroll-padding-bottom:90px}
 @media(min-width:701px){#appShell>.top{border-radius:0 0 12px 12px}.home-heading{margin-top:25px}#mainMenu .quick-card{height:57px}.home-property-name{font-size:14px}.home-stat{padding:13px 17px}.home-stat strong{font-size:30px}}
 @media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:12px}#mainMenu .quick-card{gap:6px;padding:8px}.home-heading h1{font-size:23px}.home-stat{padding:10px}.home-stat span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.shell.ready,.card{transition:none}}
+body:not(:has(#appShell.ready)) .home-bottom{display:none}
+.home-stat[hidden]{display:none}
+#homeSections #homeCleaning[hidden]+#homeStaffDisplay{border-top:1px solid #e5eaf0;border-radius:12px;margin-top:0}

@@ -16,14 +16,14 @@ window.OMSHomeFluent=(()=>{
  const sync=()=>{
   set('homeTaskTotal',byId('todayMissionCount').textContent);
   const counts=[...document.querySelectorAll('#homeCleaning .is-today')];
-  set('homeCleaningTotal',counts.length&&counts.every(el=>/^\d+$/.test(el.textContent))?String(counts.reduce((s,el)=>s+Number(el.textContent),0)):'—');
+  set('homeCleaningTotal',byId('homeCleaning').dataset.todayTotal??(counts.length&&counts.every(el=>/^\d+$/.test(el.textContent))?String(counts.reduce((s,el)=>s+Number(el.textContent),0)):'—'));
   const grid=byId('workingGrid');
-  set('homeWorkingTotal',grid.querySelector('.working-empty')?'—':String(grid.querySelectorAll('.working-person').length));
+  set('homeWorkingTotal',grid.querySelector('.working-empty')?'—':String(grid.querySelectorAll('.working-person .online-dot.reported').length));
   document.querySelectorAll('.home-metrics [href^="#"]').forEach(a=>{const target=byId(a.hash.slice(1));a.hidden=target.hidden});
  };
  const obs=new MutationObserver(sync);
  for(const id of ['todayMissionCount','homeCleaning','workingGrid'])obs.observe(byId(id),{subtree:true,childList:true,characterData:true});
- for(const id of ['homeCleaning','homeStaffDisplay'])obs.observe(byId(id),{attributes:true,attributeFilter:['hidden']});
+ for(const id of ['homeCleaning','homeStaffDisplay'])obs.observe(byId(id),{attributes:true,attributeFilter:['hidden','data-today-total']});
  sync();
  function configure(config,session){
   byId('homePropertyName').textContent=config.property?.property_name||config.property?.name||'';

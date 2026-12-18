@@ -5,6 +5,8 @@ window.OMSHomeCleaning=(()=>{
  function attachPicker(){pickerHost ||= document.getElementById('workingPropertyPicker');const label=document.querySelector('#workingGrid .working-property');if(label&&pickerHost?.children.length){label.replaceChildren(pickerHost);pickerHost.hidden=false;const name=pickerHost.querySelector('.property-picker-name');if(name)name.textContent=label.title;pickerHost.querySelector('.property-picker-extra')?.remove();}}
  function parkPicker(){pickerHost ||= document.getElementById('workingPropertyPicker');if(pickerHost){pickerHost.hidden=true;document.getElementById('workingSection').append(pickerHost);}}
  function render(host,properties,isOwner,emptyMessage='표시할 청소 지점이 없습니다.'){
+  const counts=properties.map(p=>p.days?.[0]?.count);
+  host.dataset.todayTotal=counts.length&&counts.every(Number.isInteger)?String(counts.reduce((a,b)=>a+b,0)):'—';
   const single=!isOwner&&properties.length===1,visible=properties.slice(0,5);
   const link=(p,index)=>{const d=p.days?.[index];if(!d)return '<span>—</span>';const label=['오늘','내일','모레'][index],url='online.html#cleaning?property='+encodeURIComponent(p.id)+'&day='+encodeURIComponent(d.day);return `<a href="${url}" class="home-cleaning-count ${index===0?'is-today':''}" aria-label="${esc(p.name+' '+label+' 청소 '+(d.count??'미연결')+'개 보기')}">${d.count??'—'}</a>`;};
   host.className='home-cleaning'+(single?' is-single':'');

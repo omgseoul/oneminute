@@ -24,12 +24,12 @@ const read=f=>fs.readFileSync(f,'utf8');
   window.readySnapshot=null;
   new MutationObserver(()=>{if(!readySnapshot&&document.querySelector('#appShell.ready'))window.readySnapshot={message:document.querySelector('#messageCounter').textContent,display:document.querySelector('#messageCounter').style.display,mission:document.querySelector('#todayMissionCount').textContent,today:document.querySelector('#todayOverviewItems').textContent};}).observe(document,{subtree:true,attributes:true,attributeFilter:['class']});
  });
- const allowed=new Set(['page-transition.js','worker-tasks.js','home-guest-count.js','home-summary-state.js','home-recovery.js']);
+ const allowed=new Set(['page-transition.js','worker-tasks.js','home-guest-count.js','home-summary-state.js','home-recovery.js','home-fluent.js']);
  const html=read('app.html').replace(/<script src="([^"]+)"[^>]*><\/script>/g,(_,url)=>allowed.has(url.split('?')[0])?'<script>'+read(url.split('?')[0])+'</script>':'');
  await page.route('**/*',route=>{const file=new URL(route.request().url()).pathname.slice(1);if(file==='app.html')return route.fulfill({contentType:'text/html',body:html});if(file==='away.html')return route.fulfill({contentType:'text/html',body:'<p>세부 메뉴</p>'});if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});return route.fulfill({status:204,body:''});});
  const home='https://omgworks24.com/app.html';
  await page.goto(home);await page.waitForFunction(()=>document.querySelector('#messageCounter').textContent==='3'&&document.querySelector('.today-overview-item'));
- assert.equal(await page.locator('#botMessageCounter').textContent(),'Bot 1');
+ assert.equal(await page.locator('#botMessageCounter').textContent(),'Bot 1');assert.equal(await page.locator('#homeScheduleTotal').textContent(),'0');
  assert.equal(await page.locator('#todayMissionCount').textContent(),'1');assert.equal(await page.locator('#todayOverviewItems img').count(),0);
  assert(await page.evaluate(()=>rpcCalls.indexOf('calendar_event_action')<rpcCalls.indexOf('list_shared_missions')),'calendar and missions start concurrently');
  await page.evaluate(()=>sessionStorage.setItem('fixture-hold','yes'));await page.goto('https://omgworks24.com/away.html');await page.goto(home);await page.waitForFunction(()=>readySnapshot);
@@ -68,19 +68,21 @@ const read=f=>fs.readFileSync(f,'utf8');
     return {guestIcon:rect('#guestMessageMenu .quick-visual'),staffIcon:rect('#messageMenu .quick-visual'),guestCopy:rect('#guestMessageMenu .copy'),card:rect('#messageMenu'),guestCard:rect('#guestMessageMenu'),aboveCard:rect('#onlineManagement'),copy:rect('#messageMenu .copy'),badges:rect('#messageMenu .message-counters'),bot:rect('#botMessageCounter'),staff:rect('#messageCounter')};
    });
    assert(Math.abs(rects.staffIcon.y-rects.guestIcon.y)<1,'message icons align vertically');
-   assert(Math.abs(rects.copy.y-rects.guestCopy.y)<1,'message labels align vertically');
+   assert(Math.abs((rects.copy.y+rects.copy.height/2)-(rects.guestCopy.y+rects.guestCopy.height/2))<1,'message labels stay vertically centered');
    assert(rects.badges.right<=rects.card.right&&rects.badges.left>=rects.card.left,'badges stay in tile');
    assert(Math.abs(rects.card.height-48)<1,'message tile uses the compact Fluent menu height');
    assert(Math.abs(rects.card.height-rects.aboveCard.height)<0.01,'employee menu matches the button above');
    assert(Math.abs(rects.guestCard.height-rects.card.height)<0.01,'guest menu uses the same standard height');
-   assert(Math.abs(rects.badges.top-rects.card.top+3)<1,'badge uses the compact Fluent top offset');
+   assert(Math.abs(rects.badges.top-rects.card.top-7)<1,'badge uses the compact Fluent top offset');
    assert.equal(rects.copy.x,baseline.copy.x);assert.equal(rects.copy.y,baseline.copy.y);assert.equal(rects.staffIcon.x,baseline.icon.x);assert.equal(rects.staffIcon.y,baseline.icon.y);
    if(staff===3)assert.deepEqual(rects.staff,baseline.red,'original red counter position and size are unchanged');
-   if(bot){assert.equal(rects.bot.height,baseline.red.height,'blue height equals original red height');assert.equal(rects.bot.top,baseline.red.top);}
+   if(bot){assert.equal(rects.bot.height,baseline.red.height,'blue height equals original red height');assert.equal(rects.bot.top,baseline.red.top+18);}
    if(staff===3&&bot===1)botOnlyLeft=rects.bot.left;
    if(staff===0&&bot===1)assert.equal(rects.bot.left,botOnlyLeft,'blue does not shift into an empty red badge slot');
-   if(staff&&bot)assert.equal(rects.bot.top,rects.staff.top,'bot and staff share one badge row');
-   if(staff&&bot)assert(rects.bot.right<rects.staff.left,'blue bot is left of red staff');
+   if(staff&&bot){assert(rects.bot.top>rects.staff.bottom,'blue bot sits below red staff');assert.equal(rects.bot.right,rects.staff.right);}
+   for(const badge of [staff?rects.staff:null,bot?rects.bot:null].filter(Boolean)){assert(badge.top>=rects.card.top&&badge.bottom<=rects.card.bottom,'badge remains inside the tile');}
+   const textBounds=await page.locator('#messageMenu .copy b').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getBoundingClientRect().toJSON()});
+   assert(textBounds.right<=rects.badges.left,'message label does not overlap counters');
   }
   await page.evaluate(()=>renderStaffMessageCounts(3,1));
   await page.screenshot({path:`/tmp/oms-home-summary-bot-${width}.png`});

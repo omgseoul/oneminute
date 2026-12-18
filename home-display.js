@@ -10,6 +10,13 @@
     booking: '예약', cancel: '취소', checkin: '출근', checkout: '퇴근'
   };
   const byId = id => document.getElementById(id);
+  const sectionPaths = {
+    today:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 6 2 2 5-5"/>',
+    cleaning:'<path d="m14 11 6-8a1.5 1.5 0 0 1 2 2l-6 8M9 10l8 6-7 7-8-6 7-7Zm-3 6-2 3m6 0-2 3m5-1-1 1"/>',
+    events:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M6 13h3l2-5 3 9 2-4h2"/>'
+  };
+  const icon = kind => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+sectionPaths[kind]+'</svg>';
+
   async function request(session, preference, feed = false, propertyIds = null) {
     const {data, error} = await omgSupabase.rpc('oms_home_display_v3', {
       p_access_token: session.accessToken,
@@ -273,7 +280,8 @@
       picker?.destroy();
       const paintBadge = () => {
         const button = picker.root.querySelector('button');
-        button.textContent = 'Event';
+        button.innerHTML = icon('events');
+        button.title = 'Event 지점 선택';
         button.setAttribute('aria-label', 'Event 지점 선택');
       };
       picker = omgPropertySelector.mountMulti({
@@ -325,7 +333,10 @@
     setInterval(update, 45000);
     await refresh();
   }
-  window.OMSHomeDisplay = {mount, keepPickerInView};
+  window.OMSHomeDisplay = {mount, keepPickerInView, icon};
+  for(const [selector,kind] of [['#homeTodayPicker button','today'],['#homeEventPicker button','events']]){
+    const button=document.querySelector(selector);if(button)button.innerHTML=icon(kind);
+  }
   const form = byId('homeDisplayForm');
   if (form) settings(form).catch(error => { byId('homeDisplayStatus').textContent = error.message; });
 })();

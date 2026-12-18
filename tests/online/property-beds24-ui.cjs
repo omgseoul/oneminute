@@ -29,13 +29,33 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     if(q.action==='import_rooms')return route.fulfill({json:{ok:true,room_types:inventory.find(p=>p.id===states[id].beds_property_id).roomTypes}});
     return route.fulfill({json:settings(id)});
    }
-   const keep=['settings-layout.js','property-selector.js','select-picker.js','work-config.js','property-room-import.js','property-beds24.js'];
+   const keep=['settings-layout.js','property-fluent.js','property-selector.js','select-picker.js','work-config.js','property-room-import.js','property-beds24.js'];
    if(u.pathname.endsWith('.js')&&!keep.includes(u.pathname.split('/').at(-1))||u.hostname==='cdn.jsdelivr.net')return route.fulfill({body:'',contentType:'text/javascript'});
    return route.continue();
   });
   const base='http://127.0.0.1:'+server.address().port;
   await page.goto(base+'/owner-settings.html');await page.waitForFunction(()=>!document.getElementById('settingsForm').inert);
   assert.deepEqual(errors,[]);assert.equal(calls.length,0,'collapsed connection does not load metadata');
+  assert.equal(await page.locator('.shell>.head,.shell>.settings-top,.shell>.back').count(),0,'no duplicate settings heading or back row');
+  assert.equal(await page.locator('.settings-group-list>.card').count(),12,'all original settings including data and sharing remain available');
+  assert.deepEqual((await page.locator('.property-bottom>a,.property-bottom>button').allTextContents()).map(s=>s.trim()),['홈','캘린더','게스트 대화','직원 메신저','더보기']);
+  for(const width of [320,390,768]){
+   await page.setViewportSize({width,height:844});
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'grouped settings fit '+width);
+   assert(await page.locator('.property-bottom>a,.property-bottom>button').evaluateAll(xs=>xs.every(e=>e.scrollWidth===e.clientWidth&&e.getBoundingClientRect().height>=44)),'five navigation links retain text and touch targets');
+  }
+  await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/online-property-grouped.png',fullPage:true});
+  await page.locator('#propertyMoreButton').click();assert(await page.locator('#propertyMore').isVisible());await page.keyboard.press('Escape');assert(!await page.locator('#propertyMore').isVisible());
+  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+  assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'bottom navigation never covers the final save action');
+  // Safe-area padding can change without changing the navigation's content box.
+  await page.evaluate(()=>document.documentElement.classList.add('oms-native'));
+  await page.waitForFunction(()=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--property-bottom-height'))-document.querySelector('.property-bottom').getBoundingClientRect().height)<1);
+  await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+  assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'native safe area also reserves the whole navigation height');
+  await page.evaluate(()=>document.documentElement.classList.remove('oms-native'));
+  await page.waitForFunction(()=>Math.abs(parseFloat(document.documentElement.style.getPropertyValue('--property-bottom-height'))-document.querySelector('.property-bottom').getBoundingClientRect().height)<1);
+  await page.locator('.contract-business-fields>summary').focus();await page.keyboard.press('Enter');assert(await page.locator('.contract-business-fields').evaluate(e=>e.open));await page.keyboard.press('Enter');
   assert.equal(await page.locator('#propertyLodgingInfo>summary h2').innerText(),'숙소 정보');assert.equal(await page.locator('#lodgingFields>summary h2').innerText(),'객실 정보');
   assert(await page.evaluate(()=>!!(document.getElementById('propertyLodgingInfo').compareDocumentPosition(document.getElementById('lodgingFields'))&Node.DOCUMENT_POSITION_FOLLOWING)));
   await page.locator('#propertyLodgingInfo>summary').click();await page.locator('#propertyBedsControls').waitFor();
@@ -60,3 +80,4 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   console.log('Property Beds24 UI: lazy cached read, code clearing, mapping with AI mode preservation, import/save separation, existing rooms retained, branch/deep-link isolation and mobile bounds passed');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

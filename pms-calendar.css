@@ -177,3 +177,6 @@ aside .brand{padding:0 2px 12px;gap:6px;justify-content:space-between}
 #stayActions{flex-wrap:wrap}#stayActions button{min-width:21%}
 .assignment-item>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .assignment-item>button{flex:none;color:#286db8;border:1px solid #d7e2ee;border-radius:6px;padding:6px;font-size:11px;background:#fff}
+
+#stayActions button{flex:1 0 29%;min-height:36px;white-space:nowrap;font-size:12px;padding:5px 3px}
+#stayActions button[hidden]{display:none}

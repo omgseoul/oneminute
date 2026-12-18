@@ -44,6 +44,26 @@ let workspace={revision:1,catalog,history:[],stays:[
   await page.locator('#reservationDialog').waitFor({state:'hidden'});await go();await open();assert.match(await page.locator('#assignmentSummary').textContent(),/2미배정/);
   assert.equal(errors.length,0,errors.join('\n'));
   if(process.env.PMS_SHOTS)await page.screenshot({path:process.env.PMS_SHOTS+'/PMS-Assignment.png'});
+  const source=workspace.stays.find(x=>x.id===c.id),before=JSON.stringify(source),n=workspace.stays.length;
+  await page.click('[data-detail="'+c.id+'"]');await page.click('#copyTrial');
+  assert.equal(await page.inputValue('#newName'),source.name);
+  assert.equal(await page.inputValue('#newPrice'),String(source.price));
+  await page.click('#dismissNew');assert.equal(workspace.stays.length,n);
+  await page.click('#copyTrial');await page.fill('#newName','복사 D');
+  await page.fill('#newOut','2026-12-21');
+  await page.click('#stayForm .primary');await page.locator('#reservationDialog').waitFor({state:'hidden'});
+  const copied=workspace.stays.find(x=>x.name==='복사 D');
+  assert.equal(workspace.stays.length,n+1);assert.notEqual(copied.id,c.id);
+  assert.equal(copied.roomId,null);assert.equal(copied.price,180000);assert.deepEqual(copied.statuses,[]);
+  assert.equal(JSON.stringify(workspace.stays.find(x=>x.id===c.id)),before);
+  await go();await open();await page.locator('[data-detail="'+copied.id+'"]').waitFor();
+  await page.click('#closeAssignments');await page.locator('.booking').filter({hasText:'예약 A'}).click();
+  await page.click('#copyTrial');assert.equal(await page.inputValue('#newType'),type);
+  await page.click('#stayForm .primary');await page.locator('#reservationDialog').waitFor({state:'hidden'});
+  assert.equal(workspace.stays.at(-1).roomId,null);
+  assert.equal(workspace.stays.length,n+2);
+  assert.equal(errors.length,0,errors.join('\n'));
+  console.log('PASS: copy from assigned and waiting, cancel, recalculate, preserve original');
   console.log('PASS: waiting creation, quoted price, type shortage, assignment, release, split, persistence and mobile UI');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

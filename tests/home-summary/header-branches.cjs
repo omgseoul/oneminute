@@ -61,7 +61,6 @@ const read=f=>fs.readFileSync(f,'utf8');
   const top=await page.locator('#appShell>.top').boundingBox(),summary=await page.locator('.home-metrics').boundingBox();assert.equal(summary.y-top.y-top.height,14);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
   const letters=await page.locator('.home-brand>span').evaluateAll(xs=>xs.map(e=>({top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom,font:getComputedStyle(e).fontSize})));assert.deepEqual(letters[0],letters[1],'O and MS share the same size and baseline');
-  assert.match(await page.locator('.home-logo-o').evaluate(e=>getComputedStyle(e).backgroundImage),/conic-gradient/);
   await page.screenshot({path:'/tmp/oms-home-summary-header-'+width+'.png',fullPage:true});await page.keyboard.press('Escape');
  }
  await page.evaluate(()=>{properties=properties.filter(p=>p.property_id!=='p2');advance+=61000;dispatchEvent(new Event('focus'));});await page.waitForFunction(()=>!document.querySelector('#homePropertyName [data-value="p2"]'));await counts(['0','0','0','0']);

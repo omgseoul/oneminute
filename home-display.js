@@ -270,7 +270,14 @@
       const saved = JSON.parse(localStorage.getItem(selectionKey));
       if (Array.isArray(saved) && saved.every(id => typeof id === 'string')) selected = saved;
     } catch { /* User may block local storage. */ }
+    let selectionRevision=0,started=false;
     let busy = false, queued = false, signature = '', picker = null, stopPickerPositioning = null, branchSignature = '';
+    const paintBadge = () => {
+        if(!picker)return;const button = picker.root.querySelector('button');
+        button.innerHTML = icon('events');
+        button.title = 'Event 지점 선택';
+        button.setAttribute('aria-label', 'Event 지점 선택');
+      };
     function renderPicker(branches, ownProperty) {
       if (!pickerHost || !window.omgPropertySelector?.mountMulti || !branches?.length) return;
       const next = JSON.stringify(branches);
@@ -278,12 +285,7 @@
       branchSignature = next;
       stopPickerPositioning?.();
       picker?.destroy();
-      const paintBadge = () => {
-        const button = picker.root.querySelector('button');
-        button.innerHTML = icon('events');
-        button.title = 'Event 지점 선택';
-        button.setAttribute('aria-label', 'Event 지점 선택');
-      };
+
       picker = omgPropertySelector.mountMulti({
         host:pickerHost,
         items:branches.map(b => ({value:b.id, label:b.name})),
@@ -291,7 +293,8 @@
         allLabel:'전체 지점',
         selectedValues:selected ?? [ownProperty],
         onChange(ids) {
-          selected = ids;
+          if(window.OMSHomeBranches?.set(session,ids))return;
+          selected = ids;selectionRevision++;
           paintBadge();
           try { localStorage.setItem(selectionKey, JSON.stringify(ids)); } catch {}
           update();
@@ -305,16 +308,19 @@
       if (busy) { queued = true; return; }
       busy = true;
       try {
-        const data = await request(session, null, true, selected);
+        const revision=selectionRevision,requested=selected===null?null:[...selected];
+        const data = await request(session, null, true, requested);
+        if(revision!==selectionRevision)return;
         applyLayout(data);
         snapshot?.write('homeLayout', {layout_sections:layoutOrder(data)});
         renderPicker(data.branches, data.property_id);
         if (events.hidden) picker?.close();
-        const next = JSON.stringify(data.events);
+        const scopedEvents=(data.events||[]).filter(item=>selected===null||selected.includes(String(item.property_id||data.property_id)));
+        const next = JSON.stringify(scopedEvents);
         if (next === signature) return;
         signature = next;
         const clocks = new Map();
-        const rows = data.events.map(item => {
+        const rows = scopedEvents.map(item => {
           const zone = item.timezone || session.timezone || 'Asia/Seoul';
           if (!clocks.has(zone)) clocks.set(zone, new Intl.DateTimeFormat('ko-KR', {
             timeZone:zone, month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
@@ -331,7 +337,8 @@
     addEventListener('pageshow', update);
     document.addEventListener('visibilitychange', update);
     setInterval(update, 45000);
-    await refresh();
+    window.OMSHomeBranches?.subscribe(session,'events',ids=>{selected=ids;selectionRevision++;signature='';if(picker){picker.setValues(ids,false);paintBadge();}list.textContent=ids.length?'이벤트 불러오는 중…':'선택한 지점이 없습니다.';if(started)update();});
+    started=true;await refresh();
   }
   window.OMSHomeDisplay = {mount, keepPickerInView, icon};
   for(const [selector,kind] of [['#homeTodayPicker button','today'],['#homeEventPicker button','events']]){

@@ -29,7 +29,7 @@
     document.head.append(style);
   }
   async function rpc(name,args){const{data,error}=await window.omgSupabase.rpc(name,args);if(error||!data?.ok)throw new Error(data?.message||"지점 목록을 불러오지 못했습니다.");return data;}
-  function build({properties,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All"}){
+  function build({properties,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All",allowEmpty=false}){
     addStyle();
     if(properties.length<2&&!alwaysShow)return{properties,selectedIds:()=>properties.map(x=>x.property_id)};
     const own=properties.find(item=>item.is_own)||properties[0];
@@ -47,7 +47,7 @@
         const first=Number(a.management_number),second=Number(b.management_number);
         return (Number.isFinite(first)&&first>0?first:Infinity)-(Number.isFinite(second)&&second>0?second:Infinity);
       });
-      const isAll=chosen.length===items.length,name=isAll?allLabel:chosen[0]?.property_name||own.property_name,extra=isAll?0:Math.max(0,chosen.length-1);
+      const isAll=chosen.length===items.length,name=isAll?allLabel:chosen[0]?.property_name||(allowEmpty?"선택 없음":own.property_name),extra=isAll?0:Math.max(0,chosen.length-1);
       const nameNode=document.createElement("span");nameNode.className="property-picker-name";nameNode.textContent=name;
       button.replaceChildren(nameNode);
       if(extra){const extraNode=document.createElement("span");extraNode.className="property-picker-extra";extraNode.textContent=`+${extra}`;button.append(extraNode);}
@@ -55,22 +55,22 @@
       button.setAttribute("aria-label",extra?`${name} 외 ${extra}개 지점`:name);
       all.checked=isAll;all.indeterminate=chosen.length>0&&!isAll;
     }
-    async function changed(){if(!selectedIds().length)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;label();await onChange?.(selectedIds(),properties);}
+    async function changed(){if(!allowEmpty&&!selectedIds().length)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;label();await onChange?.(selectedIds(),properties);}
     function close(){panel.hidden=true;root.classList.remove("open-up");button.setAttribute("aria-expanded","false");}
     button.onclick=()=>{const opening=panel.hidden;document.querySelectorAll(".property-picker-panel:not([hidden])").forEach(open=>{if(open!==panel)open.hidden=true;});panel.hidden=!panel.hidden;if(opening){root.classList.remove("open-up");const buttonRect=button.getBoundingClientRect(),panelHeight=Math.min(panel.scrollHeight,360),spaceBelow=window.innerHeight-buttonRect.bottom-16,spaceAbove=buttonRect.top-16;if(spaceBelow<panelHeight&&spaceAbove>spaceBelow)root.classList.add("open-up");}else root.classList.remove("open-up");button.setAttribute("aria-expanded",String(!panel.hidden));};
-    all.onchange=()=>{items.forEach(x=>x.checked=all.checked);if(!all.checked)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;changed();};
+    all.onchange=()=>{items.forEach(x=>x.checked=all.checked);if(!allowEmpty&&!all.checked)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;changed();};
     items.forEach(x=>x.onchange=changed);
     document.addEventListener("click",event=>{if(!root.contains(event.target))close();});
     label();
-    return{properties,selectedIds,root,close,setSelectedIds(ids,notify=true){const selected=new Set(ids||[]);items.forEach(x=>x.checked=selected.has(x.dataset.id));if(!selectedIds().length)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;label();if(notify)return onChange?.(selectedIds(),properties);}};
+    return{properties,selectedIds,root,close,setSelectedIds(ids,notify=true){const selected=new Set(ids||[]);items.forEach(x=>x.checked=selected.has(x.dataset.id));if(!allowEmpty&&!selectedIds().length)items.find(x=>String(x.dataset.id)===String(own.property_id)).checked=true;label();if(notify)return onChange?.(selectedIds(),properties);}};
   }
-  async function mount({accessToken,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All"}){
+  async function mount({accessToken,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All",allowEmpty=false}){
     const data=await rpc("list_property_shares",{p_access_token:accessToken});
     const properties=(data.properties||[]).filter(item=>item.is_own||(item.permissions||[]).includes(permission));
-    return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel});
+    return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel,allowEmpty});
   }
-  function mountStatic({properties,permission,host,onChange,defaultSelection="own",alwaysShow=false,allLabel="All"}){
-    return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel});
+  function mountStatic({properties,permission,host,onChange,defaultSelection="own",alwaysShow=false,allLabel="All",allowEmpty=false}){
+    return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel,allowEmpty});
   }
   function mountSingle({items=[],host,onChange,value="",placeholder="선택",title="선택"}){
     addStyle();
@@ -115,3 +115,4 @@
   }
   window.omgPropertySelector={mount,mountStatic,mountSingle,mountMulti,mountPropertySingle};
 })();
+

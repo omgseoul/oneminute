@@ -14,9 +14,9 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   assert.equal(await page.locator('#appVersionUpdate').isVisible(),false,'Update stays inside More until opened');
   await page.locator('#homeMoreButton').click();
   assert.equal(await page.locator('#appVersionUpdate').isVisible(),scenario==='new');
-  const top=await page.locator('#appShell>.top').boundingBox(),heading=await page.locator('.home-heading').boundingBox();
+  const top=await page.locator('#appShell>.top').boundingBox(),summary=await page.locator('.home-metrics').boundingBox();
   assert.equal(top.y,0,'The navy header reaches the top in web and native bridge modes');
-  assert.equal(heading.y-top.y-top.height,20,'Operations heading follows the navy header');
+  assert.equal(await page.locator('.home-heading').count(),0);assert.equal(summary.y-top.y-top.height,14,'Summary follows the header without a title row');
   assert(top.height>=40,'Home actions retain their touch area');
   assert.equal(await page.locator('[data-check-app-update]').count(),0);assert.equal(await page.locator('.attendance-progress').count(),0);
   const box=await page.locator('.app-version').boundingBox();assert(box.x>=0&&box.x+box.width<=width);assert.equal(await page.locator('#appVersion').evaluate(e=>getComputedStyle(e).fontSize),'10px');

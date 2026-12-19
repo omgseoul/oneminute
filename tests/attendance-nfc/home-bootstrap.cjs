@@ -24,6 +24,7 @@ const read=file=>fs.readFileSync(file,'utf8');
       if(scenario==='owner_permission_stalled')return new Promise(()=>{});
       return {data:scenario==='owner_platform'};
      }
+     if(name==='oms_home_display_v3')return {data:{ok:true,property_id:'property-a',layout_sections:['today','menu','cleaning','events','staff'],sections:['events','staff'],today_visible:true,categories:['booking'],branches:[{id:'property-a',name:'테스트 지점'}],events:[]}};
      if(name==='home_cleaning_summary')return {data:{ok:true,properties:(owner?['One Minute','Omghouse','Seoulnest','lazybear']:['One Minute']).map((name,index)=>({id:'property-'+index,name,days:[0,1,2].map(i=>({day:'2026-11-'+(15+i),count:3+i+index}))}))}};
      if(name==='list_working_employees')return {data:{ok:true,own_property_id:'property-a',own_property_name:'테스트 지점',employees:[{employee_id:'worker-b',display_name:'동료',property_id:'property-a',property_name:'테스트 지점'}]}};
      if(name==='home_message_summary')return {data:{ok:true,can_manage:owner,messages_changed:true,revision:'v1',messages:[{message_id:'s1'},{message_id:'s2'}],guest_unread:0,staff_unread:2,staff_chat_unread:2,bot_unread:0,report_unread:0,reports:[]}};
@@ -35,7 +36,7 @@ const read=file=>fs.readFileSync(file,'utf8');
      throw Error('Unexpected RPC '+name);
     }};
    },scenario);
-   const scripts=new Set(['page-transition.js','attendance-nfc.js','attendance-flow.js','worker-tasks.js','home-guest-count.js','home-summary-state.js','home-recovery.js','home-cleaning.js','property-selector.js']);
+   const scripts=new Set(['page-transition.js','attendance-nfc.js','attendance-flow.js','worker-tasks.js','home-guest-count.js','home-summary-state.js','home-recovery.js','home-cleaning.js','property-selector.js','home-display.js','home-fluent.js']);
    const html=read(process.env.HOME_TEST_HTML||'app.html').replace(/<script src="([^"]+)"[^>]*><\/script>/g,(_,url)=>scripts.has(url.split('?')[0])?'<script>'+read(url.split('?')[0])+'</script>':'');
    await page.route('**/*',route=>{
     const url=new URL(route.request().url()),file=url.pathname.slice(1);
@@ -64,7 +65,7 @@ const read=file=>fs.readFileSync(file,'utf8');
        await page.evaluate(size=>OMSHomeCleaning.render(document.getElementById('homeCleaning'),['One Minute','Omghouse','Seoulnest','lazybear','New House','Sixth'].slice(0,size).map((name,i)=>({id:'p'+i,name,days:[0,1,2].map(n=>({day:'2026-11-'+(15+n),count:i+n+1}))})),true),size);
        assert.equal(await page.locator('.home-cleaning-grid small').count(),5);assert.equal(await page.locator('#homeCleaning .home-cleaning-count').count(),10);assert.equal(await page.locator('.home-cleaning-more').count(),size>5?1:0);
        assert(await page.locator('#homeCleaning').evaluate(e=>e.scrollWidth<=e.clientWidth),'five branches fit without scrolling');
-       if(size>5){assert.equal(await page.locator('.home-cleaning-more').getAttribute('href'),'online.html#cleaning');assert(await page.locator('.home-cleaning-more').evaluate(e=>{const r=e.getBoundingClientRect(),g=document.querySelector('.home-cleaning-grid').getBoundingClientRect();return r.top>=g.bottom&&Math.abs(r.right-g.right)<2;}),'more occupies its own lower-right row');}
+       if(size>5){assert.equal(await page.locator('.home-cleaning-more').getAttribute('href'),'online.html#cleaning');await page.waitForFunction(()=>{const e=document.querySelector('.home-cleaning-more');if(!e)return false;const r=e.getBoundingClientRect(),g=document.querySelector('.home-cleaning-grid').getBoundingClientRect(),icon=document.querySelector('#homeCleaning .home-cleaning-icon').getBoundingClientRect(),card=document.getElementById('homeCleaning').getBoundingClientRect();return Math.abs(card.height-66)<.1&&r.top>=icon.bottom-.5&&r.bottom<=card.bottom+.5&&r.right<=g.left+.5;}).catch(async error=>{console.error('Cleaning layout',await page.evaluate(()=>Object.fromEntries(['#homeCleaning','.home-cleaning-more','.home-cleaning-grid','#homeCleaning .home-cleaning-icon'].map(s=>[s,document.querySelector(s)?.getBoundingClientRect().toJSON()]))));throw error;});}
        if(width===360)await page.screenshot({path:'/tmp/online-home-compact-'+size+'.png'});
       }
      }
@@ -88,3 +89,4 @@ const read=file=>fs.readFileSync(file,'utf8');
   }
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

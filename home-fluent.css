@@ -15,16 +15,18 @@ html,body{background:#f1f4f8;scroll-padding-bottom:calc(var(--home-bottom-height
 .home-stat strong{display:block;font-size:21px;line-height:1.1;margin-top:2px;color:#4b719b;font-weight:700;font-variant-numeric:tabular-nums}
 .home-stat:nth-child(2) strong{color:#6588ac}.home-stat:nth-child(3) strong{color:#168b86}.home-stat:nth-child(4) strong{color:#387cba}
 #homeSections{gap:9px;margin-top:12px}
-/* Match the 66px Today/Event cards by trimming space, preserving all text sizes. */
-#homeSections .home-cleaning{order:1;min-height:66px;border:1px solid #e5eaf0;border-radius:11px;box-shadow:0 1px 3px #2034500b;background:white;margin:0;padding:2px 12px;position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:8px;row-gap:0;align-items:center}
+/* Keep the three-row cleaning summary at 66px even when mobile text is enlarged. */
+#homeSections .home-cleaning{order:1;height:66px;min-height:66px;border:1px solid #e5eaf0;border-radius:11px;box-shadow:0 1px 3px #2034500b;background:white;margin:0;padding:2px 12px;position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:8px;row-gap:0;align-items:center}
 #homeCleaning>.home-cleaning-icon,#homeCleaning>.home-cleaning-picker{grid-column:1;grid-row:1;position:relative;width:30px;height:30px}
 #homeCleaning .home-cleaning-scroll,#homeCleaning .home-cleaning-inline{grid-column:2;min-width:0}
-#homeCleaning .home-cleaning-grid{grid-template-columns:50px repeat(var(--branches),minmax(0,1fr));gap:1px 4px}
-#homeCleaning .home-cleaning-grid small{font-size:9px;line-height:14px;color:#77869b}
-#homeCleaning .home-cleaning-grid .home-cleaning-title{text-align:left;font-size:9px;line-height:14px;font-weight:600;white-space:nowrap;color:#596d83}
-#homeCleaning .home-cleaning-count{font-size:13px;line-height:22px;border-radius:0;padding:0}
+#homeCleaning .home-cleaning-scroll{height:60px;min-height:0}
+#homeCleaning .home-cleaning-grid{height:100%;grid-template-columns:minmax(50px,max-content) repeat(var(--branches),minmax(0,1fr));grid-template-rows:16px 22px 22px;gap:0 4px;align-items:stretch}
+#homeCleaning .home-cleaning-grid small{display:grid;place-items:center;font-size:9px;line-height:1;color:#77869b}
+#homeCleaning .home-cleaning-grid .home-cleaning-title{display:flex;align-items:center;text-align:left;font-size:9px;line-height:1;font-weight:600;white-space:nowrap;color:#596d83}
+#homeCleaning .home-cleaning-count{font-size:13px;line-height:1;border-radius:0;padding:0}
+#homeCleaning .home-cleaning-grid .home-cleaning-count{display:grid;place-items:center;min-height:0}
 #homeCleaning .home-cleaning-count.is-today{background:#edf3fa;color:#416c9d}
-#homeCleaning .home-cleaning-grid strong{font-size:11px;line-height:22px}
+#homeCleaning .home-cleaning-grid strong{display:flex;align-items:center;min-height:0;font-size:11px;line-height:1}
 #homeSections #homeStaffDisplay{order:2;border:1px solid #e5eaf0;background:white;border-radius:12px;padding:8px 10px;margin-top:0;box-shadow:0 2px 4px #2034500b}
 #homeStaffDisplay .working-grid{gap:4px}#homeStaffDisplay .working-row{border:0;border-radius:0;padding:4px 2px;grid-template-columns:minmax(65px,.9fr) minmax(0,2.1fr)}
 #homeStaffDisplay .working-person{background:#f3f6fa;border-radius:6px;height:27px;font-weight:650}
@@ -68,5 +70,5 @@ html,body{background:#f1f4f8;scroll-padding-bottom:calc(var(--home-bottom-height
 body:not(:has(#appShell.ready)) .home-bottom{display:none}
 .home-stat[hidden]{display:none}
 #homeSections #homeCleaning[hidden]+#homeStaffDisplay{border-top:1px solid #e5eaf0;border-radius:12px;margin-top:0}
-#homeCleaning .home-cleaning-more{grid-column:2;display:block;text-align:right;margin-top:4px;line-height:18px}
+#homeCleaning .home-cleaning-more{position:absolute;grid-column:auto;grid-row:auto;justify-self:auto;left:8px;bottom:1px;width:38px;height:14px;display:grid;place-items:center;margin:0;padding:0;line-height:1}
 

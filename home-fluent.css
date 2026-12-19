@@ -2,7 +2,7 @@
 :root{--home-bottom-height:calc(52px + env(safe-area-inset-bottom))}
 html,body{background:#f1f4f8;scroll-padding-bottom:calc(var(--home-bottom-height) + 8px)}
 #appShell.shell{width:min(100%,620px);padding:0 14px calc(var(--home-bottom-height) + 8px)!important;min-height:100dvh}
-#appShell>.top{position:relative;margin:0 -14px!important;padding:calc(13px + env(safe-area-inset-top)) 16px 13px;min-height:58px!important;gap:10px;background:linear-gradient(115deg,#3d5678,#506a89);color:white;box-shadow:0 2px 8px #1b355016}
+#appShell>.top{position:relative;margin:0 -14px!important;padding:calc(11.5px + env(safe-area-inset-top)) 16px 11.5px;min-height:55px!important;gap:10px;background:linear-gradient(115deg,#3d5678,#506a89);color:white;box-shadow:0 2px 8px #1b355016}
 .home-brand{display:inline-flex;align-items:baseline;flex:none;font-size:25px;line-height:1;font-weight:900;-webkit-text-stroke:.25px currentColor;letter-spacing:-1px;color:white;text-decoration:none;transform:scaleX(1.08);transform-origin:left center;margin-right:5px}
 .home-logo-o{color:inherit}
 .home-property-name{flex:1;min-width:0;font-size:12px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

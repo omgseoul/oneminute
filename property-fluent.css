@@ -4,7 +4,7 @@
 .property-settings-page.oms-native{--settings-safe-top:env(safe-area-inset-top,0px);--settings-safe-bottom:env(safe-area-inset-bottom,0px)}
 .property-settings-page body{background:var(--bg)}
 .property-settings-page main.shell{width:min(100%,720px);padding:0 14px calc(var(--property-bottom-height) + 12px);padding-top:0!important;min-height:100dvh;scroll-padding-bottom:calc(var(--property-bottom-height) + 12px)}
-.property-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:58px;margin:0 -14px 14px;padding:calc(13px + var(--settings-safe-top)) 16px 13px;background:linear-gradient(115deg,#3d5678,#506a89);color:#fff;box-shadow:0 2px 8px #1b355016}
+.property-header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:55px;margin:0 -14px 14px;padding:calc(11.5px + var(--settings-safe-top)) 16px 11.5px;background:linear-gradient(115deg,#3d5678,#506a89);color:#fff;box-shadow:0 2px 8px #1b355016}
 .property-brand{display:inline-flex;align-items:baseline;flex:none;font-size:25px;line-height:1;font-weight:900;letter-spacing:-1px;transform:scaleX(1.08);transform-origin:left center;-webkit-text-stroke:.25px currentColor;margin-right:5px}
 #propertySettingsPicker{min-width:0;margin-left:auto}
 #propertySettingsPicker .property-picker{margin:0}

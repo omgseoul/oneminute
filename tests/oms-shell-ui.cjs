@@ -17,7 +17,7 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
    document.getElementById('app')?.removeAttribute('hidden');document.body.classList.add('collapsed');
    for(const id of ['aiMessageLink','autoMessageLink','openPayroll','newMission','taskManagerLink'])document.getElementById(id)?.removeAttribute('hidden');
    for(const el of document.querySelectorAll('.oms-header [id*="Picker"],.oms-header #propertyName,.oms-header #autoProperty,.oms-header #rateProperty,.oms-header #revenueProperties')){
-    el.innerHTML='<div class="property-picker"><button class="property-picker-button" type="button">All ⌄</button></div>';
+    el.innerHTML='<div class="property-picker"><button class="property-picker-button" type="button"><span class="property-picker-name">All</span> ⌄</button></div>';
    }
   });
   const header=page.locator('.oms-header,#appShell>.top'),nav=page.locator('.oms-bottom,.property-bottom,.home-bottom');
@@ -32,12 +32,14 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
    assert(Math.abs(bottom.y+bottom.height-844)<1,file+' footer anchors to viewport');
    if(file!=='app')assert(await header.locator('.oms-menu-title').evaluate(el=>{const t=el.getBoundingClientRect(),p=el.parentElement.getBoundingClientRect();return t.width>20&&t.top>=p.top&&t.bottom<=p.bottom;}),file+' title fits');
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),file+' no horizontal overflow at '+width);
+   if(file==='calendar')assert.equal(await page.locator('#calendarPropertyPicker .property-picker-name').evaluate(e=>getComputedStyle(e).color),'rgb(255, 255, 255)');
+   if(['mission','task-manager'].includes(file)){const f=await page.locator('.oms-floating-actions').boundingBox();assert(f.y+f.height<=bottom.y-16,file+' floating actions clear footer');}
    if(['calendar','messages'].includes(file)){
     const floating=page.locator(file==='calendar'?'.calendar-floating-actions':'.staff-compose-fab');
     if(await floating.count()&&await floating.isVisible()){const f=await floating.boundingBox();assert(f.y+f.height<=bottom.y-8,file+' floating actions clear footer');}
    }
    if(['staff-chat','guest-chat'].includes(file)){const c=await page.locator('.composer').boundingBox();assert(c.y+c.height<=bottom.y+1,file+' composer clears footer');}
-   if(width===390&&['app','owner-settings','calendar','attendance','guest-messages','staff-chat','pms-calendar'].includes(file))await page.screenshot({path:'/tmp/oms-shell-'+file+'.png'});
+   if(width===390&&['app','owner-settings','calendar','attendance','guest-messages','staff-chat','pms-calendar','mission','task-manager'].includes(file))await page.screenshot({path:'/tmp/oms-shell-'+file+'.png'});
   }
   if(await page.locator('#omsMoreButton').count()){
    await page.locator('#omsMoreButton').click();assert(await page.locator('#omsMore').isVisible());assert.equal(await page.locator('#omsMore a[href="owner-settings.html"]').count(),1);

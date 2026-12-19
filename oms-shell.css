@@ -9,6 +9,7 @@
 .oms-shell-page .oms-header .property-picker{margin:0}
 .oms-shell-page .oms-header .property-picker-button,.oms-shell-page .oms-header>select{box-sizing:border-box;height:32px!important;min-height:32px!important;max-width:min(160px,28vw)!important;padding:0 8px!important;border:0;border-radius:6px;background:#ffffff21!important;color:#fff!important;font-size:11px!important;line-height:1.2;box-shadow:none}
 .oms-shell-page .oms-header .property-picker-button:after{color:inherit}
+.oms-shell-page .oms-header .property-picker-button>span{color:inherit!important;letter-spacing:normal}
 .oms-shell-page .oms-header #propertyName .property-picker-button{height:32px!important;min-height:32px!important;background:#ffffff21!important;color:#fff!important;border:0}
 .oms-shell-page .oms-header .property-picker-panel{color:#243746;left:auto;right:0;max-width:calc(100vw - 28px)}
 .oms-shell-page .oms-context-back{display:inline-flex;align-items:center;min-height:30px;margin:0 0 8px;font-size:12px}
@@ -30,6 +31,7 @@
 .oms-bottom svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .oms-bottom [aria-current]{color:#456e9a}
 .oms-bottom :focus-visible{outline:2px solid #527594;outline-offset:-2px;border-radius:7px}
+html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revealing body>.oms-floating-actions{animation:none!important}
 #omsMore{box-sizing:border-box;width:min(380px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:20px;border:1px solid #dce4ed;border-radius:16px;color:#273f58;background:#fff;box-shadow:0 15px 50px #19374726}
 #omsMore::backdrop{background:#1b314c66}
 #omsMore>header{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;gap:8px}
@@ -41,6 +43,28 @@
 .oms-shell-page .calendar-floating-actions,.oms-shell-page .staff-compose-fab{bottom:calc(var(--oms-bottom-height) + 16px)}
 .oms-shell-page #calendarDateActions{bottom:calc(var(--oms-bottom-height) + 16px)}
 .oms-shell-page #botConversation{bottom:var(--oms-bottom-height)}
+/* To do filters share the navy header; creation controls float above navigation. */
+.oms-shell-page[data-oms-page=mission] .oms-header .mission-filters{flex:0 0 auto;gap:4px}
+.oms-shell-page[data-oms-page=mission] .oms-header #taskScopePickerHost{width:46px}
+.oms-shell-page[data-oms-page=mission] .oms-header #missionPropertyPicker{width:68px}
+.oms-shell-page[data-oms-page=mission] .oms-header #taskRoleFilter{width:52px}
+.oms-shell-page[data-oms-page=mission] .oms-header .mission-filters .property-picker-button{width:100%;max-width:100%!important;height:32px!important;min-height:32px!important;border:0;padding-inline:4px!important;gap:3px;justify-content:space-between}
+.oms-shell-page[data-oms-page=mission] header.head{display:none}
+.oms-shell-page .oms-floating-actions{position:fixed;right:max(16px,calc((100vw - var(--oms-page-width)) / 2 + 16px));bottom:calc(var(--oms-bottom-height) + 16px);z-index:14;display:flex;align-items:center;gap:0!important;height:50px;margin:0!important;border-radius:16px;background:#276cc4;box-shadow:0 9px 22px #2467bd44;overflow:hidden}
+.oms-shell-page .oms-floating-actions:not(:has(>:not([hidden]))){display:none}
+.oms-shell-page .oms-floating-actions>.task-manager-link{display:flex;align-items:center;justify-content:center;gap:6px;height:50px;padding:0 14px;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;font-size:13px;font-weight:700;text-decoration:none}
+.oms-shell-page .oms-floating-actions>.task-manager-link svg{width:18px;height:18px}
+.oms-shell-page .oms-floating-actions>.add{position:relative;flex:none;width:50px;height:50px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#fff;font-size:0;line-height:0}
+.oms-shell-page .oms-floating-actions>.task-manager-link:not([hidden])+.add{border-left:1px solid #ffffff55}
+.oms-shell-page .oms-floating-actions>.add::before,.oms-shell-page .oms-floating-actions>.add::after{content:"";position:absolute;left:50%;top:50%;width:23px;height:3px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%)}
+.oms-shell-page .oms-floating-actions>.add::after{width:3px;height:23px}
+.oms-shell-page .oms-floating-actions>[hidden]{display:none!important}
+.oms-shell-page .oms-floating-actions>:focus-visible{outline:2px solid #fff;outline-offset:-4px}
+.oms-shell-page[data-oms-page=mission] .oms-content,.oms-shell-page[data-oms-page=task-manager] .oms-content{padding-bottom:calc(var(--oms-bottom-height) + 82px)!important}
+.oms-shell-page .oms-header #announcementButton{height:32px;padding:0 9px;border:0;border-radius:6px;background:#ffffff21;color:#fff;font-size:11px;font-weight:700}
+.oms-shell-page .oms-header .message-top-actions .property-picker-button{height:32px!important;min-height:32px!important}
+.oms-shell-page #staffRooms .staff-room{min-height:75.2px;padding-top:7.1px;padding-bottom:7.1px}
+@media(max-width:360px){.oms-shell-page[data-oms-page=mission] .oms-header #taskScopePickerHost{width:44px}.oms-shell-page[data-oms-page=mission] .oms-header #missionPropertyPicker{width:60px}.oms-shell-page[data-oms-page=mission] .oms-header #taskRoleFilter{width:48px}}
 .oms-chat-shell{--oms-page-width:760px}
 .oms-chat-shell .chat-page{height:calc(100dvh - var(--oms-bottom-height));min-height:0}
 .oms-chat-shell .chat-page>.oms-header{flex-shrink:0;margin:0!important}

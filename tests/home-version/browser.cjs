@@ -5,7 +5,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   await page.addInitScript(scenario=>{window.updateClicks=0;if(scenario!=='browser')window.OMGNative={getAppInfo:()=>JSON.stringify({version_name:'0.18.6',version_code:1203}),checkForUpdate:()=>updateClicks++};},scenario);
   let next=scenario==='new'?1204:scenario==='older'?1202:1203;
   await page.route('**/*',route=>{const file=new URL(route.request().url()).pathname.slice(1);
-   if(file==='app.html'){let html=fs.readFileSync(file,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');html=html.replace('</body>','<a data-apk-download></a><script>document.getElementById("appShell").classList.add("ready");document.documentElement.classList.remove("omg-booting");</script><script src="home-fluent.js"></script><script src="apk-download.js"></script></body>');return route.fulfill({contentType:'text/html',body:html});}
+   if(file==='app.html'){let html=fs.readFileSync(file,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');html=html.replace('</body>','<a data-apk-download></a><script>document.getElementById("appShell").classList.add("ready");document.documentElement.classList.remove("omg-booting");</script><script src="home-fluent.js"></script><script src="oms-shell.js"></script><script src="apk-download.js"></script></body>');return route.fulfill({contentType:'text/html',body:html});}
    if(file==='downloads/oms-update.json')return scenario==='offline'?route.abort():route.fulfill({json:{version_name:next===1204?'0.18.7':'0.18.6',version_code:next,apk_url:'https://omgworks24.com/downloads/OMS-test.apk'}});
    if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});return route.fulfill({status:204,body:''});
   });
@@ -16,7 +16,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   assert.equal(await page.locator('#appVersionUpdate').isVisible(),scenario==='new');
   const top=await page.locator('#appShell>.top').boundingBox(),summary=await page.locator('.home-metrics').boundingBox();
   assert.equal(top.y,0,'The navy header reaches the top in web and native bridge modes');
-  assert.equal(await page.locator('.home-heading').count(),0);assert.equal(summary.y-top.y-top.height,14,'Summary follows the header without a title row');
+  assert.equal(await page.locator('.home-heading').count(),0);assert.equal(summary.y-top.y-top.height,13,'Summary follows the shared header with half the previous 26px gap');
   assert(top.height>=40,'Home actions retain their touch area');
   assert.equal(await page.locator('[data-check-app-update]').count(),0);assert.equal(await page.locator('.attendance-progress').count(),0);
   const box=await page.locator('.app-version').boundingBox();assert(box.x>=0&&box.x+box.width<=width);assert.equal(await page.locator('#appVersion').evaluate(e=>getComputedStyle(e).fontSize),'10px');

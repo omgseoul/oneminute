@@ -63,7 +63,7 @@
 .oms-shell-page .inbox-action-row>#refreshInbox{margin-left:auto}
 .oms-shell-page .inbox-action-row>.icon-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .oms-shell-page body[data-guest-inbox] .inbox-meta-row{grid-template-columns:minmax(0,1fr) auto;margin:3px 0 7px}
-@media(max-width:360px){.oms-shell-page .oms-header{padding-inline:12px!important;gap:6px}.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{font-size:23px}.oms-shell-page .oms-header .oms-menu-title{font-size:12px!important}.oms-shell-page .inbox-action-row{gap:3px}.oms-shell-page .inbox-action-row>button{padding-inline:5px;font-size:10px}.oms-shell-page .inbox-action-row>.auto-message-entry{width:32px}.oms-bottom>a,.oms-bottom>button{padding-inline:1px;font-size:9.5px}}
+@media(max-width:360px){.oms-shell-page .oms-header{padding-inline:12px!important;gap:6px}.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{font-size:23px}.oms-shell-page .oms-header .oms-menu-title{font-size:12px!important}.oms-shell-page .inbox-action-row{gap:2px;margin-inline:-4px}.oms-shell-page .inbox-action-row>button{padding-inline:3px;font-size:10px}.oms-shell-page .inbox-action-row>.auto-message-entry{width:32px}.oms-bottom>a,.oms-bottom>button{padding-inline:1px;font-size:9.5px}}
 /* Preserve the extra inset required by old calendar-only Android versions. */
 .calendar-legacy-safe-area.oms-shell-page .oms-content{padding-top:max(40px,env(safe-area-inset-top,0px))!important}
 @media print{.oms-shell-page .oms-bottom,.oms-shell-page .oms-header{display:none!important}.oms-shell-page .oms-content{padding-bottom:0!important}}

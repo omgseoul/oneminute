@@ -39,10 +39,10 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important}
 #mainMenu #settings{order:1}#mainMenu #accountManagement{order:2}#mainMenu #attendanceManagement,#mainMenu #staffWorkStatus{order:3}#mainMenu #onlineManagement{order:4}#mainMenu #ratesManagement{order:5}#mainMenu #revenueManagement{order:6}
 #mainMenu .quick-card[hidden]{display:none!important}
 #mainMenu #ratesManagement .quick-visual,#mainMenu #revenueManagement .quick-visual{color:#4779a8}
-#mainMenu .quick-card{height:48px;min-height:48px;border-radius:9px;padding:8px 11px;gap:9px;border:1px solid #e5eaf0;box-shadow:0 1px 3px #2034500b;overflow:visible}
+#mainMenu .quick-card{height:57.6px;min-height:57.6px;border-radius:9px;padding:8px 11px;gap:9px;border:1px solid #e5eaf0;box-shadow:0 1px 3px #2034500b;overflow:visible}
 #mainMenu .quick-card .quick-visual{background:none;width:23px;height:26px;flex-basis:23px;border-radius:0;color:#477ec5}
 #mainMenu .quick-visual svg{width:22px;height:22px}#mainMenu #missionMenu .quick-visual{color:#db8851}#mainMenu #guestMessageMenu .quick-visual{color:#28a78e}#mainMenu #messageMenu .quick-visual{color:#6d80b6}#mainMenu #accountManagement .quick-visual{color:#7c8ba5}#mainMenu #attendanceManagement .quick-visual,#mainMenu #staffWorkStatus .quick-visual{color:#299caa}
-#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14px;line-height:1.2;font-weight:650;letter-spacing:-.4px;white-space:nowrap;color:#2c3b4f}
+#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:16.8px;line-height:1.2;font-weight:650;letter-spacing:-.4px;white-space:nowrap;color:#2c3b4f}
 #homeSections .today-overview,#homeSections .home-events{background:white;border:1px solid #e5eaf0;box-shadow:0 1px 3px #2034500b;border-radius:11px;margin:0;padding:5.7px 12px;grid-template-columns:30px minmax(0,1fr);gap:8px}
 #homeSections .today-overview{order:4}#homeSections .home-events{order:5}
 #homeSections .today-overview-meta{justify-items:start}
@@ -53,9 +53,12 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important}
 .home-bottom{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,620px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:3px 8px calc(4px + env(safe-area-inset-bottom));border-top:1px solid #dfe5ec;background:#fffffff5;backdrop-filter:blur(14px)}
 .home-bottom a,.home-bottom button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px;line-height:1.2;text-decoration:none;color:#7a899c;font:600 10px inherit;font-family:inherit;font-size:10px;font-weight:600;background:none;border:0;cursor:pointer;padding:3px;min-width:0;white-space:nowrap}
 .home-bottom svg{display:block;width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.home-bottom [aria-current]{color:#456e9a}
-#homeAccountActions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:7px 2px 0;min-height:20px;font-size:9px;color:#76879b}#homeAccountActions .logout{color:#647991;font-size:9px;padding:3px;background:none;border:0}#homeAccountActions .app-version{font-size:9px}
-@media(min-width:701px){#appShell>.top{border-radius:0 0 12px 12px}#mainMenu .quick-card{height:57px}.home-property-name{font-size:14px}.home-stat{padding:9px 12px}.home-stat strong{font-size:25px}}
-@media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:12px}#mainMenu .quick-card{gap:6px;padding:8px}}
+#appShell>.top .app-version{position:absolute;top:calc(100% + 1px);right:16px;height:11px;gap:4px;color:#8e9aa8;font-size:7px;line-height:10px;white-space:nowrap}
+#appShell>.top .app-version button{min-height:0;height:11px;padding:0 3px;border:0;border-radius:3px;font-size:7px;line-height:10px;background:#e5ebf2;color:#6f8197}
+#appShell .top-actions .logout{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;gap:0;width:24px;min-width:24px;height:28px;margin-left:2px;padding:3px 2px;border:1px solid #ffffff20;border-radius:5px;background:#ffffff12;color:#eef3f9;font-family:inherit;font-size:8px;font-weight:600;line-height:1.05;cursor:pointer}
+#appShell .top-actions .logout:focus-visible{outline:2px solid #bed5ee;outline-offset:2px}
+@media(min-width:701px){#appShell>.top{border-radius:0 0 12px 12px}#mainMenu .quick-card{height:68.4px}.home-property-name{font-size:14px}.home-stat{padding:9px 12px}.home-stat strong{font-size:25px}}
+@media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14.4px}#mainMenu .quick-card{gap:6px;padding:8px}}
 @media(prefers-reduced-motion:reduce){.shell.ready,.card{transition:none}}
 body:not(:has(#appShell.ready)) .home-bottom{display:none}
 .home-stat[hidden]{display:none}

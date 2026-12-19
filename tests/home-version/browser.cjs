@@ -12,14 +12,19 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   await page.goto('https://omgworks24.com/app.html');await page.waitForFunction(()=>document.getElementById('appVersion').textContent==='Ver 18.6');
   if(scenario!=='offline')await page.waitForFunction(()=>document.querySelector('[data-apk-download]').hasAttribute('href'));
   assert.equal(await page.locator('#homeMoreButton').count(),0);
-  assert.equal(await page.locator('#homeAccountActions #appVersion').count(),1,'version remains available in the home footer');
+  assert.equal(await page.locator('#appShell>.top #appVersion').count(),1,'version sits below the header');
+  assert.equal(await page.locator('#homeAccountActions').count(),0,'the old footer is removed');
   assert.equal(await page.locator('#appVersionUpdate').isVisible(),scenario==='new');
   const top=await page.locator('#appShell>.top').boundingBox(),summary=await page.locator('.home-metrics').boundingBox();
   assert.equal(top.y,0,'The navy header reaches the top in web and native bridge modes');
   assert.equal(await page.locator('.home-heading').count(),0);assert.equal(summary.y-top.y-top.height,13,'Summary follows the shared header with half the previous 26px gap');
   assert(top.height>=40,'Home actions retain their touch area');
   assert.equal(await page.locator('[data-check-app-update]').count(),0);assert.equal(await page.locator('.attendance-progress').count(),0);
-  const box=await page.locator('.app-version').boundingBox();assert(box.x>=0&&box.x+box.width<=width);assert.equal(await page.locator('#appVersion').evaluate(e=>getComputedStyle(e).fontSize),'9px');
+  const box=await page.locator('.app-version').boundingBox();assert(box.x>=0&&box.x+box.width<=width);assert.equal(await page.locator('#appVersion').evaluate(e=>getComputedStyle(e).fontSize),'7px');
+  assert(box.y>=top.y+top.height&&box.y+box.height<=summary.y,'version fits the existing gap above the metrics');
+  assert.equal(await page.locator('.top-actions .logout').getAttribute('onclick'),'logoutWorkApp()');
+  assert.deepEqual(await page.locator('.top-actions .logout span').allTextContents(),['log','out']);
+  assert.equal(await page.locator('.top-actions>.logout:last-child').count(),1);
   if(scenario==='new'){await page.locator('#appVersionUpdate').click();assert.equal(await page.evaluate(()=>updateClicks),1);await page.screenshot({path:'/tmp/oms-home-version-'+width+'.png'});next=1203;await page.evaluate(()=>dispatchEvent(new Event('pageshow')));await page.waitForFunction(()=>document.getElementById('appVersionUpdate').hidden);assert.equal(await page.locator('#appVersion').textContent(),'Ver 18.6');}
   assert.deepEqual(errors,[]);console.log('PASS home version '+width+' '+scenario);await page.close();
  }

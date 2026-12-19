@@ -1,0 +1,62 @@
+/* Account option 3: compact profile tiles and the shared OMS navigation. */
+.account-settings-page{--ink:#2c3b4f;--line:#e5eaf0}
+.account-settings-page .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 12px}
+.account-settings-page .head h1{margin:0;font-size:20px;line-height:1.4;color:#243746}
+.account-settings-page .employee-search-toggle{width:34px;height:34px;margin:0;background:none;color:#527594;border-radius:7px}
+#accountPropertyPicker{min-width:0;margin-left:auto}
+#accountPropertyPicker .property-picker{margin:0}
+#accountPropertyPicker .property-picker-button{max-width:min(220px,57vw);height:32px;padding:0 7px;border:0;border-radius:6px;background:#ffffff21;box-shadow:none;color:#fff;font-size:12px;font-weight:650}
+#accountPropertyPicker .property-picker-button:after{color:inherit}
+#accountPropertyPicker .property-picker-panel{right:0;left:auto;max-width:calc(100vw - 28px);color:#243746}
+.account-settings-page .employee-section{margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 1px 3px #2034500b}
+.account-settings-page .employee-section-head{justify-content:space-between;gap:8px;margin:0 0 10px;min-height:32px}
+.account-settings-page .employee-section-head h2{display:flex;align-items:center;gap:5px;font-size:16px;line-height:1.4}
+.account-settings-page .employee-help{width:20px;height:20px;min-height:20px;flex-basis:20px;font-size:11px}
+.account-settings-page .employee-add{position:static;display:flex;align-items:center;gap:4px;flex:none;width:auto;height:auto;min-height:32px;padding:4px 0 4px 8px;font-size:12px;font-weight:700;color:#527594;white-space:nowrap}
+.account-settings-page .employee-add>span{font-size:22px;font-weight:400;line-height:1}
+.account-settings-page .employee-list-shell{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:8px;padding:0}
+.account-settings-page #employeeAccounts,.account-settings-page #botSettingsHost{display:contents;margin:0}
+.account-settings-page .employee-account,.account-settings-page .bot-settings-card{min-width:0;min-height:68px;margin:0;padding:10px 9px;border:1px solid #dce4ed;border-radius:9px;background:#fff;box-shadow:none}
+.account-settings-page .bot-settings-card{background:#edf4fc;border-color:#d4e2f1}
+.account-settings-page .employee-account.expanded,.account-settings-page .bot-settings-card:has(.employee-toggle[aria-expanded=true]){grid-column:1/-1}
+.account-settings-page .employee-account>.account-head,.account-settings-page .bot-settings-card>.account-head{position:relative;display:flex;align-items:center;gap:7px;min-height:46px;min-width:0}
+.account-settings-page .employee-account .profile-editor,.account-settings-page .bot-settings-card .profile-editor{position:relative;z-index:1;display:block;flex:0 0 34px;width:34px;height:34px;min-width:34px;margin:0;padding:0;background:transparent}
+.account-settings-page .employee-account .profile-preview,.account-settings-page .bot-settings-card .profile-preview{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;min-width:34px;min-height:34px;font-size:13px}
+.account-settings-page .employee-summary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;flex:1;min-width:0;margin-right:12px;overflow:hidden}
+.account-settings-page .employee-summary-name{display:block;max-width:100%;font-size:14px;line-height:1.35;font-weight:750;white-space:nowrap;text-overflow:ellipsis}
+.account-settings-page .employee-summary-job{max-width:100%;font-size:10px;line-height:1.3;color:#77889a;white-space:nowrap;text-overflow:ellipsis}
+.account-settings-page .employee-summary-job:empty{display:none}
+.account-settings-page .bot-settings-card .employee-summary{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:3px 4px}
+.account-settings-page .bot-account-tag{flex:none;margin:0;padding:2px 4px;border-radius:4px;background:#dceafa;color:#326ca5;font-size:9px;line-height:1.2;font-weight:650}
+.account-settings-page .employee-account>.account-head>.employee-toggle,.account-settings-page .bot-settings-card>.account-head>.employee-toggle{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;border-radius:5px;color:#71869a;font-size:0;cursor:pointer}
+.account-settings-page .employee-toggle:after{content:"";position:absolute;right:2px;top:calc(50% - 3px);width:6px;height:6px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg)}
+.account-settings-page .employee-toggle[aria-expanded=true]:after{transform:rotate(135deg);top:calc(50% - 5px)}
+.account-settings-page .employee-toggle:focus-visible{outline:2px solid #527594;outline-offset:3px}
+.account-settings-page .employee-more,.account-settings-page .employee-search-empty,.account-settings-page .bot-settings-loading,.account-settings-page #botSettingsHost>.bot-settings-note,.account-settings-page #botSettingsHost>button{grid-column:1/-1}
+.account-settings-page .employee-more{min-height:38px;margin:2px 0 0;padding:9px 0 0;color:#527594;font-size:12px;border-color:#e8edf2}
+.account-settings-page .employee-search{margin:0 0 10px}
+.account-settings-page .employee-search input{height:36px;padding:7px 10px;border-radius:8px;font-size:12px;background:#f7f9fc}
+.account-settings-page #employeeQuotaText{margin:0 0 10px;font-size:11px;line-height:1.5;color:#71839a}
+.account-settings-page .account-management{margin-top:16px}
+.account-settings-page .account-management>h2{margin:0 6px 7px;color:#62788d;font-size:12px;line-height:1.4;font-weight:750}
+.account-settings-page .account-settings-list{border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 1px 3px #2034500b}
+.account-settings-page .account-settings-list>.card{margin:0;padding:0;min-width:0;border:0;border-radius:0;background:none;box-shadow:none}
+.account-settings-page .account-settings-list>.card+.card{border-top:1px solid #e9edf2}
+.account-settings-page .account-fold-head{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 12px}
+.account-settings-page .account-fold-copy{flex:1;min-width:0;margin-right:20px}
+.account-settings-page .account-fold-copy h2{margin:0;font-size:15px;line-height:1.4;font-weight:750}
+.account-settings-page .account-fold-copy p{display:none}
+.account-settings-page .account-fold-head>.account-fold-toggle{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;border-radius:10px;background:none;color:#788b9b;font-size:0;cursor:pointer}
+.account-settings-page .account-fold-toggle:after{content:"";position:absolute;right:16px;top:calc(50% - 3px);width:6px;height:6px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg)}
+.account-settings-page .account-fold-toggle>span{display:none}
+.account-settings-page .account-fold-toggle[aria-expanded=true]:after{transform:rotate(135deg)}
+.account-settings-page .account-fold-toggle:focus-visible{outline:2px solid #527594;outline-offset:-2px}
+.account-settings-page .account-fold-body{margin-top:0;padding:12px;border-top:1px solid #e9edf2}
+.account-settings-page .account-fold-body[hidden]{display:none}
+.account-settings-page #adminAccounts .account-row:first-child{margin-top:8px;padding-top:8px}
+.account-settings-page #adminAccountPanel>.help{font-size:11px}
+.account-settings-page #staffForm>.save{height:40px;min-height:40px;margin-top:14px!important;border-radius:9px;background:#527594;font-size:13px;font-weight:750}
+.account-settings-page .message:empty{display:none}
+.account-settings-page .employee-only .account-management{display:none}
+.account-settings-page .employee-only .employee-section{margin:0}
+@media(max-width:360px){.account-settings-page .employee-section{padding:10px}.account-settings-page .employee-list-shell{gap:7px}.account-settings-page .employee-account,.account-settings-page .bot-settings-card{padding:9px 7px}.account-settings-page .employee-account>.account-head,.account-settings-page .bot-settings-card>.account-head{gap:5px}.account-settings-page .employee-account .profile-editor,.account-settings-page .bot-settings-card .profile-editor,.account-settings-page .employee-account .profile-preview,.account-settings-page .bot-settings-card .profile-preview{flex-basis:30px;width:30px;height:30px;min-width:30px;min-height:30px}.account-settings-page .employee-summary-name{font-size:12px}.account-settings-page .bot-settings-card .employee-summary{flex-direction:column;align-items:flex-start}.account-settings-page .employee-section-head h2{font-size:15px}}

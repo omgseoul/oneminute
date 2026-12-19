@@ -58,12 +58,34 @@ const read=f=>fs.readFileSync(f,'utf8');
     if(count===1){assert.equal(card.height,38,'icon height with modest vertical breathing room');assert.equal(card.padding,3);assert.equal(card.list,30);assert.equal(card.scroll,30,'one row has no scrollbar');}
     else {assert(Math.abs(card.height-65.4)<.05,'multiple items retain the previous height');assert.equal(card.list,52);if(count>2)assert(card.scroll>52,'extra items remain scrollable');}
    }
+   if(count===1){
+    for(const [id,pickerId] of [['todayOverview','homeTodayPicker'],['homeSchedule','homeSchedulePicker']]){
+     const geometry=()=>page.evaluate(id=>{const card=document.getElementById(id),list=card.querySelector('.today-overview-items'),after=card.nextElementSibling;return {height:card.getBoundingClientRect().height,list:list.getBoundingClientRect().height,after:after?.getBoundingClientRect().top};},id);
+     const before=await geometry();await page.locator('#'+pickerId+' button').click();
+     assert.deepEqual(await geometry(),before,'opening a branch picker cannot add a blank row or move later cards');
+     if(width===390&&scale===1&&id==='homeSchedule')await page.screenshot({path:'/tmp/oms-home-summary-picker-single-open.png',fullPage:true});
+     await page.keyboard.press('Escape');assert.deepEqual(await geometry(),before,'closing keeps the same single-row geometry');
+    }
+   }
    if(width===390&&scale===1&&count===1)await page.screenshot({path:'/tmp/oms-home-summary-adaptive-one.png',fullPage:true});
   }
  }
  await page.evaluate(()=>{document.documentElement.style.removeProperty('-webkit-text-size-adjust');document.getElementById('todayOverview').hidden=true;renderTodayItems([{kind:'task',title:'설정에서 숨긴 할 일',property_id:'p1'}],session);});
  assert(await page.locator('#todayOverview').isHidden(),'refresh cannot override an explicit hidden preference');
  await page.evaluate(async()=>{document.getElementById('todayOverview').hidden=false;await refreshToday();});await page.setViewportSize({width:360,height:850});
+ // Choosing a branch must keep the old row height until new counts arrive.
+ await scheduleBtn.click();assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38);
+ await page.evaluate(()=>{holdCalendar=true;});await schedulePanel.locator('[data-value="p2"]').check();await page.waitForFunction(()=>pending.length===1);
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'loading a selection does not add a blank row');
+ assert.equal((await schedule.locator('.today-overview-empty').boundingBox()).height,26,'single-row loading text stays inside the card');
+ await page.evaluate(()=>{holdCalendar=false;pending.splice(0).forEach(resolve=>resolve());});await waitText('Seoul Nest 일정','homeScheduleItems');
+ assert(Math.abs((await page.locator('#homeSchedule').boundingBox()).height-65.4)<.05,'real additional items may expand the card');
+ await page.waitForFunction(()=>{const button=document.querySelector('#homeSchedulePicker button').getBoundingClientRect(),panel=document.querySelector('#homeSchedulePicker .property-picker-panel').getBoundingClientRect();return Math.abs(panel.top-button.bottom-4)<1;});
+ await schedulePanel.locator('[data-value="p2"]').uncheck();await page.waitForFunction(()=>document.getElementById('homeScheduleItems').dataset.scheduleCount==='1');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'returning to one item stays compact while open');
+ await schedulePanel.locator('[data-value="p1"]').uncheck();await waitText('선택한 지점이 없습니다.','homeScheduleItems');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'a temporary empty choice preserves the picker anchor height');
+ await schedulePanel.locator('[data-value="p1"]').check();await waitText('One Minute 일정','homeScheduleItems');await page.keyboard.press('Escape');
  await btn.click();assert.equal(await panel.locator('[data-value]').count(),2,'missions permission is required');
  await panel.locator('[data-value="p2"]').check();await waitText('Seoul Nest 업무');assert(await panel.isVisible());assert(!(await schedule.textContent()).includes('Seoul Nest'),'task selection does not change schedule');
  await panel.locator('[data-value="p1"]').uncheck();await waitText('Seoul Nest 업무');assert(!(await items.textContent()).includes('One Minute'));assert.equal(await items.locator('.oms-mission-property').count(),1);

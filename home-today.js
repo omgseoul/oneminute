@@ -23,7 +23,7 @@ window.OMSHomeToday=(()=>{
     state.stop?.();state.picker?.destroy();
     state.picker=omgPropertySelector.mountMulti({host,items:properties.map(p=>({value:p.id,label:p.name})),title:label+' 지점',allLabel:'전체 지점',selectedValues:state.ids,
      onChange(selected){state.ids=selected;state.revision++;paint();try{localStorage.setItem(state.key,JSON.stringify(selected));}catch{}
-      const output=document.getElementById(outputId);delete output.closest('.today-overview').dataset.itemCount;output.replaceChildren();if(kind==='schedule')output.dataset.scheduleCount=selected.length?'—':'0';const note=document.createElement('span');note.className='today-overview-empty';note.textContent=selected.length?'오늘 '+label+' 불러오는 중':'선택한 지점이 없습니다.';output.append(note);
+      const output=document.getElementById(outputId);output.replaceChildren();if(kind==='schedule')output.dataset.scheduleCount=selected.length?'—':'0';const note=document.createElement('span');note.className='today-overview-empty';note.textContent=selected.length?'오늘 '+label+' 불러오는 중':'선택한 지점이 없습니다.';output.append(note);
       onChange();
      }});
     state.stop=window.OMSHomeDisplay?.keepPickerInView(state.picker);paint();

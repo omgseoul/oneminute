@@ -124,9 +124,16 @@
   }
   // Home already owns live message polling; other pages use the same scoped counts.
   if (page !== 'app.html') {
-    const counters = document.createElement('script');
-    counters.src = 'oms-nav-counts.js?v=20261219-compact-navigation';
-    document.head.append(counters);
+    let countsMounted = false;
+    const mountCounts = () => {
+      if (countsMounted || !window.omgSession?.get?.()?.sessionId) return;
+      countsMounted = true;
+      const counters = document.createElement('script');
+      counters.src = 'oms-nav-counts.js?v=20261219-compact-navigation';
+      document.head.append(counters);
+    };
+    mountCounts();
+    addEventListener('omg:session-changed', mountCounts);
   }
   if (config.pms && window.ResizeObserver) {
     new ResizeObserver(() => root.style.setProperty('--oms-header-height', header.getBoundingClientRect().height + 'px')).observe(header);

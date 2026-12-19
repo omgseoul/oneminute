@@ -27,5 +27,21 @@ const read=f=>fs.readFileSync(f,'utf8'),id=n=>`00000000-0000-0000-0000-${String(
  for(const token of [id(103),id(999)])assert.equal((await call(token,{layout_sections:['menu'],categories:[]})).ok,false);
  assert.equal((await db.query("select has_table_privilege('anon','omg_private.home_display_preferences','select') v")).rows[0].v,false);
  const legacy=await call(id(101),null,2);assert.deepEqual(legacy.sections,[]);assert.equal(legacy.today_visible,false);
+ const split=read('supabase/setup/home_split_sections.sql');await db.exec(split);await db.exec(split);
+ assert.deepEqual((await call(id(101),null,4)).layout_sections,['menu'],'hidden Today remains hidden');
+ assert.deepEqual((await call(id(102),null,4)).layout_sections,['tasks','schedule','menu','cleaning','staff'],'legacy Today expands at its previous position');
+ const splitOrder=['events','tasks','menu','staff','schedule','cleaning'];
+ v=await call(id(101),{layout_sections:splitOrder,categories:['booking']},4);assert.deepEqual(v.layout_sections,splitOrder);assert.deepEqual((await call(id(101),null,4)).layout_sections,splitOrder);
+ assert.deepEqual((await call(id(101))).layout_sections,['events','today','menu','staff','cleaning'],'v3 sees a valid collapsed layout');
+ for(const layout_sections of [[],['tasks'],['menu','today'],['menu',null],'menu']){assert.equal((await call(id(101),{layout_sections,categories:[]},4)).ok,false);assert.deepEqual((await call(id(101),null,4)).layout_sections,splitOrder);}
+ for(const layout_sections of [['schedule','menu'],['menu','tasks'],['menu']]){v=await call(id(101),{layout_sections,categories:[]},4);assert.deepEqual(v.layout_sections,layout_sections);assert.deepEqual((await call(id(101),null,4)).layout_sections,layout_sections);}
+ v=await call(id(101),{layout_sections:['menu','schedule','schedule'],categories:[]},4);assert.deepEqual(v.layout_sections,['menu','schedule']);
+ await call(id(101),{layout_sections:['events','today','menu'],categories:[]});assert.deepEqual((await call(id(101),null,4)).layout_sections,['events','tasks','schedule','menu'],'later v3 layout saves take effect');
+ assert.deepEqual((await call(id(102),null,4)).layout_sections,['tasks','schedule','menu','cleaning','staff'],'other owners stay untouched');
+ for(const token of [id(103),id(999),null])assert.equal((await call(token,{layout_sections:['menu'],categories:[]},4)).ok,false);
+ assert.equal((await db.query("select has_table_privilege('authenticated','omg_private.home_display_preferences','update') v")).rows[0].v,false);
+ assert.equal((await db.query("select proconfig from pg_proc where proname='oms_home_display_v4'")).rows[0].proconfig[0],'search_path=""');
+ console.log('PASS split layouts: independent visibility/order, inherited legacy layouts, invalid inputs, isolation, fixed search_path and v3 compatibility');
  console.log('PASS home layout DB: legacy migration, ordered persistence, mandatory menu, duplicate/invalid input, owner/property isolation and v2 compatibility');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+

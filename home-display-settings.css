@@ -12,7 +12,7 @@ main{max-width:600px}h1{margin-bottom:8px}
 #homeDisplayForm .home-rank{margin:0;font-size:11px}
 .required-badge{font-size:10px;padding:3px 5px;border-radius:6px;color:#2669b4;background:#eaf3ff;white-space:nowrap}
 .home-section-name button{flex:none;width:24px;height:30px;border:0;background:none;color:#47627e;padding:0;font-size:19px}
-#homeTodayHelp{width:24px;height:30px;background:none;font-size:17px}
+[data-section-help]{width:24px;height:30px;background:none;font-size:17px}
 #homeDisplayForm .home-switch{position:relative;flex:0 0 36px;width:36px;min-height:44px;margin:0;cursor:pointer}
 #homeDisplayForm .home-switch input{position:absolute;width:36px;height:44px;margin:0;opacity:0;z-index:1;cursor:pointer}
 .switch-track{position:relative;width:36px;height:21px;background:#c6d1dd;border-radius:20px;pointer-events:none}
@@ -39,3 +39,6 @@ main{max-width:600px}h1{margin-bottom:8px}
 .home-drag{flex-basis:26px;width:26px}
 .home-sort-heading{padding:14px 10px}
 .home-sort-heading h2{font-size:14px}}
+
+
+#homeDisplayForm .section-detail[hidden]{display:none!important}

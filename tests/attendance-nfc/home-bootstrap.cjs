@@ -24,7 +24,7 @@ const read=file=>fs.readFileSync(file,'utf8');
       if(scenario==='owner_permission_stalled')return new Promise(()=>{});
       return {data:scenario==='owner_platform'};
      }
-     if(name==='oms_home_display_v3')return {data:{ok:true,property_id:'property-a',layout_sections:['today','menu','cleaning','events','staff'],sections:['events','staff'],today_visible:true,categories:['booking'],branches:[{id:'property-a',name:'테스트 지점'}],events:[]}};
+     if(name==='oms_home_display_v4')return {data:{ok:true,property_id:'property-a',layout_sections:['tasks','schedule','menu','cleaning','events','staff'],sections:['events','staff'],today_visible:true,categories:['booking'],branches:[{id:'property-a',name:'테스트 지점'}],events:[]}};
      if(name==='home_cleaning_summary')return {data:{ok:true,properties:(owner?['One Minute','Omghouse','Seoulnest','lazybear']:['One Minute']).map((name,index)=>({id:'property-'+index,name,days:[0,1,2].map(i=>({day:'2026-11-'+(15+i),count:3+i+index}))}))}};
      if(name==='list_working_employees')return {data:{ok:true,own_property_id:'property-a',own_property_name:'테스트 지점',employees:[{employee_id:'worker-b',display_name:'동료',property_id:'property-a',property_name:'테스트 지점'}]}};
      if(name==='home_message_summary')return {data:{ok:true,can_manage:owner,messages_changed:true,revision:'v1',messages:[{message_id:'s1'},{message_id:'s2'}],guest_unread:0,staff_unread:2,staff_chat_unread:2,bot_unread:0,report_unread:0,reports:[]}};
@@ -49,7 +49,7 @@ const read=file=>fs.readFileSync(file,'utf8');
    await page.waitForFunction(()=>document.querySelector('#appShell.ready'));
    assert.deepEqual(errors,[],scenario+' must finish actual Home initialization');
    if(['owner','reported'].includes(scenario)){await page.waitForFunction(()=>[...document.querySelectorAll('#mainMenu .card')].filter(e=>e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==='visible').length===8);const cells=await page.locator('#mainMenu .card:visible').evaluateAll(els=>els.map(e=>({id:e.id,label:e.innerText,y:e.getBoundingClientRect().top})));assert.equal(cells.length,8);assert.equal(new Set(cells.map(e=>Math.round(e.y))).size,4);assert((await page.locator('#mainMenu').boundingBox()).height<300);await page.screenshot({path:'/tmp/online-home-eight-'+scenario+'.png'});}
-   await page.waitForFunction(()=>document.querySelector('#todayOverviewItems').textContent.includes('오늘 일정이 없습니다.')&&document.querySelector('#workingGrid').textContent.includes('동료')&&document.querySelector('#messageCounter').textContent==='2');
+   await page.waitForFunction(()=>document.querySelector('#todayOverviewItems').textContent.includes('오늘 할 일이 없습니다.')&&document.querySelector('#homeScheduleItems').textContent.includes('오늘 일정이 없습니다.')&&document.querySelector('#workingGrid').textContent.includes('동료')&&document.querySelector('#messageCounter').textContent==='2');
    assert.equal(await page.locator('#mainMenu').evaluate(el=>el.inert),false);assert.equal(await page.locator('#emergencyQuick').count(),0);await page.locator('#homeCleaning a').first().waitFor();assert.equal(await page.locator('#homeCleaning a').count(),scenario.startsWith('owner')?8:3);assert((await page.locator('#homeCleaning a').first().getAttribute('href')).includes('#cleaning?property='));assert(await page.locator('#workingGrid #workingPropertyPicker button').isVisible());assert.equal(await page.locator('#workingHeading').isVisible(),false);
    if(scenario.startsWith('owner')){
     assert.equal(await page.locator('#onlineManagement').isVisible(),true);
@@ -89,4 +89,5 @@ const read=file=>fs.readFileSync(file,'utf8');
   }
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
 

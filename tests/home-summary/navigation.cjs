@@ -23,8 +23,8 @@ const read=f=>fs.readFileSync(f,'utf8');
     const ids=args.p_property_ids||['p1'],data={ok:true,own_property_id:'p1',own_property_name:'One Minute',employees:['p1','p2','p2'].filter(id=>ids.includes(id)).map((id,i)=>({employee_id:'w'+i,display_name:id+' staff '+i,property_id:id,property_name:id==='p1'?'One Minute':'Seoul Nest',has_clock_in_report:true}))};
     if(window.holdWorking)return new Promise(resolve=>pendingWorking.push(()=>resolve({data})));return{data};
    }
-   if(name==='oms_home_display_v3'){
-    const ids=args.p_property_ids||['p1'];const data={ok:true,property_id:'p1',layout_sections:['today','menu','cleaning','events','staff'],branches:properties.filter(p=>p.property_id!=='p3').map(p=>({id:p.property_id,name:p.property_name})),events:['p1','p2'].filter(id=>ids.includes(id)&&properties.some(p=>p.property_id===id)).map(id=>({kind:'checkin',property_id:id,property_name:id,label:id+' event',target:'event',at_time:new Date().toISOString()}))};
+   if(name==='oms_home_display_v4'){
+    const ids=args.p_property_ids||['p1'];const data={ok:true,property_id:'p1',layout_sections:['tasks','schedule','menu','cleaning','events','staff'],branches:properties.filter(p=>p.property_id!=='p3').map(p=>({id:p.property_id,name:p.property_name})),events:['p1','p2'].filter(id=>ids.includes(id)&&properties.some(p=>p.property_id===id)).map(id=>({kind:'checkin',property_id:id,property_name:id,label:id+' event',target:'event',at_time:new Date().toISOString()}))};
     if(window.holdEvents)return new Promise(resolve=>pendingEvents.push(()=>resolve({data})));return{data};
    }
    if(name==='home_message_summary')return{data:{ok:true,can_manage:true,guest_unread:8,staff_unread:4,staff_chat_unread:3,bot_unread:1,report_unread:1,messages_changed:false,revision:'1',messages:[],reports:[]}};
@@ -40,7 +40,7 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.waitForFunction(()=>document.querySelector('#appShell.ready')&&!document.documentElement.matches('.omg-booting,.omg-revealing,.omg-leaving'));
  await page.evaluate(()=>document.fonts.ready);
  // Match the owner's four-branch cleaning / three-person staff summary on a phone.
- await page.setViewportSize({width:390,height:754});
+ await page.setViewportSize({width:390,height:824});
  await page.evaluate(()=>{
   document.getElementById('todayMissionCount').textContent='13';
   OMSHomeCleaning.render(document.getElementById('homeCleaning'),['One Minute','Omghouse','SeoulNest','lazybear'].map((name,i)=>({id:'p'+(i+1),name,days:[{day:'2026-12-18',count:[0,3,1,0][i]},{day:'2026-12-19',count:[2,1,2,0][i]}]})),true);
@@ -68,8 +68,9 @@ const read=f=>fs.readFileSync(f,'utf8');
  assert.equal(await page.locator('#homePropertyName').innerText(),'One Minute');
  assert.equal(await page.locator('#homePropertyName button').count(),0,'the property name is plain text');
  assert.equal(await page.evaluate(()=>typeof OMSHomeBranches),'undefined','saved header selection cannot apply a hidden filter');
- // Each section retains its own branch selection; changing Today does not filter cleaning or staff.
- await page.locator('#homeTodayPicker button').click();await page.locator('#homeTodayPicker [data-value="p2"]').check();await counts(['3','3','7','1']);await page.keyboard.press('Escape');
+ // Each section retains its own branch selection; task and schedule choices do not filter each other, cleaning or staff.
+ await page.locator('#homeTodayPicker button').click();await page.locator('#homeTodayPicker [data-value="p2"]').check();await counts(['3','1','7','1']);await page.keyboard.press('Escape');
+ await page.locator('#homeSchedulePicker button').click();await page.locator('#homeSchedulePicker [data-value="p2"]').check();await counts(['3','3','7','1']);await page.keyboard.press('Escape');
  await page.locator('#homeCleaning button').click();await page.locator('#homeCleaning [data-value="p2"]').uncheck();await counts(['3','3','2','1']);await page.keyboard.press('Escape');
  await page.locator('#workingPropertyPicker button').click();await page.locator('#workingPropertyPicker [data-id="p2"]').check();await counts(['3','3','2','3']);
  // Close a section picker without navigating away.
@@ -90,3 +91,4 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.locator('.home-bottom a').filter({hasText:'직원 메신저'}).click();await page.waitForURL('**/messages.html');assert.equal(await page.locator('h1').innerText(),'Staff inbox');
  console.log('PASS home navigation: removed header filter, independent section selections, unchanged message counters, five responsive links and staff inbox navigation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+

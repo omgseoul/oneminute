@@ -7,8 +7,8 @@ const read=f=>fs.readFileSync(f,'utf8');
   const session={sessionKind:'owner',ownerId:'owner-a',propertyId:'p1',accessToken:'test'};
   window.omgSession={require:async()=>session};window.savedCalls=[];
   window.omgSupabase={rpc:async(name,args)=>{
-   if(name!=='oms_home_display_v3')throw Error('unexpected RPC '+name);
-   let saved=JSON.parse(localStorage.getItem('fixture-layout')||'null')||{layout_sections:['today','menu','cleaning','events','staff'],categories:['booking']};
+   if(name!=='oms_home_display_v4')throw Error('unexpected RPC '+name);
+   let saved=JSON.parse(localStorage.getItem('fixture-layout')||'null')||{layout_sections:['tasks','schedule','menu','cleaning','events','staff'],categories:['booking']};
    if(args.p_preferences){saved=args.p_preferences;localStorage.setItem('fixture-layout',JSON.stringify(saved));savedCalls.push(saved);}
    if(window.layoutOverride)saved={...saved,layout_sections:window.layoutOverride};
    return {data:{ok:true,...saved,property_id:'p1',sections:saved.layout_sections.filter(k=>['events','staff'].includes(k)),today_visible:saved.layout_sections.includes('today'),branches:[{id:'p1',name:'One Minute'}],events:Array.from({length:12},(_,i)=>({kind:'booking',property_name:'One Minute',property_id:'p1',label:'게스트 '+i,target:String(i),arrival:'2026-12-03',departure:'2026-12-06',at_time:'2026-12-03T10:00:00Z'}))}};
@@ -18,23 +18,32 @@ const read=f=>fs.readFileSync(f,'utf8');
  const bootSettings=async()=>{await page.goto('https://omgworks24.com/home-display-settings.html');await page.addScriptTag({content:read('home-display.js')});await page.locator('#homeDisplayForm').waitFor({state:'visible'});};
  await bootSettings();
  const field=k=>page.locator(`[data-home-section][value="${k}"]`);
- assert.deepEqual(await page.locator('[data-home-section]').evaluateAll(xs=>xs.map(x=>x.value)),['today','menu','cleaning','events','staff']);
+ assert.deepEqual(await page.locator('[data-home-section]').evaluateAll(xs=>xs.map(x=>x.value)),['tasks','schedule','menu','cleaning','events','staff']);
  assert(await field('menu').isChecked());assert(await page.locator('#homeEventCategories').isHidden());
  await page.locator('#homeEventSettingsToggle').click();assert(await page.locator('#homeEventCategories').isVisible());await page.locator('#homeEventSettingsToggle').click();assert(await page.locator('#homeEventCategories').isHidden());
  assert(await field('menu').isDisabled(),'basic menu cannot be hidden');
- await page.locator('#homeTodayHelp').click();assert(await page.locator('#homeTodayDescription').isVisible());await page.locator('#homeTodayHelp').click();assert(await page.locator('#homeTodayDescription').isHidden());
+ await page.locator('#homeTasksHelp').click();assert(await page.locator('#homeTasksDescription').isVisible());await page.locator('#homeTasksHelp').click();assert(await page.locator('#homeTasksDescription').isHidden());
  await field('cleaning').uncheck();assert.equal(await page.locator('[data-section-row="cleaning"] output').textContent(),'숨김');
- await field('cleaning').check();assert.equal(await page.locator('[data-section-row="cleaning"] output').textContent(),'3번째','toggle preserves its position');
+ await field('cleaning').check();assert.equal(await page.locator('[data-section-row="cleaning"] output').textContent(),'4번째','toggle preserves its position');
  await page.locator('[data-drag="menu"]').focus();for(let i=0;i<3;i++)await page.keyboard.press('ArrowDown');
- await page.locator('[data-drag="events"]').focus();for(let i=0;i<2;i++)await page.keyboard.press('ArrowUp');
- const order=['events','today','cleaning','staff','menu'];
+ await page.locator('[data-drag="events"]').focus();for(let i=0;i<3;i++)await page.keyboard.press('ArrowUp');
+ const order=['events','tasks','schedule','cleaning','staff','menu'];
  for(let i=0;i<order.length;i++)assert.equal(await page.locator(`[data-section-row="${order[i]}"] output`).textContent(),(i+1)+'번째');
  const handle=await page.locator('[data-drag="staff"]').boundingBox(),target=await page.locator('[data-drag="events"]').boundingBox();
  await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();await page.mouse.move(target.x+target.width/2,target.y+target.height/2);await page.mouse.up();
  assert.equal(await page.locator('[data-section-row]').first().getAttribute('data-section-row'),'staff','pointer drag reorders');
- await page.locator('[data-drag="staff"]').focus();for(let i=0;i<3;i++)await page.keyboard.press('ArrowDown');
+ await page.locator('[data-drag="staff"]').focus();for(let i=0;i<4;i++)await page.keyboard.press('ArrowDown');
  await page.locator('button[type=submit]').click();await page.waitForFunction(()=>savedCalls.length===1);assert.deepEqual(await page.evaluate(()=>savedCalls[0].layout_sections),order);
  await bootSettings();for(let i=0;i<order.length;i++)assert.equal(await page.locator(`[data-section-row="${order[i]}"] output`).textContent(),(i+1)+'번째');
+ for(const [tasks,schedule] of [[false,true],[true,false],[false,false],[true,true]]){
+  await field('tasks').setChecked(tasks);await field('schedule').setChecked(schedule);await page.locator('button[type=submit]').click();await page.waitForFunction(()=>document.getElementById('homeDisplayStatus').textContent==='저장했습니다.');
+  await bootSettings();assert.equal(await field('tasks').isChecked(),tasks);assert.equal(await field('schedule').isChecked(),schedule);
+ }
+ for(let i=0;i<order.length;i++){
+  const current=await page.locator('[data-section-row]').evaluateAll((rows,key)=>rows.findIndex(r=>r.dataset.sectionRow===key),order[i]);
+  await page.locator(`[data-drag="${order[i]}"]`).focus();for(let n=current;n>i;n--)await page.keyboard.press('ArrowUp');
+ }
+ await page.locator('button[type=submit]').click();await bootSettings();
  for(const width of [320,360,390,768]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
  await page.setViewportSize({width:390,height:850});
  await page.screenshot({path:'/tmp/oms-home-summary-layout-settings.png',fullPage:true});
@@ -51,7 +60,7 @@ const read=f=>fs.readFileSync(f,'utf8');
   OMSHomeCleaning.render(document.getElementById('homeCleaning'),[{id:'p1',name:'One Minute',days:[{day:'2026-12-03',count:2},{day:'2026-12-04',count:1}]}],true);
   await OMSHomeDisplay.mount(await omgSession.require());
  });
- const ids={events:'homeEventsDisplay',today:'todayOverview',cleaning:'homeCleaning',staff:'homeStaffDisplay',menu:'mainMenu'};
+ const ids={events:'homeEventsDisplay',tasks:'todayOverview',schedule:'homeSchedule',cleaning:'homeCleaning',staff:'homeStaffDisplay',menu:'mainMenu'};
  const actual=()=>page.locator('#homeSections > *').evaluateAll(nodes=>nodes.filter(x=>!x.hidden&&x.id!=='workingSection').map(x=>x.id));
  assert.deepEqual(await actual(),order.map(k=>ids[k]),'every section including menu moves in the checked order');
  const visualOrder=await page.locator('#homeSections > *').evaluateAll(nodes=>nodes.filter(x=>!x.hidden&&x.id!=='workingSection').sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(x=>x.id));
@@ -63,7 +72,7 @@ const read=f=>fs.readFileSync(f,'utf8');
  assert.equal((await list.boundingBox()).height,52,'scrolling keeps the two-row height');
  assert.equal(await list.evaluate(el=>getComputedStyle(el).scrollbarColor),await page.locator('#todayOverviewItems').evaluate(el=>getComputedStyle(el).scrollbarColor),'same scrollbar styling as Today');
  await list.evaluate(el=>el.scrollTop=0);
- await page.evaluate(()=>{layoutOverride=['today','menu','cleaning','events','staff'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.querySelector('#homeSections').firstElementChild.id==='todayOverview');
+ await page.evaluate(()=>{layoutOverride=['tasks','schedule','menu','cleaning','events','staff'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.querySelector('#homeSections').firstElementChild.id==='todayOverview');
  for(const width of [320,360,412,716]){
   await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));
   const boxes=await page.evaluate(()=>{
@@ -111,9 +120,9 @@ const read=f=>fs.readFileSync(f,'utf8');
    const sizing=await page.evaluate(()=>{
     const card=document.getElementById('homeCleaning').getBoundingClientRect();
     const counts=[...document.querySelectorAll('#homeCleaning .home-cleaning-count')];
-    return {heights:['todayOverview','homeCleaning','homeEventsDisplay'].map(id=>document.getElementById(id).getBoundingClientRect().height),fonts:counts.map(e=>parseFloat(getComputedStyle(e).fontSize)),cellsFit:counts.every(e=>{const r=e.getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom;}),more:!!document.querySelector('#homeCleaning .home-cleaning-more'),overflow:document.documentElement.scrollWidth>innerWidth};
+    return {heights:['todayOverview','homeSchedule','homeCleaning','homeEventsDisplay'].map(id=>document.getElementById(id).getBoundingClientRect().height),fonts:counts.map(e=>parseFloat(getComputedStyle(e).fontSize)),cellsFit:counts.every(e=>{const r=e.getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom;}),more:!!document.querySelector('#homeCleaning .home-cleaning-more'),overflow:document.documentElement.scrollWidth>innerWidth};
    });
-   assert.deepEqual(sizing.heights,[66,66,66],`equal card heights: ${width}px, ${scale*100}% text, ${branches} branches`);
+   assert.equal(sizing.heights[2],66,'cleaning height is unchanged');for(const index of [0,1,3])assert(Math.abs(sizing.heights[index]-65.4)<.04,'5% padding reduction only: '+sizing.heights);
    assert(sizing.fonts.every(n=>Math.abs(n-13*scale)<.02),'mobile font enlargement is preserved');
    assert(sizing.cellsFit,'all cleaning counts remain inside the card');
    assert.equal(sizing.more,branches>5);assert(!sizing.overflow);
@@ -122,9 +131,10 @@ const read=f=>fs.readFileSync(f,'utf8');
   }
  }
  await page.evaluate(()=>document.documentElement.style.removeProperty('-webkit-text-size-adjust'));
- await page.evaluate(()=>{layoutOverride=['menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.getElementById('homeCleaning').hidden);
+ await page.evaluate(()=>{layoutOverride=['menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.getElementById('homeCleaning').hidden);assert(await page.locator('#todayOverview').isHidden());assert(await page.locator('#homeSchedule').isHidden());
  assert.deepEqual(await actual(),['mainMenu']);
  await page.evaluate(()=>{layoutOverride=['events','menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>!document.getElementById('homeEventsDisplay').hidden);assert.deepEqual(await actual(),['homeEventsDisplay','mainMenu']);
  assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, collapsed categories/events, mobile icon and content alignment, polling visibility, equal-height cleaning with 100–150% mobile text');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+
 

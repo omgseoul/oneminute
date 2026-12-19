@@ -11,14 +11,15 @@
   };
   const byId = id => document.getElementById(id);
   const sectionPaths = {
-    today:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 6 2 2 5-5"/>',
+    tasks:'<path d="m3 6 2 2 3-3m3 2h10M3 16l2 2 3-3m3 2h10"/>',
+    schedule:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h3m4 0h3m-10 4h3"/>',
     cleaning:'<path d="m14 11 6-8a1.5 1.5 0 0 1 2 2l-6 8M9 10l8 6-7 7-8-6 7-7Zm-3 6-2 3m6 0-2 3m5-1-1 1"/>',
     events:'<path d="M5 5v14M11 5h10m-10 7h8m-8 7h6"/><circle cx="5" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="2" fill="currentColor" stroke="none"/>'
   };
   const icon = kind => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+sectionPaths[kind]+'</svg>';
 
   async function request(session, preference, feed = false, propertyIds = null) {
-    const {data, error} = await omgSupabase.rpc('oms_home_display_v3', {
+    const {data, error} = await omgSupabase.rpc('oms_home_display_v4', {
       p_access_token: session.accessToken,
       p_preferences: preference || null,
       p_feed: feed,
@@ -28,10 +29,10 @@
     return data;
   }
 
-  const sectionIds = {today:'todayOverview', menu:'mainMenu', cleaning:'homeCleaning', events:'homeEventsDisplay', staff:'homeStaffDisplay'};
+  const sectionIds = {tasks:'todayOverview', schedule:'homeSchedule', menu:'mainMenu', cleaning:'homeCleaning', events:'homeEventsDisplay', staff:'homeStaffDisplay'};
   function layoutOrder(data) {
     const legacy = [...(data.today_visible === false ? [] : ['today']), 'menu', 'cleaning', ...(data.sections || ['staff'])];
-    const order = [...new Set((data.layout_sections || legacy).filter(key => key in sectionIds))];
+    const order = [...new Set((data.layout_sections || legacy).flatMap(key=>key==='today'?['tasks','schedule']:[key]).filter(key => key in sectionIds))];
     if (!order.includes('menu')) order.unshift('menu');
     return order;
   }
@@ -45,11 +46,10 @@
     const sectionFields = [...form.querySelectorAll('[data-home-section]')];
     const categoryFields = byId('homeEventCategories');
     const status = byId('homeDisplayStatus');
-    const help = byId('homeTodayHelp'), description = byId('homeTodayDescription');
-    help.onclick = () => {
-      description.hidden = !description.hidden;
-      help.setAttribute('aria-expanded', String(!description.hidden));
-    };
+    for(const help of form.querySelectorAll('[data-section-help]')){
+      const description=byId(help.getAttribute('aria-controls'));
+      help.onclick=()=>{description.hidden=!description.hidden;help.setAttribute('aria-expanded',String(!description.hidden));};
+    }
     const eventToggle = byId('homeEventSettingsToggle');
     let eventExpanded = false;
     eventToggle.onclick = () => {
@@ -339,9 +339,10 @@
     await refresh();
   }
   window.OMSHomeDisplay = {mount, keepPickerInView, icon};
-  for(const [selector,kind] of [['#homeTodayPicker button','today'],['#homeEventPicker button','events']]){
+  for(const [selector,kind] of [['#homeTodayPicker button','tasks'],['#homeSchedulePicker button','schedule'],['#homeEventPicker button','events']]){
     const button=document.querySelector(selector);if(button)button.innerHTML=icon(kind);
   }
   const form = byId('homeDisplayForm');
   if (form) settings(form).catch(error => { byId('homeDisplayStatus').textContent = error.message; });
 })();
+

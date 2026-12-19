@@ -9,7 +9,36 @@
 <style>.attendance-top{display:flex;align-items:center;justify-content:space-between;gap:10px}.attendance-top .property-picker-button{max-width:172px;height:34px;padding:0 12px;border-radius:12px;font-size:11px}</style><style>
 .overnight-confirm{width:min(340px,calc(100% - 36px));padding:25px 22px 20px;border:1px solid var(--line);border-radius:24px;background:#fff;color:var(--ink);box-shadow:0 20px 60px #18315330}
 .overnight-confirm::backdrop{background:rgba(17,34,56,.48)}.overnight-confirm h2{margin:0 0 12px;color:var(--navy);font-size:20px;line-height:1.4;letter-spacing:-.03em}.overnight-confirm p{margin:0;color:var(--muted);font-size:13px;line-height:1.65;word-break:keep-all}.overnight-confirm .confirm-time{margin:16px 0;padding:13px;border-radius:12px;background:#f0f6ff;color:var(--blue);font-weight:800;font-size:14px}.overnight-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:20px}.overnight-actions button{min-height:46px;padding:10px 6px;border:0;border-radius:12px;font-size:13px;font-weight:800;background:#eaf2fd;color:var(--blue)}.overnight-actions .primary{background:var(--blue);color:white}
-</style><link rel="stylesheet" href="dialog-cards.css?v=20261011-compact-all"><style>.attendance-remark{min-width:180px;max-width:300px;white-space:pre-wrap!important;overflow-wrap:anywhere;text-align:left!important}</style><link rel="stylesheet" href="oms-shell.css?v=20261219-menu-polish"><script defer src="oms-shell.js?v=20261219-menu-polish"></script></head><body><main id="page" class="shell loading"><div class="attendance-top"><a class="back" href="app.html">← Home</a><button id="openPayroll" class="holiday-open" type="button" hidden>급여정보</button><div id="attendancePropertyPicker" class="toolbar-property" aria-label="지점 선택"></div></div><header class="head attendance-head"><h1 id="pageTitle">근태관리</h1><button id="requestHoliday" class="holiday-open" type="button" hidden>휴일신청</button></header>
+</style><link rel="stylesheet" href="dialog-cards.css?v=20261011-compact-all"><style>.attendance-remark{min-width:180px;max-width:300px;white-space:pre-wrap!important;overflow-wrap:anywhere;text-align:left!important}</style><link rel="stylesheet" href="oms-shell.css?v=20261219-bold-compact"><script defer src="oms-shell.js?v=20261219-menu-polish"></script><style id="attendanceCompactStyles">
+/* Keep attendance controls and summaries compact without shrinking form text. */
+.oms-shell-page[data-oms-page=attendance] #page.oms-content{padding-inline:12px;padding-bottom:calc(var(--oms-bottom-height) + 16px)!important}
+.oms-shell-page[data-oms-page=attendance] .oms-header{margin-bottom:8px!important}
+#attendanceContent .toolbar{padding:10px;border-radius:17px}
+#attendanceContent .tabs{gap:4px;padding:3px;border-radius:11px}
+#attendanceContent .tabs button{height:34px}
+#attendanceContent .date-row,#attendanceContent .range-row{gap:6px;margin-top:8px}
+#attendanceContent .date-row button,#attendanceContent .date-row input,#attendanceContent .range-row input{height:36px}
+#attendanceContent .date-row button{width:36px}
+#attendanceContent .filter{gap:7px;margin-top:8px}
+#attendanceContent .filter .property-picker-button{height:36px;padding-inline:10px}
+#attendanceContent .period{margin:8px 2px 0}
+#attendanceContent .summary{gap:6px;margin-top:8px}
+#attendanceContent .metric{padding:8px 6px;border-radius:13px}
+#attendanceContent .metric strong{font-size:16.2px}
+#attendanceContent .metric span{margin-top:3px;font-size:8.1px;line-height:1.2}
+#attendanceContent .panel{margin-top:8px;padding:12px;border-radius:17px}
+#attendanceContent .panel h2{margin-bottom:8px}
+#attendanceContent .chart{gap:8px}
+#attendanceContent .bar-row{grid-template-columns:72px minmax(0,1fr) max-content;gap:6px}
+#attendanceContent .bar-name{padding-block:2px}
+#attendanceContent .bar-track{height:10px}
+#attendanceContent .bar-value{white-space:nowrap}
+#attendanceContent .empty{padding:18px 6px}
+#attendanceContent .record-heading{gap:8px;margin-bottom:8px}
+#attendanceContent .record-heading h2{margin:0}
+#attendanceContent .sheet th,#attendanceContent .sheet td{padding-block:6px}
+@media(max-width:520px){#attendanceContent .bar-row{grid-template-columns:62px minmax(0,1fr) max-content}}
+</style></head><body><main id="page" class="shell loading"><div class="attendance-top"><a class="back" href="app.html">← Home</a><button id="openPayroll" class="holiday-open" type="button" hidden>급여정보</button><div id="attendancePropertyPicker" class="toolbar-property" aria-label="지점 선택"></div></div><header class="head attendance-head"><h1 id="pageTitle">근태관리</h1><button id="requestHoliday" class="holiday-open" type="button" hidden>휴일신청</button></header>
 <div id="attendanceContent"><section class="toolbar"><div class="tabs" aria-label="조회 단위"><button class="on" type="button" data-period="day">당일</button><button type="button" data-period="month">월간</button><button type="button" data-period="custom">기간</button></div><div id="dateRow" class="date-row"><button id="prev" type="button" aria-label="이전 기간">‹</button><input id="anchorDate" type="date"><button id="next" type="button" aria-label="다음 기간">›</button></div><div id="rangeRow" class="range-row" hidden><input id="rangeStart" type="date" aria-label="시작일"><span>~</span><input id="rangeEnd" type="date" aria-label="종료일"></div><div class="filter"><span>근무자</span><div id="employeeFilter" aria-label="근무자 선택"></div></div><p id="periodLabel" class="period"></p></section>
 <section class="summary"><div class="metric metric-wide"><strong id="totalTime">0분</strong><span>총 근무시간</span></div><div class="metric metric-wide"><strong id="averageTime">0분</strong><span>평균 근무시간</span></div><div class="metric"><strong id="sessionCount">0일</strong><span>근무일수</span></div><button id="lateMetric" class="metric metric-button" type="button" aria-pressed="false"><strong id="lateCount">0회</strong><span>지각</span></button><button id="missingMetric" class="metric metric-button" type="button"><strong id="openCount">0건</strong><span>미기록</span></button></section>
 <section class="panel"><h2>근무시간 현황</h2><div id="chart" class="chart"></div></section>

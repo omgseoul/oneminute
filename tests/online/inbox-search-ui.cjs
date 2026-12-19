@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{const browser=await chromium.launch({headless:true});try{
  for(const width of [320,360,412,760]){
-  const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:2}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:{width,height:850},deviceScaleFactor:2,isMobile:true,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
    const now=new Date().toISOString();window.requests=[];window.qrRequests=[];window.setInterval=()=>{};
    window.omgSession={require:async()=>({sessionKind:'owner',ownerId:'owner',propertyId:'home',accessToken:'fixture'})};window.OMG_SUPABASE={url:'https://fixture.test',publishableKey:'public'};
@@ -16,11 +16,19 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   await page.goto('https://omgworks24.com/guest-messages.html#inbox');await page.locator('.qr-inbox-item').waitFor();
   const search=page.locator('#inboxSearchButton'),refresh=page.locator('#refreshInbox');
   const a=await search.boundingBox(),b=await refresh.boundingBox();assert.equal(a.width,a.height,'search is square');assert.equal(b.width,b.height,'refresh is square');assert.equal(a.width,b.width);assert.equal(a.y,b.y);assert(b.x+b.width<a.x,'refresh sits left of search');
-  const toolbar=page.locator('.inbox-toolbar'),bar=await toolbar.boundingBox();assert(b.y+b.height<=bar.y);assert.equal(await toolbar.locator(':scope > *').count(),4,'no empty refresh column remains');
+  const toolbar=page.locator('.inbox-toolbar'),bar=await toolbar.boundingBox();assert(b.y>=bar.y+bar.height,'actions follow the receive/send filter row');assert.equal(await toolbar.locator(':scope > *').count(),4,'no empty refresh column remains');
+  assert.deepEqual(await page.locator('#inboxActions > *').evaluateAll(es=>es.map(e=>e.id)),['unreadOnlyButton','unrepliedOnlyButton','aiMessageLink','autoMessageLink','refreshInbox','inboxSearchButton']);
+  const rowBoxes=await page.locator('#inboxActions > :not([hidden])').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().toJSON()));assert(rowBoxes.every(r=>r.y===rowBoxes[0].y),'message actions stay on a single row');
   const children=await toolbar.locator(':scope > *').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,right:r.right,y:r.y};}));assert(Math.abs(children[0].x-bar.x)<1);assert(Math.abs(children.at(-1).right-(bar.x+bar.width))<1,'filters fill the entire row');assert(children.every(c=>Math.abs(c.y-children[0].y)<3));
   assert.deepEqual(await search.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),await refresh.evaluate(e=>{const s=getComputedStyle(e);return [s.borderRadius,s.backgroundColor,s.color,s.padding];}),'buttons share the same design');
   for(const button of [search,refresh])assert.deepEqual(await button.evaluate(e=>{const s=getComputedStyle(e);return [s.borderTopWidth,s.backgroundColor];}),['0px','rgba(0, 0, 0, 0)']);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  for(const scale of [1.3,1.5]){
+   await page.evaluate(scale=>document.documentElement.style.webkitTextSizeAdjust=(scale*100)+'%',scale);
+   const fit=await page.locator('#inboxActions').evaluate(el=>{const r=el.getBoundingClientRect();return [...el.children].filter(e=>!e.hidden).every(e=>{const b=e.getBoundingClientRect();return b.left>=r.left&&b.right<=r.right+1&&b.top===el.firstElementChild.getBoundingClientRect().top;});});
+   assert(fit,`action row fits ${width}px at ${scale*100}% text`);
+  }
+  await page.evaluate(()=>document.documentElement.style.removeProperty('-webkit-text-size-adjust'));
   await page.screenshot({path:'/tmp/online-inbox-search-'+width+'.png'});
   await search.click();await page.locator('#inboxSearchDialog').waitFor({state:'visible'});assert.equal(await page.locator('#inboxSearchInput').evaluate(e=>e===document.activeElement),true);
   await page.screenshot({path:'/tmp/online-inbox-search-dialog-'+width+'.png'});

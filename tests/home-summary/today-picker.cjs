@@ -49,13 +49,13 @@ const read=f=>fs.readFileSync(f,'utf8');
    await page.evaluate(count=>renderTodayItems(['task','event'].flatMap(kind=>Array.from({length:count},(_,i)=>({kind,title:kind==='task'?'냉장고 점검 '+i:'탭댄스 '+i,late:kind==='task'&&i===0,property_id:'p1'}))),session),count);
    const cards=await page.evaluate(()=>['todayOverview','homeSchedule'].map(id=>{
     const card=document.getElementById(id),icon=card.querySelector('button'),row=card.querySelector('.today-overview-item'),list=card.querySelector('.today-overview-items');
-    return {height:card.getBoundingClientRect().height,icon:icon.getBoundingClientRect().height,list:list.clientHeight,scroll:list.scrollHeight,font:row&&parseFloat(getComputedStyle(row).fontSize),row:row&&row.getBoundingClientRect().height,labels:card.querySelectorAll('.today-overview-item > span').length};
+    return {height:card.getBoundingClientRect().height,icon:icon.getBoundingClientRect().height,glyph:icon.querySelector('svg').getBoundingClientRect().height,padding:parseFloat(getComputedStyle(card).paddingTop),list:list.clientHeight,scroll:list.scrollHeight,font:row&&parseFloat(getComputedStyle(row).fontSize),row:row&&row.getBoundingClientRect().height,labels:card.querySelectorAll('.today-overview-item > span').length};
    }));
    for(const card of cards){
-    assert.equal(card.labels,0,'no repeated task/schedule labels beside the icon');
+    assert.equal(card.labels,count,'each row starts with its task/schedule label');
     if(count===0){assert.equal(card.height,0,'empty summaries occupy no space');continue;}
-    assert.equal(card.icon,30);assert(Math.abs(card.font-12*scale)<.05,'content font is unchanged: '+JSON.stringify({width,scale,count,card}));assert.equal(card.row,26);
-    if(count===1){assert.equal(card.height,32,'only the icon height plus the border');assert.equal(card.list,30);assert.equal(card.scroll,30,'one row has no scrollbar');}
+    assert.equal(card.icon,30);assert.equal(card.glyph,20,'icon size is unchanged');assert(Math.abs(card.font-12*scale)<.05,'content font is unchanged: '+JSON.stringify({width,scale,count,card}));assert.equal(card.row,26);
+    if(count===1){assert.equal(card.height,38,'icon height with modest vertical breathing room');assert.equal(card.padding,3);assert.equal(card.list,30);assert.equal(card.scroll,30,'one row has no scrollbar');}
     else {assert(Math.abs(card.height-65.4)<.05,'multiple items retain the previous height');assert.equal(card.list,52);if(count>2)assert(card.scroll>52,'extra items remain scrollable');}
    }
    if(width===390&&scale===1&&count===1)await page.screenshot({path:'/tmp/oms-home-summary-adaptive-one.png',fullPage:true});

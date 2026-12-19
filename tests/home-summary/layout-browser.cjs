@@ -100,7 +100,7 @@ const read=f=>fs.readFileSync(f,'utf8');
    for(const c of cards){
     assert(c.card.height<75,'icon summary remains compact with enlarged text');
     assert(c.icon.right<=c.number.left+.5,'icon and count never overlap');
-    for(const box of [c.icon,c.number,c.label])assert(box.left>=c.card.left-.5&&box.right<=c.card.right+.5&&box.top>=c.card.top-.5&&box.bottom<=c.card.bottom+.5,'summary icon, full count and label stay inside their card');
+    for(const box of [c.icon,c.number,c.label])assert(box.left>=c.card.left-.5&&box.right<=c.card.right+.5&&box.top>=c.card.top-.5&&box.bottom<=c.card.bottom+.5,'summary content fits: '+JSON.stringify({width,scale,values,card:c,box}));
    }
   }
   for(const [branches,owner] of [[0,true],[1,true],[4,true],[5,true],[6,true],[1,false]]){

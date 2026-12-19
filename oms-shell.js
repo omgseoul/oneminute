@@ -64,10 +64,10 @@
     title.classList.add('oms-menu-title');
     header.querySelector('.oms-brand, .property-brand').after(title);
   }
-  // Keep page-specific filters on their own row when a menu has several of them.
-  if (page === 'mission.html' || page === 'calendar.html') {
+  // Calendar companion tools retain their own row below the shared header.
+  if (page === 'calendar.html') {
     const tools = document.createElement('div'); tools.className = 'oms-subtools';
-    for (const selector of page === 'mission.html' ? ['.mission-filters'] : ['#companionControls','#calendarUpdate','#companionSettings']) {
+    for (const selector of ['#companionControls','#calendarUpdate','#companionSettings']) {
       const control = content.querySelector(selector); if (control) tools.append(control);
     }
     header.after(tools);
@@ -85,6 +85,8 @@
   }
   if (config.chat) root.classList.add('oms-chat-shell');
   if (config.pms) root.classList.add('oms-pms-shell');
+  // Fixed actions must stay anchored to the viewport during page transitions.
+  for (const actions of content.querySelectorAll('.oms-floating-actions')) document.body.append(actions);
 
   const reserveBottom = nav => {
     const reserve = () => {

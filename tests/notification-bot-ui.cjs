@@ -33,6 +33,15 @@ window.omgWarningTargets={mount(){},mountConditions(){}};
 await context.route('**/*',route=>{const url=route.request().url();if(url.includes('/functions/v1/bot-briefing'))return route.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,settings:{enabled:false,start_kind:'time',end_kind:'time',start_time:'19:00',end_time:'09:00',notify_kind:'time',notify_time:'09:00',notify_targets:[],prompt:'업무 요약'},employees:[],properties:[],shared_owners:[],provider_ready:false})});if(!url.startsWith(base))return route.fulfill({contentType:'application/javascript',body:''});const path=new URL(url).pathname.slice(1);if(path==='supabase-client.js')return route.fulfill({contentType:'application/javascript',body:fixture});if(['guest-support-client.js','property-selector.js','work-config.js','warning-targets.js'].includes(path))return route.fulfill({contentType:'application/javascript',body:''});return route.continue();});
 const page=await context.newPage();page.on('pageerror',err=>errors.push(err.message));await page.goto(base+'messages.html?tab=staff');await page.waitForSelector('.bot-room');assert.match(await page.locator('.bot-room img').getAttribute('src'),/bot-avatar-helper\.webp/);await page.locator('.bot-room img').evaluate(async img=>{await img.decode();if(img.naturalWidth!==320)throw Error('Default portrait did not decode');});
 assert.equal(await page.locator('[data-hub=alerts]').count(),0);assert.equal(await page.locator('#refresh').count(),0);assert.equal(await page.locator('#announcementButton').isVisible(),true);assert.equal(await page.locator('#composeToggle').isVisible(),true);assert.equal(await page.locator('#staffCount').innerText(),'3');
+// Compact the staff rows through spacing while retaining every content size.
+const density=await page.evaluate(()=>{
+ const stylesheet=document.querySelector('link[href^="oms-shell.css"]');
+ const measure=()=>[...document.querySelectorAll('#staffRooms .staff-room')].map(e=>({height:e.getBoundingClientRect().height,avatar:e.querySelector('.staff-avatar').getBoundingClientRect().height,title:getComputedStyle(e.querySelector('.hub-room-copy strong')).fontSize,preview:getComputedStyle(e.querySelector('.hub-room-preview')).fontSize}));
+ const compact=measure();stylesheet.disabled=true;const original=measure();stylesheet.disabled=false;return {compact,original};
+});
+assert(density.compact.length>=2);
+for(let i=0;i<density.compact.length;i++){const a=density.compact[i],b=density.original[i];assert(Math.abs(a.height-b.height*.8)<.1,'staff and bot rows are 20% shorter');assert.equal(a.avatar,b.avatar);assert.equal(a.title,b.title);assert.equal(a.preview,b.preview);}
+assert.deepEqual(await page.locator('#announcementButton').evaluate(e=>{const s=getComputedStyle(e);return[e.getBoundingClientRect().height,s.backgroundColor,s.color];}),[32,'rgba(255, 255, 255, 0.13)','rgb(255, 255, 255)']);
 // Active tab, unread badge and vertical overflow must not change navigation geometry.
 async function stableTabs(count){
  for(const width of [320,390,760]){

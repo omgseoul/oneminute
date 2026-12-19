@@ -9,7 +9,8 @@ html,body{background:#f1f4f8;scroll-padding-bottom:calc(var(--home-bottom-height
 #appShell .top-actions{gap:5px;flex:none}
 #appShell .top .platform-small,#appShell .top .pms-quick,#appShell .top .my-info{color:white;background:#ffffff21;border-radius:6px;min-height:31px;padding:7px;font-size:10px;box-shadow:none}
 #appShell .top .platform-small{gap:3px;grid-template-columns:15px auto}#appShell .top .platform-small svg{width:15px;height:15px}
-.home-metrics{margin-top:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+html.oms-shell-page #appShell>.top{margin-bottom:6px!important}
+.home-metrics{margin-top:7px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .home-stat{padding:5px 9px;background:white;box-shadow:0 1px 4px #1b355013;border-radius:9px;border-top:3px solid #52749a;text-decoration:none;color:#52647a;font-size:11px;line-height:1.4}
 .home-stat span{white-space:nowrap}.home-stat:nth-child(2){border-color:#7396b7}.home-stat:nth-child(3){border-color:#29978f}.home-stat:nth-child(4){border-color:#4c87ba}
 .home-stat strong{display:block;font-size:21px;line-height:1.1;margin-top:2px;color:#4b719b;font-weight:700;font-variant-numeric:tabular-nums}

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const read=f=>fs.readFileSync(f,'utf8');
 (async()=>{const browser=await chromium.launch({headless:true});try{
- const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await browser.newPage({viewport:{width:360,height:850},isMobile:true,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
   window.setInterval=()=>1;
   const session={sessionKind:'owner',ownerId:'owner-a',propertyId:'p1',accessToken:'test'};
@@ -76,13 +76,36 @@ const read=f=>fs.readFileSync(f,'utf8');
   assert.equal(boxes.contents[0].x,boxes.contents[2].x,'Today and Event content align');
   assert.equal(boxes.icons[1].x,boxes.icons[0].x,'cleaning control shares the left icon column');
   assert.equal(boxes.contents[1].x,boxes.contents[0].x,'cleaning table shares the content column');
-  assert(boxes.cleaning.height<90,'cleaning title does not add a separate row');
+  assert.equal(boxes.cleaning.height,66,'cleaning matches the two-row summary height');
   const heading=await page.locator('.home-cleaning-title').boundingBox(),today=await page.locator('.home-cleaning-grid strong').first().boundingBox();
   assert.equal(heading.x,today.x);assert(heading.y<today.y,'title is immediately above Today');
   await page.screenshot({path:`/tmp/oms-home-summary-layout-${width}.png`,fullPage:true});
  }
+ // Mobile text enlargement must not expand cleaning rows or shrink their text.
+ for(const width of [320,390,412])for(const scale of [1,1.3,1.5]){
+  await page.setViewportSize({width,height:1000});
+  await page.evaluate(scale=>document.documentElement.style.webkitTextSizeAdjust=(scale*100)+'%',scale);
+  for(const [branches,owner] of [[0,true],[1,true],[4,true],[5,true],[6,true],[1,false]]){
+   await page.evaluate(({branches,owner})=>{
+    const names=['One Minute','omghouse','seoulnest','lazybear','fifth','sixth'];
+    OMSHomeCleaning.render(document.getElementById('homeCleaning'),names.slice(0,branches).map((name,i)=>({id:'p'+i,name,days:[{day:'2026-12-19',count:[3,1,2,0,4,5][i]},{day:'2026-12-20',count:[12,3,7,0,8,9][i]},{day:'2026-12-21',count:10}]})),owner);
+   },{branches,owner});
+   const sizing=await page.evaluate(()=>{
+    const card=document.getElementById('homeCleaning').getBoundingClientRect();
+    const counts=[...document.querySelectorAll('#homeCleaning .home-cleaning-count')];
+    return {heights:['todayOverview','homeCleaning','homeEventsDisplay'].map(id=>document.getElementById(id).getBoundingClientRect().height),fonts:counts.map(e=>parseFloat(getComputedStyle(e).fontSize)),cellsFit:counts.every(e=>{const r=e.getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom;}),more:!!document.querySelector('#homeCleaning .home-cleaning-more'),overflow:document.documentElement.scrollWidth>innerWidth};
+   });
+   assert.deepEqual(sizing.heights,[66,66,66],`equal card heights: ${width}px, ${scale*100}% text, ${branches} branches`);
+   assert(sizing.fonts.every(n=>Math.abs(n-13*scale)<.02),'mobile font enlargement is preserved');
+   assert(sizing.cellsFit,'all cleaning counts remain inside the card');
+   assert.equal(sizing.more,branches>5);assert(!sizing.overflow);
+   if(branches>5){const more=page.locator('.home-cleaning-more');assert(await more.isVisible());assert.equal(await more.getAttribute('href'),'online.html#cleaning');const link=await more.boundingBox(),icon=await page.locator('#homeCleaning>.home-cleaning-icon').boundingBox();assert(link.y>=icon.y+icon.height,'more link remains below the cleaning icon');}
+   if(width===390&&scale===1.3&&branches===4)await page.screenshot({path:'/tmp/oms-home-cleaning-mobile-130.png',fullPage:true});
+  }
+ }
+ await page.evaluate(()=>document.documentElement.style.removeProperty('-webkit-text-size-adjust'));
  await page.evaluate(()=>{layoutOverride=['menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.getElementById('homeCleaning').hidden);
  assert.deepEqual(await actual(),['mainMenu']);
  await page.evaluate(()=>{layoutOverride=['events','menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>!document.getElementById('homeEventsDisplay').hidden);assert.deepEqual(await actual(),['homeEventsDisplay','mainMenu']);
- assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, collapsed categories/events, mobile icon and content alignment, polling visibility');
+ assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, collapsed categories/events, mobile icon and content alignment, polling visibility, equal-height cleaning with 100–150% mobile text');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

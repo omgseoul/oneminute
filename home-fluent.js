@@ -4,7 +4,6 @@ window.OMSHomeFluent=(()=>{
  const reserveBottom=()=>{const height=bottom.getBoundingClientRect().height;if(height>0)document.documentElement.style.setProperty('--home-bottom-height',height+'px');};
  if(window.ResizeObserver)new ResizeObserver(reserveBottom).observe(bottom);else addEventListener('resize',reserveBottom);
  reserveBottom();
- const account=byId('homeAccountActions');account.append(document.querySelector('.app-version'),document.querySelector('.logout'));
  const set=(id,text)=>{const el=byId(id);if(el.textContent!==text)el.textContent=text};
  const sync=()=>{
   set('homeTaskTotal',byId('todayMissionCount').textContent);

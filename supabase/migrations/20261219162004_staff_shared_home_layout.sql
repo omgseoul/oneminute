@@ -6,8 +6,7 @@ create or replace function omg_private.touch_home_display_preferences()
 returns trigger language plpgsql set search_path='' as $$
 begin new.updated_at:=clock_timestamp();return new;end $$;
 revoke all on function omg_private.touch_home_display_preferences() from public,anon,authenticated;
-drop trigger if exists home_display_preferences_updated on omg_private.home_display_preferences;
-create trigger home_display_preferences_updated before insert or update on omg_private.home_display_preferences
+create or replace trigger home_display_preferences_updated before insert or update on omg_private.home_display_preferences
 for each row execute function omg_private.touch_home_display_preferences();
 
 create or replace function public.oms_home_display_v4(p_access_token uuid,p_preferences jsonb default null,p_feed boolean default false,p_property_ids uuid[] default null)

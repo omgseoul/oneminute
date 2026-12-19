@@ -85,6 +85,24 @@ const read=f=>fs.readFileSync(f,'utf8');
  for(const width of [320,390,412])for(const scale of [1,1.3,1.5]){
   await page.setViewportSize({width,height:1000});
   await page.evaluate(scale=>document.documentElement.style.webkitTextSizeAdjust=(scale*100)+'%',scale);
+  // Icons and real two-digit counts must fit together on narrow, enlarged mobile text.
+  for(const values of [[13,1,6,0],[99,99,99,99]]){
+   const cards=await page.evaluate(values=>{
+    const bounds=e=>e.getBoundingClientRect().toJSON();
+    const textBounds=e=>{const range=document.createRange();range.selectNodeContents(e);return range.getBoundingClientRect().toJSON();};
+    return [...document.querySelectorAll('.home-stat')].map((card,i)=>{
+     const number=card.querySelector('strong'),icon=card.querySelector('svg'),label=card.querySelector('.home-stat-label');
+     number.textContent=String(values[i]);
+     return {card:bounds(card),number:textBounds(number),icon:bounds(icon),label:textBounds(label),href:card.getAttribute('href')};
+    });
+   },values);
+   assert.deepEqual(cards.map(c=>c.href),['mission.html','calendar.html','#homeCleaning','#homeStaffDisplay']);
+   for(const c of cards){
+    assert(c.card.height<75,'icon summary remains compact with enlarged text');
+    assert(c.icon.right<=c.number.left+.5,'icon and count never overlap');
+    for(const box of [c.icon,c.number,c.label])assert(box.left>=c.card.left-.5&&box.right<=c.card.right+.5&&box.top>=c.card.top-.5&&box.bottom<=c.card.bottom+.5,'summary content fits: '+JSON.stringify({width,scale,values,card:c,box}));
+   }
+  }
   for(const [branches,owner] of [[0,true],[1,true],[4,true],[5,true],[6,true],[1,false]]){
    await page.evaluate(({branches,owner})=>{
     const names=['One Minute','omghouse','seoulnest','lazybear','fifth','sixth'];
@@ -109,3 +127,4 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(()=>{layoutOverride=['events','menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>!document.getElementById('homeEventsDisplay').hidden);assert.deepEqual(await actual(),['homeEventsDisplay','mainMenu']);
  assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, collapsed categories/events, mobile icon and content alignment, polling visibility, equal-height cleaning with 100–150% mobile text');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
+

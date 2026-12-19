@@ -99,7 +99,7 @@ const read=f=>fs.readFileSync(f,'utf8');
    assert(sizing.fonts.every(n=>Math.abs(n-13*scale)<.02),'mobile font enlargement is preserved');
    assert(sizing.cellsFit,'all cleaning counts remain inside the card');
    assert.equal(sizing.more,branches>5);assert(!sizing.overflow);
-   if(branches>5){const more=page.locator('.home-cleaning-more');assert(await more.isVisible());assert.equal(await more.getAttribute('href'),'online.html#cleaning');const link=await more.boundingBox(),icon=await page.locator('#homeCleaning>.home-cleaning-icon').boundingBox();assert(link.y>=icon.y+icon.height,'more link remains below the cleaning icon');}
+   if(branches>5){const more=page.locator('.home-cleaning-more');assert(await more.isVisible());assert.equal(await more.getAttribute('href'),'online.html#cleaning');const link=await more.boundingBox(),icon=await page.locator('#homeCleaning>.home-cleaning-icon').boundingBox();const grid=await page.locator('.home-cleaning-grid').boundingBox();assert(link.y>=icon.y+icon.height&&link.x+link.width<=grid.x,'more link stays below the icon without covering cleaning counts');}
    if(width===390&&scale===1.3&&branches===4)await page.screenshot({path:'/tmp/oms-home-cleaning-mobile-130.png',fullPage:true});
   }
  }

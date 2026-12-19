@@ -9,7 +9,7 @@
     'staff-management.html': {header: '.property-header', name: '계정관리', existing: true},
     'calendar.html': {header: '.calendar-top', name: '캘린더', active: 'calendar'},
     'attendance.html': {header: '.attendance-top', title: '#pageTitle'},
-    'mission.html': {header: 'main > .top', title: '#title'},
+    'mission.html': {header: 'main > .top', title: '#title', active: 'tasks'},
     'messages.html': {header: 'main > .top', name: '직원 메신저', active: 'staff'},
     'guest-messages.html': {header: 'main > header', title: '#pageTitle', active: 'chat'},
     'online.html': {header: 'main > header', title: '#pageTitle'},
@@ -105,33 +105,28 @@
       calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 18h3"/>',
       chat: '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z M8 11h.01M12 11h.01M16 11h.01"/>',
       staff: '<path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z M8 9h8M8 13h5"/>',
-      more: '<path d="M4 6h16M4 12h16M4 18h16"/>'
+      tasks: '<path d="m3 6 2 2 3-3m3 2h10M3 16l2 2 3-3m3 2h10"/>'
     };
     const nav = document.createElement('nav');
-    nav.className = 'oms-bottom'; nav.setAttribute('aria-label', '빠른 이동');
-    const items = [['home','홈','app.html'],['calendar','캘린더','calendar.html'],['chat','게스트 대화','guest-messages.html#inbox'],['staff','직원 메신저','messages.html'],['more','더보기']];
+    nav.className = 'oms-bottom oms-nav'; nav.setAttribute('aria-label', '빠른 이동');
+    const items = [['home','홈','app.html'],['tasks','할 일','mission.html'],['calendar','캘린더','calendar.html'],['chat','게스트 대화','guest-messages.html#inbox'],['staff','직원 메신저','messages.html']];
     for (const [key, label, href] of items) {
-      const item = document.createElement(href ? 'a' : 'button');
-      if (href) item.href = href;
-      else { item.type = 'button'; item.id = 'omsMoreButton'; item.setAttribute('aria-haspopup','dialog'); item.setAttribute('aria-controls','omsMore'); }
-      if (key === (config.active || 'more')) item.setAttribute('aria-current','page');
-      item.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths[key] + '</svg><span>' + label + '</span>';
+      const item = document.createElement('a'); item.href = href; item.dataset.navKey = key;
+      if (key === config.active) item.setAttribute('aria-current','page');
+      let badges = '';
+      if (key === 'chat') badges = '<span class="oms-nav-badges" aria-live="polite"><span data-nav-count="guest" class="oms-nav-badge" style="display:none">0</span></span>';
+      if (key === 'staff') badges = '<span class="oms-nav-badges" aria-live="polite" aria-atomic="true"><span data-nav-count="staff" class="oms-nav-badge" style="display:none">0</span><span data-nav-count="bot" class="oms-nav-badge" style="display:none">Bot 0</span></span>';
+      item.innerHTML = '<span class="oms-nav-top"><svg viewBox="0 0 24 24" aria-hidden="true">' + paths[key] + '</svg>' + badges + '</span><span class="oms-nav-label">' + label + '</span>';
       nav.append(item);
     }
     document.body.append(nav);
-    const dialog = document.createElement('dialog');
-    dialog.id = 'omsMore'; dialog.setAttribute('aria-labelledby','omsMoreTitle');
-    dialog.innerHTML = '<header><strong id="omsMoreTitle">더보기</strong><button type="button" aria-label="닫기">×</button></header><div class="oms-more-links"></div>';
-    document.body.append(dialog);
-    nav.querySelector('#omsMoreButton').onclick = () => {
-      const owner = window.omgSession?.get()?.sessionKind === 'owner';
-      const links = [['할 일','mission.html'],['근태관리','attendance.html'],['온라인 관리','online.html'], ...(owner ? [['숙소정보','owner-settings.html'],['계정관리','staff-management.html'],['예약 캘린더','pms-calendar.html'],['요금 관리','rates.html'],['매출 관리','revenue.html']] : [['내 정보','employee-profile.html']])];
-      const list = dialog.querySelector('.oms-more-links'); list.replaceChildren();
-      for (const [label, href] of links) { const a = document.createElement('a'); a.href = href; a.textContent = label; if (href === page) a.setAttribute('aria-current','page'); list.append(a); }
-      dialog.showModal();
-    };
-    dialog.querySelector('button').onclick = () => dialog.close();
     reserveBottom(nav);
+  }
+  // Home already owns live message polling; other pages use the same scoped counts.
+  if (page !== 'app.html') {
+    const counters = document.createElement('script');
+    counters.src = 'oms-nav-counts.js?v=20261219-compact-navigation';
+    document.head.append(counters);
   }
   if (config.pms && window.ResizeObserver) {
     new ResizeObserver(() => root.style.setProperty('--oms-header-height', header.getBoundingClientRect().height + 'px')).observe(header);

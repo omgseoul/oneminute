@@ -52,7 +52,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
    await page.locator('#propertyName').fill('One Minute');
   }
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/online-property-grouped.png',fullPage:true});
-  await page.locator('#propertyMoreButton').click();assert(await page.locator('#propertyMore').isVisible());await page.keyboard.press('Escape');assert(!await page.locator('#propertyMore').isVisible());
+  assert.equal(await page.locator("#propertyMoreButton").count(),0);assert.deepEqual(await page.locator(".property-bottom .oms-nav-label").allTextContents(),["홈","할 일","캘린더","게스트 대화","직원 메신저"]);
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
   assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'bottom navigation never covers the final save action');
   const ordinary=await page.evaluate(()=>({header:document.querySelector('.property-header').getBoundingClientRect().height,bottom:document.querySelector('.property-bottom').getBoundingClientRect().height}));

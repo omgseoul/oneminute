@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const files=['app','owner-settings','staff-management','calendar','attendance','mission','messages','guest-messages','online','guest-ai-settings','guest-auto-messages','guest-support-settings','iot-lock-settings','home-display-settings','employee-profile','contracts','task-manager','report','subscription','rates','revenue','platform-admin','staff-chat','guest-chat','pms-calendar'];
-(async()=>{const browser=await chromium.launch({headless:true});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{})});try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{window.omgSession={get:()=>({sessionKind:'owner'})};});
@@ -10,7 +10,7 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
   if(!file.includes('..')&&fs.existsSync(file)&&fs.statSync(file).isFile())return r.fulfill({path:file});
   return r.fulfill({status:204,body:''});
  });
- for(const file of files){
+ for(const file of (process.env.OMS_SHELL_PAGES?.split(",")||files)){
   await page.goto('https://shell.test/'+file+'.html');
   await page.evaluate(()=>{
    document.documentElement.classList.remove('omg-booting');document.getElementById('appShell')?.classList.add('ready');
@@ -41,11 +41,9 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
    if(['staff-chat','guest-chat'].includes(file)){const c=await page.locator('.composer').boundingBox();assert(c.y+c.height<=bottom.y+1,file+' composer clears footer');}
    if(width===390&&['app','owner-settings','calendar','attendance','guest-messages','staff-chat','pms-calendar','mission','task-manager'].includes(file))await page.screenshot({path:'/tmp/oms-shell-'+file+'.png'});
   }
-  if(await page.locator('#omsMoreButton').count()){
-   await page.locator('#omsMoreButton').click();assert(await page.locator('#omsMore').isVisible());assert.equal(await page.locator('#omsMore a[href="owner-settings.html"]').count(),1);
-   await page.keyboard.press('Escape');assert(await page.locator('#omsMore').isHidden());
-   await page.evaluate(()=>window.omgSession.get=()=>({sessionKind:'staff'}));await page.locator('#omsMoreButton').click();assert.equal(await page.locator('#omsMore a[href="owner-settings.html"]').count(),0);assert.equal(await page.locator('#omsMore a[href="employee-profile.html"]').count(),1);await page.keyboard.press('Escape');
-  }
+  assert.deepEqual(await nav.locator('.oms-nav-label').allTextContents(),['홈','할 일','캘린더','게스트 대화','직원 메신저'],file+' shared navigation order');
+  assert.equal(await page.locator('#omsMoreButton,#propertyMoreButton,#homeMoreButton').count(),0,file+' removes More');
+  if(file==='mission')assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'),'mission.html');
   assert.deepEqual(errors,[],file+' no script errors');console.log('PASS shell',file);
  }
  await page.goto('https://shell.test/guest-chat.html?p=guest-property');assert.equal(await page.locator('.oms-header,.oms-bottom').count(),0,'guest-facing QR chat keeps guest navigation');

@@ -95,3 +95,18 @@ html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revea
 /* Preserve the extra inset required by old calendar-only Android versions. */
 .calendar-legacy-safe-area.oms-shell-page .oms-content{padding-top:max(40px,env(safe-area-inset-top,0px))!important}
 @media print{.oms-shell-page .oms-bottom,.oms-shell-page .oms-header{display:none!important}.oms-shell-page .oms-content{padding-bottom:0!important}}
+
+/* Compact five-tab navigation. Badges have their own upper/lower slots. */
+html.oms-shell-page .oms-nav{box-sizing:border-box;padding:3px 8px calc(4px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(5,minmax(0,1fr))}
+html.oms-shell-page .oms-nav>a{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;min-height:48px;height:auto;margin:0;padding:2px 2px;border:0;border-radius:9px;background:none;color:#7a899c;text-decoration:none;font-family:inherit;font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap}
+html.oms-shell-page .oms-nav>a[aria-current=page]{background:#eaf2fa;color:#456e9a}
+html.oms-shell-page .oms-nav .oms-nav-top{display:flex;align-items:center;justify-content:center;gap:2px;width:max-content;max-width:100%;min-width:0;min-height:30px;height:auto;position:relative}
+html.oms-shell-page .oms-nav .oms-nav-top>svg{display:block;flex:0 1 23px;min-width:17px;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html.oms-shell-page .oms-nav .oms-nav-label{display:block;max-width:100%;white-space:nowrap;line-height:1.2}
+html.oms-shell-page .oms-nav .oms-nav-badges{position:static;display:grid;flex:0 0 auto;grid-template-rows:minmax(14px,max-content) minmax(14px,max-content);align-content:center;justify-items:end;gap:2px;width:max-content;min-width:0;min-height:30px;height:auto;margin:0;padding:0}
+html.oms-shell-page .oms-nav .oms-nav-badges:not(:has(>:not([style*="display: none"]):not([style*="display:none"]))){display:none}
+html.oms-shell-page .oms-nav .oms-nav-badge{box-sizing:border-box;position:static;grid-row:1;align-self:center;display:grid;place-items:center;flex:none;min-width:17px;width:max-content;max-width:none;height:auto;min-height:14px;margin:0;padding:1px 4px;border:0;border-radius:10px;background:#dc4242;color:#fff;font-size:9px;font-weight:750;line-height:1.2;white-space:nowrap;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow:visible}
+html.oms-shell-page .oms-nav [data-nav-count=bot]{grid-row:2;background:#246dcc;font-size:8px}
+html.oms-shell-page .oms-nav .oms-nav-task-count{background:#e2effb;color:#456e9a}
+html.oms-shell-page .oms-nav a:focus-visible{outline:2px solid #527594;outline-offset:-2px}
+@media(max-width:360px){html.oms-shell-page .oms-nav{padding-inline:5px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(76px,1fr)}html.oms-shell-page .oms-nav>a{padding-inline:1px;font-size:9px}html.oms-shell-page .oms-nav .oms-nav-top{gap:1px}html.oms-shell-page .oms-nav .oms-nav-badge{padding-inline:3px;font-size:8px}html.oms-shell-page .oms-nav [data-nav-count=bot]{font-size:7.5px}}

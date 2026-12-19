@@ -65,7 +65,7 @@ const baseRpc=omgSupabase.rpc;omgSupabase.rpc=async(name,args)=>{if(name==='empl
    await page.getByRole('button',{name:'관리자 계정 접기',exact:true}).click();
    await page.locator('#addEmployee').click();const added=page.locator('.employee-account').last();assert(await added.locator('.employee-fields').isVisible());
    await added.locator('.employee-menu-toggle').click();await added.locator('.employee-delete').click();assert.equal(await page.locator('.employee-account').count(),6);
-   await page.locator('#propertyMoreButton').click();assert(await page.locator('#propertyMore').isVisible());assert.equal(await page.locator('#propertyMore a[aria-current]').getAttribute('href'),'staff-management.html');await page.locator('#propertyMoreClose').click();
+  assert.equal(await page.locator("#propertyMoreButton").count(),0);assert.deepEqual(await page.locator(".property-bottom .oms-nav-label").allTextContents(),["홈","할 일","캘린더","게스트 대화","직원 메신저"]);
    await page.evaluate(()=>changeTestProperty('22222222-2222-4222-8222-222222222222'));await page.locator('.bot-settings-card').waitFor();
    assert.match(await page.locator('#employeeMore').getAttribute('href'),/property=22222222/);
    await page.locator('#employeeMore').click();await page.locator('#staffForm:not([inert])').waitFor();

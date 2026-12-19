@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const read=file=>fs.readFileSync(file,'utf8');
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{})});
  try{
   for(const scenario of ['nfc','tagged','reported','first_login','owner','owner_permission_denied','owner_permission_rejected','owner_permission_stalled','owner_platform']){
    const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];
@@ -48,7 +48,15 @@ const read=file=>fs.readFileSync(file,'utf8');
    await page.goto('https://omgworks24.com/app.html');
    await page.waitForFunction(()=>document.querySelector('#appShell.ready'));
    assert.deepEqual(errors,[],scenario+' must finish actual Home initialization');
-   if(['owner','reported'].includes(scenario)){await page.waitForFunction(()=>[...document.querySelectorAll('#mainMenu .card')].filter(e=>e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==='visible').length===8);const cells=await page.locator('#mainMenu .card:visible').evaluateAll(els=>els.map(e=>({id:e.id,label:e.innerText,y:e.getBoundingClientRect().top})));assert.equal(cells.length,8);assert.equal(new Set(cells.map(e=>Math.round(e.y))).size,4);assert((await page.locator('#mainMenu').boundingBox()).height<300);await page.screenshot({path:'/tmp/online-home-eight-'+scenario+'.png'});}
+    if(['owner','reported'].includes(scenario)){
+     const expected=scenario==='owner'?6:4,rows=scenario==='owner'?3:2;
+     await page.waitForFunction(expected=>[...document.querySelectorAll('#mainMenu .card')].filter(e=>e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility==='visible').length===expected,expected);
+     const cells=await page.locator('#mainMenu .card:visible').evaluateAll(els=>els.map(e=>({id:e.id,label:e.innerText,y:e.getBoundingClientRect().top})));
+     assert.equal(cells.length,expected);assert.equal(new Set(cells.map(e=>Math.round(e.y))).size,rows);assert((await page.locator('#mainMenu').boundingBox()).height<300);
+     assert.equal(await page.locator('#ratesManagement').isVisible(),scenario==='owner');assert.equal(await page.locator('#revenueManagement').isVisible(),scenario==='owner');
+     assert.deepEqual(await page.locator('.home-bottom [data-nav-key]').evaluateAll(els=>els.map(e=>e.dataset.navKey)),['home','tasks','calendar','chat','staff']);
+     await page.screenshot({path:'/tmp/online-home-compact-'+scenario+'.png'});
+    }
    await page.waitForFunction(()=>document.querySelector('#todayOverviewItems').textContent.includes('오늘 할 일이 없습니다.')&&document.querySelector('#homeScheduleItems').textContent.includes('오늘 일정이 없습니다.')&&document.querySelector('#workingGrid').textContent.includes('동료')&&document.querySelector('#messageCounter').textContent==='2');
    assert.equal(await page.locator('#mainMenu').evaluate(el=>el.inert),false);assert.equal(await page.locator('#emergencyQuick').count(),0);await page.locator('#homeCleaning a').first().waitFor();assert.equal(await page.locator('#homeCleaning a').count(),scenario.startsWith('owner')?8:3);assert((await page.locator('#homeCleaning a').first().getAttribute('href')).includes('#cleaning?property='));assert(await page.locator('#workingGrid #workingPropertyPicker button').isVisible());assert.equal(await page.locator('#workingHeading').isVisible(),false);
    if(scenario.startsWith('owner')){

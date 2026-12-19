@@ -1,19 +1,21 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const read=f=>fs.readFileSync(f,'utf8');
-(async()=>{const browser=await chromium.launch({headless:true});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{})});try{
  const page=await browser.newPage({viewport:{width:360,height:850}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
-  const changed=sessionStorage.getItem('fixture-account')==='other';
-  const session={sessionId:changed?'login-b':'login-a',sessionKind:'owner',ownerId:changed?'owner-b':'owner-a',propertyId:'property-a',accessToken:'fixture',timezone:'Asia/Seoul'};
+  const changed=sessionStorage.getItem('fixture-account')==='other',isStaff=sessionStorage.getItem('fixture-staff')==='yes';
+  const session={sessionId:changed?'login-b':'login-a',sessionKind:isStaff?'staff':'owner',employeeId:isStaff?'worker-a':null,ownerId:changed?'owner-b':'owner-a',propertyId:'property-a',accessToken:'fixture',timezone:'Asia/Seoul'};
   window.omgSession={require:async()=>session,get:()=>session,logout:async()=>{}};
-  window.omgWorkConfig={load:async()=>({can_manage:true,property:{management_number:1,name:'테스트 지점'}})};
+  window.omgWorkConfig={load:async()=>({can_manage:!isStaff,property:{management_number:1,name:'테스트 지점'}})};
   window.omgPropertySelector={mount:()=>new Promise(()=>{})}; // Slow optional picker must not hold up summaries.
+  window.OMSAttendanceNfc={mountWorker:async()=>({refresh:async()=>{}})};window.OMSAttendanceFlow={renderHeading(){},bindCheckin(){},dialog(){}};
   window.OMGNative={};window.HomeMessageQueue={update(){},add(){}};window.rpcCalls=[];window.pending=[];
   const value=name=>{
    const updated=sessionStorage.getItem('fixture-updated')==='yes';
    if(name==='home_message_summary')return{ok:true,can_manage:true,guest_unread:updated?0:1,staff_unread:updated?2:4,staff_chat_unread:updated?2:3,bot_unread:updated?0:1,report_unread:updated?0:1,messages_changed:true,revision:'v1',messages:[],reports:[]};
    if(name==='work_report_inbox')return{ok:true,unread_count:updated?0:1,reports:[]};
    if(name==='list_property_shares')return{ok:true,properties:[{property_id:'property-a',is_own:true}]};
+   if(name==='list_missions')return {ok:true,missions:[]};
    if(name==='list_shared_missions')return{ok:true,missions:updated?[]:[{id:'task-a',title:'오늘 업무 <img src=x>',timing:'today',active:true,target_count:1,completed_count:0}]};
    if(name==='calendar_event_action')return{ok:true,events:[]};
    if(name==='guest_message_summary')return{ok:true,unread:updated?0:1,messenger_unread:2};
@@ -61,23 +63,17 @@ const read=f=>fs.readFileSync(f,'utf8');
     assert.equal(await page.locator('#botMessageCounter').isVisible(),bot>0);
     const state=await page.evaluate(()=>{
      const rect=s=>document.querySelector(s).getBoundingClientRect().toJSON();
-     const badges=[...document.querySelectorAll('.message-counter')].filter(e=>getComputedStyle(e).display!=='none').map(e=>{const range=document.createRange();range.selectNodeContents(e);const style=getComputedStyle(e);return{id:e.id,box:e.getBoundingClientRect().toJSON(),text:range.getBoundingClientRect().toJSON(),card:e.closest('.quick-card').getBoundingClientRect().toJSON(),border:parseFloat(style.borderTopWidth),background:style.backgroundColor,color:style.color};});
-     const text=document.createRange();text.selectNodeContents(document.querySelector('#messageMenu .copy b'));const guestText=document.createRange();guestText.selectNodeContents(document.querySelector('#guestMessageMenu .copy b'));
-     return {card:rect('#messageMenu'),guestCard:rect('#guestMessageMenu'),aboveCard:rect('#onlineManagement'),copy:rect('#messageMenu .copy'),guestCopy:rect('#guestMessageMenu .copy'),icon:rect('#messageMenu .quick-visual'),guestIcon:rect('#guestMessageMenu .quick-visual'),stack:rect('#messageMenu .message-counters'),red:rect('#messageCounter'),blue:rect('#botMessageCounter'),text:text.getBoundingClientRect().toJSON(),guestText:guestText.getBoundingClientRect().toJSON(),badges};
+     const badges=[...document.querySelectorAll('.message-counter')].filter(e=>getComputedStyle(e).display!=='none').map(e=>{const range=document.createRange();range.selectNodeContents(e);const style=getComputedStyle(e);return{id:e.id,box:e.getBoundingClientRect().toJSON(),text:range.getBoundingClientRect().toJSON(),card:e.closest('a').getBoundingClientRect().toJSON(),background:style.backgroundColor,color:style.color};});
+     return {card:rect('#messageMenu'),guestCard:rect('#guestMessageMenu'),label:rect('#messageMenu .oms-nav-label'),stack:rect('#messageMenu .message-counters'),red:rect('#messageCounter'),blue:rect('#botMessageCounter'),badges};
     });
-    assert(Math.abs(state.icon.y-state.guestIcon.y)<1,'message icons align');
-    assert(Math.abs((state.copy.y+state.copy.height/2)-(state.guestCopy.y+state.guestCopy.height/2))<1,'labels stay centered');
-    assert.equal(state.card.height,48);assert.equal(state.card.height,state.guestCard.height);assert.equal(state.card.height,state.aboveCard.height);
-    assert(state.stack.right<=state.card.right&&state.stack.left>=state.card.left,'stack stays inside its tile');
-    assert(state.text.right<=state.stack.left,'label never overlaps either counter');
-    if(!staff&&bot)assert(state.blue.top>=state.card.top+state.card.height/2,'bot-only count keeps its lower slot');
-    if(staff&&!bot)assert(state.red.bottom<=state.card.top+state.card.height/2,'red-only count keeps its upper slot');
+    assert.equal(state.card.height,state.guestCard.height);
+    if(staff||bot)assert(state.stack.right<=state.card.right+.5&&state.stack.left>=state.card.left-.5,'stack stays inside its tab '+JSON.stringify({width,fontScale,staff,bot,state}));
     if(staff&&bot){assert(state.red.bottom+2<=state.blue.top+.1,'red above blue with a gap');assert.equal(state.red.right,state.blue.right);}
-    if(staff)assert(state.guestText.right<=state.badges.find(b=>b.id==='guestMessageCounter').box.left,'guest label never overlaps its counter');
     for(const badge of state.badges){
-     assert(badge.box.top>=badge.card.top&&badge.box.bottom<=badge.card.bottom,'badge remains inside tile');
-     assert(badge.text.top>=badge.box.top+badge.border&&badge.text.bottom<=badge.box.bottom-badge.border,'full numeral height stays inside the colored badge');
-     assert(badge.text.left>=badge.box.left+badge.border&&badge.text.right<=badge.box.right-badge.border,'24 and 99+ fit without clipping');
+     assert(badge.box.top>=badge.card.top&&badge.box.bottom<=badge.card.bottom,'badge stays inside navigation');
+     assert(badge.box.bottom<=state.label.top,'badge never overlaps the label');
+     assert(badge.text.top>=badge.box.top-.5&&badge.text.bottom<=badge.box.bottom+.5,'full numeral height stays inside pill '+JSON.stringify({width,fontScale,staff,bot,badge}));
+     assert(badge.text.left>=badge.box.left-.5&&badge.text.right<=badge.box.right+.5,'24 and 99+ fit without clipping');
      assert.equal(badge.color,'rgb(255, 255, 255)');
      assert.equal(badge.background,badge.id==='botMessageCounter'?'rgb(36, 109, 204)':'rgb(220, 66, 66)');
     }
@@ -86,5 +82,7 @@ const read=f=>fs.readFileSync(f,'utf8');
    await page.screenshot({path:`/tmp/oms-home-summary-bot-${width}-${fontScale}.png`});
   }
  }
+ await page.evaluate(()=>{sessionStorage.setItem('fixture-staff','yes');sessionStorage.removeItem('fixture-hold');});await page.reload();await page.locator('#appShell.ready').waitFor();
+ assert.equal(await page.locator('#ratesManagement').isVisible(),false);assert.equal(await page.locator('#revenueManagement').isVisible(),false);assert.equal(await page.locator('#reportMenu').isVisible(),true);assert.equal(await page.locator('.home-bottom>a').count(),5);
  assert.deepEqual(errors,[]);console.log('PASS actual Home: immediate cached first frame after submenu, independent requests, unchanged values on network failure, zero updates, event deduplication and account isolation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});

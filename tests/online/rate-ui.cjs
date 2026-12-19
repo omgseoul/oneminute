@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     res.setHeader('Content-Type',/\.m?js$/.test(f)?'text/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(fs.readFileSync(f));
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -234,7 +234,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.equal(await page.locator('#coverage').innerText(),'31일 자료 확인');
     await page.locator('[data-tab=calendar]').click();assert.equal(await page.locator('#openBase').isVisible(),true);
     assert.deepEqual(errors,[]);
-    const html=fs.readFileSync('online.html','utf8');assert(html.indexOf('href="rates.html"')<html.indexOf('href="revenue.html"'));assert(html.indexOf('href="revenue.html"')<html.indexOf('href="#logs"'));
+    const online=fs.readFileSync('online.html','utf8'),home=fs.readFileSync('app.html','utf8');assert(!online.includes('href="rates.html"'));assert(!online.includes('href="revenue.html"'));assert(online.includes('href="#logs"'));assert(home.includes('id="ratesManagement"'));assert(home.indexOf('href="rates.html"')<home.indexOf('href="revenue.html"'));
     console.log('Rates UI: month/week/custom navigation, year/leap/week boundaries, missing-range auto loading, cached revisits, quota failure without retry, query failure rollback, dated chart and peak ties, touch/keyboard, missing data, no overlapping labels at 320–1200, annual bulk, protected rules, cached historical occupancy, no past price estimates, missing-only sequential imports and deferred stop passed');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

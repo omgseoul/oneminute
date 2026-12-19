@@ -38,7 +38,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   assert.deepEqual(errors,[]);assert.equal(calls.length,0,'collapsed connection does not load metadata');
   assert.equal(await page.locator('.shell>.head,.shell>.settings-top,.shell>.back').count(),0,'no duplicate settings heading or back row');
   assert.equal(await page.locator('.settings-group-list>.card').count(),12,'all original settings including data and sharing remain available');
-  assert.deepEqual((await page.locator('.property-bottom>a,.property-bottom>button').allTextContents()).map(s=>s.trim()),['홈','캘린더','게스트 대화','직원 메신저','더보기']);
+  assert.deepEqual(await page.locator('.property-bottom .oms-nav-label').allTextContents(),['홈','할 일','캘린더','게스트 대화','직원 메신저']);
   for(const width of [320,390,768]){
    await page.setViewportSize({width,height:844});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'grouped settings fit '+width);
@@ -52,7 +52,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
    await page.locator('#propertyName').fill('One Minute');
   }
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/online-property-grouped.png',fullPage:true});
-  await page.locator('#propertyMoreButton').click();assert(await page.locator('#propertyMore').isVisible());await page.keyboard.press('Escape');assert(!await page.locator('#propertyMore').isVisible());
+  assert.equal(await page.locator("#propertyMoreButton").count(),0);assert.deepEqual(await page.locator(".property-bottom .oms-nav-label").allTextContents(),["홈","할 일","캘린더","게스트 대화","직원 메신저"]);
   await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
   assert(await page.locator('#saveButton').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.property-bottom').getBoundingClientRect().top-8),'bottom navigation never covers the final save action');
   const ordinary=await page.evaluate(()=>({header:document.querySelector('.property-header').getBoundingClientRect().height,bottom:document.querySelector('.property-bottom').getBoundingClientRect().height}));

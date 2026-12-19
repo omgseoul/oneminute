@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const read=f=>fs.readFileSync(f,'utf8');
-(async()=>{const browser=await chromium.launch({headless:true});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{})});try{
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
   const owner=sessionStorage.getItem('fixture-owner')||'a';
@@ -56,7 +56,7 @@ const read=f=>fs.readFileSync(f,'utf8');
   await page.screenshot({path:'/tmp/oms-home-summary-fit-'+scale+'.png',fullPage:true});
   assert(fit.scroll<=fit.viewport+1,'the shown owner summary fits without page scrolling: '+JSON.stringify({scale,...fit}));
   assert(fit.staff.bottom+8<=fit.bar.top+1,'the entire staff row clears the bottom navigation');
-  assert(fit.bar.height<60,'bottom navigation stays compact');assert(fit.buttons.every(height=>height>=44),'navigation buttons retain their touch height');
+  assert(fit.bar.height<(scale===1?60:66),'bottom navigation stays compact, with room for enlarged text');assert(fit.buttons.every(height=>height>=44),'navigation buttons retain their touch height');
  }
  // Extra content remains reachable by scrolling; compact layout must not hide overflow.
  await page.evaluate(()=>{const staff=document.getElementById('homeStaffDisplay');for(let i=0;i<6;i++)staff.append(staff.querySelector('.working-grid').cloneNode(true));});
@@ -79,14 +79,16 @@ const read=f=>fs.readFileSync(f,'utf8');
  for(const width of [320,360,390,716]){
   await page.setViewportSize({width,height:844});
   const items=page.locator('.home-bottom>a,.home-bottom>button');
-  assert.deepEqual((await items.allTextContents()).map(s=>s.trim()),['홈','캘린더','게스트 대화','직원 메신저','더보기']);
+  assert.deepEqual(await items.locator('.oms-nav-label').allTextContents(),['홈','할 일','캘린더','게스트 대화','직원 메신저']);
   const boxes=await items.evaluateAll(xs=>xs.map(e=>({x:e.getBoundingClientRect().x,y:e.getBoundingClientRect().y,width:e.getBoundingClientRect().width,client:e.clientWidth,scroll:e.scrollWidth})));
   assert(boxes.every(b=>b.y===boxes[0].y&&b.client===b.scroll&&b.x>=0&&b.x+b.width<=width),'five navigation items fit on one row');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
   const logo=await page.locator('.home-brand').boundingBox(),name=await page.locator('#homePropertyName').boundingBox();assert(logo.x+logo.width<=name.x,'wider logo does not overlap the property name');
   await page.screenshot({path:'/tmp/oms-home-summary-navigation-'+width+'.png',fullPage:true});
  }
- await page.locator('#homeMoreButton').click();assert(await page.locator('#homeMore').isVisible());await page.locator('#homeMoreClose').click();
+ assert.equal(await page.locator('#homeMoreButton').count(),0);
+ assert.equal(await page.locator('#mainMenu a[href="rates.html"]').count(),1);assert.equal(await page.locator('#mainMenu a[href="revenue.html"]').count(),1);
+ assert.equal(await page.locator('#mainMenu #missionMenu,#mainMenu #calendarMenu,#mainMenu #guestMessageMenu,#mainMenu #messageMenu').count(),0);
  assert.deepEqual(errors,[]);
  await page.locator('.home-bottom a').filter({hasText:'직원 메신저'}).click();await page.waitForURL('**/messages.html');assert.equal(await page.locator('h1').innerText(),'Staff inbox');
  console.log('PASS home navigation: removed header filter, independent section selections, unchanged message counters, five responsive links and staff inbox navigation');

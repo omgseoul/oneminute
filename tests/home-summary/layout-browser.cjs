@@ -5,9 +5,10 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.addInitScript(()=>{
   window.setInterval=()=>1;
   const session={sessionKind:'owner',ownerId:'owner-a',propertyId:'p1',accessToken:'test'};
-  window.omgSession={require:async()=>session};window.savedCalls=[];
+  window.omgSession={require:async()=>session};window.savedCalls=[];window.layoutCalls=[];
   window.omgSupabase={rpc:async(name,args)=>{
    if(name!=='oms_home_display_v4')throw Error('unexpected RPC '+name);
+   layoutCalls.push(args);
    let saved=JSON.parse(localStorage.getItem('fixture-layout')||'null')||{layout_sections:['tasks','schedule','menu','cleaning','events','staff'],categories:['booking']};
    if(args.p_preferences){saved=args.p_preferences;localStorage.setItem('fixture-layout',JSON.stringify(saved));savedCalls.push(saved);}
    if(window.layoutOverride)saved={...saved,layout_sections:window.layoutOverride};
@@ -134,7 +135,20 @@ const read=f=>fs.readFileSync(f,'utf8');
  await page.evaluate(()=>{layoutOverride=['menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>document.getElementById('homeCleaning').hidden);assert(await page.locator('#todayOverview').isHidden());assert(await page.locator('#homeSchedule').isHidden());
  assert.deepEqual(await actual(),['mainMenu']);
  await page.evaluate(()=>{layoutOverride=['events','menu'];dispatchEvent(new Event('pageshow'));});await page.waitForFunction(()=>!document.getElementById('homeEventsDisplay').hidden);assert.deepEqual(await actual(),['homeEventsDisplay','mainMenu']);
- assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, collapsed categories/events, mobile icon and content alignment, polling visibility, equal-height cleaning with 100–150% mobile text');
+ await page.goto('https://omgworks24.com/app.html');
+ await page.addScriptTag({content:read('home-display.js')});
+ await page.evaluate(async()=>{
+  document.documentElement.classList.remove('omg-booting');document.getElementById('appShell').classList.add('ready');
+  layoutOverride=['staff','cleaning','events','menu','schedule','tasks'];
+  await OMSHomeDisplay.mount({sessionKind:'staff',accessToken:'staff-token',propertyId:'p1'});
+ });
+ assert.deepEqual(await actual(),['homeStaffDisplay','homeCleaning','mainMenu','homeSchedule','todayOverview'],'staff shares administrator order while owner feed stays private');
+ assert(await page.locator('#homeEventsDisplay').isHidden());
+ assert(await page.evaluate(()=>layoutCalls.every(c=>c.p_preferences===null&&c.p_feed===false&&c.p_property_ids===null)),'staff only requests workplace layout');
+ await page.evaluate(()=>{layoutOverride=['schedule','menu'];dispatchEvent(new Event('pageshow'));});
+ await page.waitForFunction(()=>document.getElementById('homeStaffDisplay').hidden);
+ assert.deepEqual(await actual(),['homeSchedule','mainMenu'],'staff follows later administrator changes on return');
+ assert.deepEqual(errors,[]);console.log('PASS home layout UI: ranked toggle rows, required menu, pointer and keyboard reorder, saved order, staff layout refresh, mobile alignment and enlarged text');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
 
 

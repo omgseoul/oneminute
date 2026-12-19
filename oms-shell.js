@@ -94,7 +94,7 @@
       if (height > 0) root.style.setProperty('--oms-bottom-height', height + 'px');
     };
     reserve();
-    if (window.ResizeObserver) new ResizeObserver(reserve).observe(nav);
+    if (window.ResizeObserver) new ResizeObserver(reserve).observe(nav, {box: 'border-box'});
     else addEventListener('resize', reserve);
   };
   if (config.existing) reserveBottom(document.querySelector('.home-bottom,.property-bottom'));

@@ -183,3 +183,22 @@ button,input,textarea{font:inherit}.calendar-shell{position:relative;width:min(1
 .calendar-companion #calendarCompanion .companion-section-head h3{margin:0}
 .calendar-companion #calendarCompanion .companion-pen{display:grid;place-items:center;width:40px;height:40px;margin:0;padding:0;background:white;color:var(--blue);border:1px solid var(--line);border-radius:10px}
 .companion-pen svg{width:19px;height:19px}
+
+/* Keep period navigation beside the date and use the viewport for the month. */
+.calendar-period{display:flex;align-items:center;gap:8px;min-width:0}
+.calendar-period>button{display:grid;place-items:center;flex:none;width:36px;height:40px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--blue);font-size:23px;font-weight:800;cursor:pointer}
+.calendar-period>button:focus-visible{outline:3px solid #8db6eb;outline-offset:1px}
+.calendar-toolbar-actions:empty{display:none}
+.calendar-companion .calendar-period{gap:4px}
+.calendar-companion .calendar-period>button{width:25px;height:34px;font-size:20px}
+.oms-shell-page body:not(.calendar-companion) main.calendar-shell.oms-content{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--oms-bottom-height) + 84px)!important}
+.oms-shell-page body:not(.calendar-companion) .calendar-shell>*{flex-shrink:0}
+.oms-shell-page body:not(.calendar-companion) .calendar-top.oms-header{margin-bottom:4px!important}
+.oms-shell-page body:not(.calendar-companion) .calendar-toolbar{margin:0 0 8px;min-height:40px}
+.oms-shell-page body:not(.calendar-companion) #calendarBoard{min-height:0}
+.oms-shell-page body:not(.calendar-companion) #calendarBoard[data-calendar-view=month]{display:flex;flex-direction:column;flex:1}
+.oms-shell-page body:not(.calendar-companion) .calendar-weekdays{flex:none}
+.oms-shell-page body:not(.calendar-companion) .calendar-month{flex:1;grid-auto-rows:auto}
+.oms-shell-page body:not(.calendar-companion) .calendar-day{min-height:44px}
+.oms-shell-page body:not(.calendar-companion) .calendar-legend{margin:12px 4px 0}
+html.oms-shell-page.omg-revealing body>.calendar-floating-actions{animation:none!important}

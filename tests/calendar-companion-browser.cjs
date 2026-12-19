@@ -49,7 +49,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    assert((await page.locator('.companion-week-scroll').evaluate(el=>el.scrollHeight>el.clientHeight)),'all 24 hours accessible');
    await page.screenshot({path:`/tmp/calendar-week-${width}.png`,fullPage:true});
    await page.locator('#nextButton').click();await page.waitForFunction(()=>document.querySelector('.companion-week-date')?.dataset.date==='2026-11-29');
-   await page.locator('#todayButton').click();await page.waitForFunction(()=>document.querySelector('.companion-week-date')?.dataset.date==='2026-11-22');
+   await page.locator('#prevButton').click();await page.waitForFunction(()=>document.querySelector('.companion-week-date')?.dataset.date==='2026-11-22');
    await page.locator('#companionScope').selectOption('all');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===3);await page.locator('#companionScope').selectOption('mine');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===2);
    await page.locator('[data-view=day]').click();await page.waitForSelector('.calendar-day-view');
    await page.locator('#companionSettings').click();assert(await page.evaluate(()=>settingsOpened));

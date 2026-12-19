@@ -112,6 +112,9 @@
   function renderHeader(){
     $('rangeTitle').textContent=view==='month'?`${focusDate.getFullYear()}년 ${focusDate.getMonth()+1}월`:view==='week'?(companion?`${range()[0].getMonth()+1}월 ${range()[0].getDate()}–${addDays(range()[0],6).getMonth()!==range()[0].getMonth()?(addDays(range()[0],6).getMonth()+1)+'월 ':''}${addDays(range()[0],6).getDate()}일`:'이번 주 일정'):`${focusDate.getMonth()+1}월 ${focusDate.getDate()}일 ${dayNames[focusDate.getDay()]}요일`;
     document.querySelector('.calendar-toolbar').classList.toggle('week-mode',view==='week');
+    $('calendarBoard').dataset.calendarView=view;
+    const period=view==='month'?'달':view==='week'?'주':'날';
+    $('prevButton').setAttribute('aria-label',`이전 ${period}`);$('nextButton').setAttribute('aria-label',`다음 ${period}`);
     document.querySelectorAll('#viewButtons [data-view]').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
   }
   function renderMonth(){
@@ -237,7 +240,6 @@
   }
   function closeEditor(){closeTargetPanel();if($('eventDialog').open)$('eventDialog').close();}
   $('viewButtons').onclick=event=>{const button=event.target.closest('[data-view]');if(!button||!['month','week','day'].includes(button.dataset.view)||button.dataset.view===view)return;if(companion&&companionDate)focusDate=companionDate;view=button.dataset.view;companionDate=null;saveView();if(view==='week'&&!companion)focusDate=today();companionDate=null;refresh();};
-  $('todayButton').onclick=()=>{focusDate=today();companionDate=null;refresh();};
   function move(direction){companionDate=null;if(view==='month')focusDate=new Date(focusDate.getFullYear(),focusDate.getMonth()+direction,Math.min(focusDate.getDate(),28));else focusDate=addDays(focusDate,direction*(view==='week'?7:1));refresh();}
   $('prevButton').onclick=()=>move(-1);$('nextButton').onclick=()=>move(1);
   $('addEvent').onclick=()=>openEditor(key(companionDate||focusDate));
@@ -255,7 +257,7 @@
     $('calendarCompanion').hidden=false;$('companionControls').hidden=false;
     const switcher=$('viewButtons');
 
-    $('todayButton').before(switcher);
+    document.querySelector('.calendar-toolbar-actions').append(switcher);
     $('companionSettings').hidden=!window.OMSCalendarAndroid;
     $('companionScope').onchange=refresh;
     $('companionAddTask').onclick=()=>{if(session&&focusDate)location.href=todoUrl(null,true);};

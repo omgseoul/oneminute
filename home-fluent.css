@@ -68,7 +68,7 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important}
 #homeMore header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}#homeMoreClose{background:none;border:0;font-size:26px;color:inherit;cursor:pointer}#homeMoreLinks{display:grid;grid-template-columns:1fr 1fr;gap:8px}#homeMoreLinks a{padding:12px;background:#f1f5fa;text-decoration:none;color:#375b7f;border-radius:8px;font-size:13px}
 #homeAccountActions{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e5ebf3;margin-top:18px;padding-top:12px}#homeAccountActions .logout{color:#516882}
 @media(min-width:701px){#appShell>.top{border-radius:0 0 12px 12px}#mainMenu .quick-card{height:57px}.home-property-name{font-size:14px}.home-stat{padding:9px 12px}.home-stat strong{font-size:25px}}
-@media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:12px}#mainMenu .quick-card{gap:6px;padding:8px}.home-stat{padding:5px 7px}.home-stat span{font-size:10px}}
+@media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:12px}#mainMenu .quick-card{gap:6px;padding:8px}}
 @media(prefers-reduced-motion:reduce){.shell.ready,.card{transition:none}}
 body:not(:has(#appShell.ready)) .home-bottom{display:none}
 .home-stat[hidden]{display:none}

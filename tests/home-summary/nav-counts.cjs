@@ -34,9 +34,15 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   assert.equal(await badge('guest').textContent(),'99+');assert.equal(await badge('bot').textContent(),'Bot 99+');
   for(const width of [320,360,390,768]){
    await page.setViewportSize({width,height:844});
-   const red=await badge('staff').boundingBox(),blue=await badge('bot').boundingBox(),tab=await page.locator('[data-nav-key=staff]').boundingBox();
-   assert(red.y+red.height<blue.y);assert(blue.x>=tab.x&&blue.x+blue.width<=tab.x+tab.width+.5);
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   // Read one layout frame: ResizeObserver can resize the bar between separate calls.
+   const {red,blue,tab,scroll,viewport}=await page.evaluate(()=>({
+    red:document.querySelector('[data-nav-count=staff]').getBoundingClientRect().toJSON(),
+    blue:document.querySelector('[data-nav-count=bot]').getBoundingClientRect().toJSON(),
+    tab:document.querySelector('[data-nav-key=staff]').getBoundingClientRect().toJSON(),
+    scroll:document.documentElement.scrollWidth,viewport:innerWidth
+   }));
+   assert(red.y+red.height<blue.y);assert(blue.x>=tab.x&&blue.x+blue.width<=tab.x+tab.width+.5,JSON.stringify({width,blue,tab}));
+   assert(scroll<=viewport);
   }
   // An in-flight reply from account A must not repaint account B.
   await page.evaluate(()=>{advance+=2000;hold=true;nextCounts={guest_unread:55,staff_chat_unread:66,bot_unread:77};OMSNavCounts.refresh();});

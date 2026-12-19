@@ -70,6 +70,8 @@ const baseRpc=omgSupabase.rpc;omgSupabase.rpc=async(name,args)=>{if(name==='empl
    assert.match(await page.locator('#employeeMore').getAttribute('href'),/property=22222222/);
    await page.locator('#employeeMore').click();await page.locator('#staffForm:not([inert])').waitFor();
    assert.equal(await page.locator('.employee-account:visible').count(),6);assert(await page.locator('.account-management').isHidden());
+   const avatarSize=e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height];
+   assert.deepEqual(await page.locator('.bot-settings-card .profile-preview').evaluate(avatarSize),await page.locator('.employee-account .profile-preview').first().evaluate(avatarSize),'bot and employee avatars share dimensions in the full list');
    await page.evaluate(()=>{document.documentElement.classList.add('oms-native');for(const e of document.querySelectorAll('.employee-summary-name'))e.style.fontSize='18px';});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'large text and native safe areas do not overflow');
    assert.deepEqual(errors,[]);console.log('PASS account profile grid',width,'expand, profile, employee/admin/bot saves, search, add/cancel, navigation and property context');await page.close();

@@ -226,6 +226,10 @@
       position();
     });
     observer.observe(panel, {attributes:true, attributeFilter:['hidden']});
+    // Follow real row-count changes without expanding the card when opening its picker.
+    const summary=button.closest('.today-overview');
+    const summaryResize=summary&&window.ResizeObserver?new ResizeObserver(position):null;
+    if(summaryResize)summaryResize.observe(summary);
     const escape = event => {
       if (visible && event.key === 'Escape') { event.preventDefault(); picker.close(); button.focus(); }
     };
@@ -236,6 +240,7 @@
     document.addEventListener('keydown', escape);
     return () => {
       observer.disconnect();
+      summaryResize?.disconnect();
       window.removeEventListener('resize', position);
       window.removeEventListener('scroll', position, true);
       window.visualViewport?.removeEventListener('resize', position);

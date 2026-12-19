@@ -82,6 +82,8 @@ body:not(:has(#appShell.ready)) .home-bottom{display:none}
 
 /* Only confirmed empty summaries disappear; an open branch picker stays usable. */
 #homeSections .today-overview[data-item-count="0"]:not(:has(.property-picker-panel:not([hidden]))){display:none!important}
-#homeSections .today-overview[data-item-count="1"]:not(:has(.property-picker-panel:not([hidden]))){min-height:0;height:38px;padding-block:3px}
-#homeSections .today-overview[data-item-count="1"]:not(:has(.property-picker-panel:not([hidden]))) .today-overview-items{height:30px;align-content:center;overflow-y:hidden}
-#homeSections .today-overview[data-item-count="1"]:not(:has(.property-picker-panel:not([hidden]))) .today-overview-item{border-bottom:0}
+#homeSections .today-overview[data-summary-rows="1"]{min-height:0;height:38px;padding-block:3px}
+#homeSections .today-overview[data-summary-rows="1"] .today-overview-items{height:30px;align-content:center;overflow-y:hidden}
+#homeSections .today-overview[data-summary-rows="1"] .today-overview-item{border-bottom:0}
+
+#homeSections .today-overview[data-summary-rows="1"] .today-overview-empty{height:26px}

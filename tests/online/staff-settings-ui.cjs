@@ -15,6 +15,7 @@ const fs=require('fs'),assert=require('assert/strict'),{chromium}=require('playw
  });
  for(const file of ['employee-settings.js','employee-login-fields.js','employee-account-details.js','employee-cleaning-settings.js','employee-duty-roles.js','account-chat-preferences.js'])await page.addScriptTag({path:file});
  for(const m of source.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g))if(!/\bsrc=/.test(m[1]||''))await page.addScriptTag({content:m[2]});
+await page.getByRole('button',{name:'관리자 계정 펼치기',exact:true}).click();
  await page.locator('#adminAccounts .sensitive-status.configured').waitFor();
  const other=page.locator('[data-owner-id=other]'),own=page.locator('[data-owner-id=own]');
  assert(await other.locator('.sensitive-trigger').isDisabled());assert(await other.locator('.cp-disclosure').isDisabled());assert.equal(await other.locator('.cp-settings').count(),1);

@@ -65,6 +65,7 @@ await page.evaluate(()=>__setProperties(['22222222-2222-4222-8222-222222222222']
 await page.locator('.bot-room').click();assert.match(await page.locator('#botTimeline').innerText(),/Seoulnest/);await page.locator('#botBack').click();await page.waitForFunction(()=>document.getElementById('botConversation').hidden);assert.equal(await page.locator('[data-hub=guest]').count(),0,'guest conversations moved to the unified inbox');
 await page.goto(base+'staff-management.html');await page.waitForSelector('.bot-settings-card',{state:'attached'});assert.equal(await page.locator('.employee-account:visible').count(),5);assert.equal(await page.locator('#botSettingsHost').isVisible(),true);assert.equal(await page.locator('#employeeMore').isVisible(),true);
 assert(await page.locator('#botSettingsHost').evaluate(el=>el.nextElementSibling.id==='employeeMore'));
+await page.getByRole('button',{name:'관리자 계정 펼치기',exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('.sensitive-status')?.textContent==='미설정');
 await page.locator('.sensitive-trigger').click();
 assert(await page.locator('#currentSensitivePasswordField').isHidden());

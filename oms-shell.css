@@ -66,6 +66,9 @@ html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revea
 .oms-shell-page .oms-floating-actions>:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .oms-shell-page[data-oms-page=mission] .oms-content,.oms-shell-page[data-oms-page=task-manager] .oms-content{padding-bottom:calc(var(--oms-bottom-height) + 82px)!important}
 .oms-shell-page .oms-header #announcementButton,.oms-shell-page .oms-header #openPayroll{height:32px;min-height:32px;padding:0 9px;border:0;border-radius:6px;background:#ffffff21;color:#fff;font-size:11px;font-weight:700}
+.oms-shell-page .oms-header #requestHoliday{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;gap:0;width:28px;min-width:28px;height:28px;min-height:28px;padding:3px 2px;border:1px solid #ffffff20;border-radius:5px;background:#ffffff12;color:#eef3f9;font-family:inherit;font-size:9px;font-weight:600;line-height:1.05;cursor:pointer}
+.oms-shell-page .oms-header #requestHoliday[hidden]{display:none}
+.oms-shell-page .oms-header #requestHoliday:focus-visible{outline:2px solid #bed5ee;outline-offset:2px}
 .oms-shell-page .oms-header .message-top-actions .property-picker-button{height:32px!important;min-height:32px!important}
 .oms-shell-page #staffRooms .staff-room{min-height:75.2px;padding-top:7.1px;padding-bottom:7.1px}
 @media(max-width:360px){.oms-shell-page[data-oms-page=mission] .oms-header #taskScopePickerHost{width:44px}.oms-shell-page[data-oms-page=mission] .oms-header #missionPropertyPicker{width:60px}.oms-shell-page[data-oms-page=mission] .oms-header #taskRoleFilter{width:48px}}

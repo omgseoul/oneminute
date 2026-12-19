@@ -46,5 +46,29 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
   if(file==='mission')assert.equal(await nav.locator('[aria-current="page"]').getAttribute('href'),'mission.html');
   assert.deepEqual(errors,[],file+' no script errors');console.log('PASS shell',file);
  }
+ await page.goto('https://shell.test/attendance.html');
+ await page.addScriptTag({content:fs.readFileSync('holiday-request.js','utf8')});
+ await page.evaluate(()=>{
+  document.documentElement.classList.remove('omg-booting');document.getElementById('page').classList.remove('loading');
+  window.omgSupabase={rpc:async(name,args)=>{
+   if(name!=='holiday_request_action'||args.p_action!=='context')throw Error('unexpected holiday action');
+   return {data:{ok:true,employee_id:'staff',today:'2026-12-20',employees:[{id:'staff',name:'근무자'}],settings:{notice_enabled:false}}};
+  }};
+  HolidayRequest.init({sessionKind:'staff',accessToken:'fixture'});
+ });
+ const holiday=page.getByRole('button',{name:'휴일신청',exact:true});
+ assert.equal(await page.locator('.oms-header #requestHoliday').count(),1,'staff holiday action is inside navy header');
+ assert(await page.locator('.attendance-head').isHidden(),'old action row leaves no blank gap');
+ for(const width of [320,390,768]){
+  await page.setViewportSize({width,height:844});
+  const button=await holiday.boundingBox(),bar=await page.locator('.oms-header').boundingBox();
+  assert.equal(button.height,28);assert(button.x>=bar.x&&button.x+button.width<=bar.x+bar.width&&button.y>=bar.y&&button.y+button.height<=bar.y+bar.height,'compact action fits inside header');
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.screenshot({path:'/tmp/oms-staff-attendance-header.png'});
+ await holiday.click();await page.locator('#holidayFormDialog[open]').waitFor();
+ assert.equal(await page.locator('#holidayDate').inputValue(),'2026-12-20');
+ assert.equal(await page.locator('#holidayTargetButton').textContent(),'본인');
+ assert.deepEqual(errors,[]);console.log('PASS staff attendance: compact header action opens existing holiday form');
  await page.goto('https://shell.test/guest-chat.html?p=guest-property');assert.equal(await page.locator('.oms-header,.oms-bottom').count(),0,'guest-facing QR chat keeps guest navigation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,5 +1,14 @@
 -- Keep v3 clients compatible while storing independent task and calendar panels.
 alter table omg_private.home_display_preferences add column if not exists split_layout_sections text[];
+alter table omg_private.home_display_preferences add column if not exists updated_at timestamptz not null default now();
+
+create or replace function omg_private.touch_home_display_preferences()
+returns trigger language plpgsql set search_path='' as $$
+begin new.updated_at:=clock_timestamp();return new;end $$;
+revoke all on function omg_private.touch_home_display_preferences() from public,anon,authenticated;
+drop trigger if exists home_display_preferences_updated on omg_private.home_display_preferences;
+create trigger home_display_preferences_updated before insert or update on omg_private.home_display_preferences
+for each row execute function omg_private.touch_home_display_preferences();
 
 create or replace function public.oms_home_display_v4(p_access_token uuid,p_preferences jsonb default null,p_feed boolean default false,p_property_ids uuid[] default null)
 returns jsonb language plpgsql security definer set search_path='' as $$
@@ -9,6 +18,30 @@ declare
  property_key uuid:=(actor->>'property_id')::uuid;
  layout text[]; projected text[]; legacy text[]; result jsonb;
 begin
+ if actor->>'kind' = 'staff' and property_key is not null then
+  if p_preferences is not null then
+   return jsonb_build_object('ok',false,'message','홈화면 설정은 관리자만 변경할 수 있습니다.');
+  end if;
+  -- Read only the current workplace's most recently saved administrator layout.
+  -- Feed content and shared-property choices remain owner-only.
+  select h.split_layout_sections,coalesce(h.layout_sections,
+   (case when h.today_visible then array['today'] else array[]::text[] end)||array['menu','cleaning']||h.sections)
+   into layout,legacy
+  from omg_private.home_display_preferences h join public.owners o on o.id=h.owner_id
+  where h.property_id=property_key and o.property_id=property_key and o.active
+  order by h.updated_at desc,h.owner_id limit 1;
+  legacy:=coalesce(legacy,array['today','menu','cleaning','staff']);
+  select array(select value from (
+   select case when value in ('tasks','schedule') then 'today' else value end as value,n
+   from unnest(layout) with ordinality x(value,n)
+  ) x group by value order by min(n)) into projected;
+  if layout is null or projected is distinct from legacy then
+   select array(select expanded.value from unnest(legacy) with ordinality old(value,n)
+    cross join lateral unnest(case when old.value='today' then array['tasks','schedule'] else array[old.value] end) with ordinality expanded(value,m)
+    order by old.n,expanded.m) into layout;
+  end if;
+  return jsonb_build_object('ok',true,'property_id',property_key,'layout_sections',layout);
+ end if;
  if actor->>'kind' is distinct from 'owner' then return jsonb_build_object('ok',false,'message','관리자 로그인이 필요합니다.');end if;
  if p_preferences is not null then
   if jsonb_typeof(p_preferences->'layout_sections') is distinct from 'array'

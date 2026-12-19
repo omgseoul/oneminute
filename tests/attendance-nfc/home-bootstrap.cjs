@@ -24,7 +24,7 @@ const read=file=>fs.readFileSync(file,'utf8');
       if(scenario==='owner_permission_stalled')return new Promise(()=>{});
       return {data:scenario==='owner_platform'};
      }
-     if(name==='oms_home_display_v4')return {data:{ok:true,property_id:'property-a',layout_sections:['tasks','schedule','menu','cleaning','events','staff'],sections:['events','staff'],today_visible:true,categories:['booking'],branches:[{id:'property-a',name:'테스트 지점'}],events:[]}};
+     if(name==='oms_home_display_v4')return {data:{ok:true,property_id:'property-a',layout_sections:['staff','menu','cleaning','tasks','schedule','events'],...(owner?{sections:['events','staff'],today_visible:true,categories:['booking'],branches:[{id:'property-a',name:'테스트 지점'}],events:[]}:{})}};
      if(name==='home_cleaning_summary')return {data:{ok:true,properties:(owner?['One Minute','Omghouse','Seoulnest','lazybear']:['One Minute']).map((name,index)=>({id:'property-'+index,name,days:[0,1,2].map(i=>({day:'2026-11-'+(15+i),count:3+i+index}))}))}};
      if(name==='list_working_employees')return {data:{ok:true,own_property_id:'property-a',own_property_name:'테스트 지점',employees:[{employee_id:'worker-b',display_name:'동료',property_id:'property-a',property_name:'테스트 지점'}]}};
      if(name==='home_message_summary')return {data:{ok:true,can_manage:owner,messages_changed:true,revision:'v1',messages:[{message_id:'s1'},{message_id:'s2'}],guest_unread:0,staff_unread:2,staff_chat_unread:2,bot_unread:0,report_unread:0,reports:[]}};
@@ -47,6 +47,8 @@ const read=file=>fs.readFileSync(file,'utf8');
    });
    await page.goto('https://omgworks24.com/app.html');
    await page.waitForFunction(()=>document.querySelector('#appShell.ready'));
+   await page.waitForFunction(()=>document.getElementById('homeStaffDisplay').style.order==='0');
+   assert.deepEqual(await page.locator('#homeSections > :not([hidden])').evaluateAll(nodes=>nodes.filter(n=>['homeStaffDisplay','mainMenu','homeCleaning','todayOverview','homeSchedule','homeEventsDisplay'].includes(n.id)).map(n=>n.id)),['homeStaffDisplay','mainMenu','homeCleaning','todayOverview','homeSchedule',...(scenario.startsWith('owner')?['homeEventsDisplay']:[])],scenario+' applies administrator order during real startup');
    assert.deepEqual(errors,[],scenario+' must finish actual Home initialization');
     if(['owner','reported'].includes(scenario)){
      const expected=scenario==='owner'?6:4,rows=scenario==='owner'?3:2;

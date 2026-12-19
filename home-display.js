@@ -251,11 +251,12 @@
 
   async function mount(session) {
     const staff = byId('homeStaffDisplay'), events = byId('homeEventsDisplay'), list = byId('homeEventsList');
-    if (!staff || !events || session.sessionKind !== 'owner') return;
+    if (!staff || !events || !['owner','staff'].includes(session.sessionKind)) return;
+    const isOwner = session.sessionKind === 'owner';
     const pickerHost = byId('homeEventPicker'), parent = byId('homeSections');
     const panels = Object.fromEntries(Object.entries(sectionIds).map(([key,id]) => [key,byId(id)]));
     function applyLayout(data) {
-      const order = layoutOrder(data);
+      const order = layoutOrder(data).filter(key => isOwner || key !== 'events');
       for (const [key,panel] of Object.entries(panels)) if (panel) panel.hidden = !order.includes(key);
       if (!parent) return;
       const desired = [...order, ...Object.keys(panels).filter(key => !order.includes(key))].map(key => panels[key]).filter(Boolean);
@@ -313,10 +314,11 @@
       busy = true;
       try {
         const revision=selectionRevision,requested=selected===null?null:[...selected];
-        const data = await request(session, null, true, requested);
+        const data = await request(session, null, isOwner, isOwner ? requested : null);
         if(revision!==selectionRevision)return;
         applyLayout(data);
         snapshot?.write('homeLayout', {layout_sections:layoutOrder(data)});
+        if (!isOwner) return;
         renderPicker(data.branches, data.property_id);
         if (events.hidden) picker?.close();
         const scopedEvents=(data.events||[]).filter(item=>selected===null||selected.includes(String(item.property_id||data.property_id)));

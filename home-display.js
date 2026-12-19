@@ -13,7 +13,7 @@
   const sectionPaths = {
     today:'<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 6 2 2 5-5"/>',
     cleaning:'<path d="m14 11 6-8a1.5 1.5 0 0 1 2 2l-6 8M9 10l8 6-7 7-8-6 7-7Zm-3 6-2 3m6 0-2 3m5-1-1 1"/>',
-    events:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M6 13h3l2-5 3 9 2-4h2"/>'
+    events:'<path d="M5 5v14M11 5h10m-10 7h8m-8 7h6"/><circle cx="5" cy="5" r="2" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="5" cy="19" r="2" fill="currentColor" stroke="none"/>'
   };
   const icon = kind => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+sectionPaths[kind]+'</svg>';
 
@@ -108,7 +108,7 @@
       if (eventToggle.disabled) eventExpanded = false;
       categoryFields.hidden = !eventExpanded;
       eventToggle.setAttribute('aria-expanded', String(eventExpanded));
-      eventToggle.setAttribute('aria-label', 'Event log 항목 ' + (eventExpanded ? '접기' : '펼치기'));
+      eventToggle.setAttribute('aria-label', 'Feed 항목 ' + (eventExpanded ? '접기' : '펼치기'));
     }
     for (const input of sectionFields) input.onchange = () => {
       order = order.filter(key => key !== input.value);
@@ -275,8 +275,8 @@
     const paintBadge = () => {
         if(!picker)return;const button = picker.root.querySelector('button');
         button.innerHTML = icon('events');
-        button.title = 'Event 지점 선택';
-        button.setAttribute('aria-label', 'Event 지점 선택');
+        button.title = 'Feed 지점 선택';
+        button.setAttribute('aria-label', 'Feed 지점 선택');
       };
     function renderPicker(branches, ownProperty) {
       if (!pickerHost || !window.omgPropertySelector?.mountMulti || !branches?.length) return;
@@ -289,7 +289,7 @@
       picker = omgPropertySelector.mountMulti({
         host:pickerHost,
         items:branches.map(b => ({value:b.id, label:b.name})),
-        title:'Event 지점',
+        title:'Feed 지점',
         allLabel:'전체 지점',
         selectedValues:selected ?? [ownProperty],
         onChange(ids) {
@@ -328,7 +328,7 @@
         });
         const position = list.scrollTop;
         list.replaceChildren(...rows);
-        if (!rows.length) list.textContent = '최근 이벤트가 없습니다.';
+        if (!rows.length) list.textContent = '최근 활동 기록이 없습니다.';
         list.scrollTop = position;
       } finally { busy = false; if (queued) { queued = false; update(); } }
     }

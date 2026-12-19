@@ -2,7 +2,7 @@ const {PGlite}=require('@electric-sql/pglite'),fs=require('node:fs'),assert=requ
 const read=f=>fs.readFileSync(f,'utf8'),id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 (async()=>{const db=new PGlite();try{
  await db.exec(`create role anon;create role authenticated;create schema omg_private;
- create table public.owners(id uuid primary key);create table public.properties(id uuid primary key);
+ create table public.owners(id uuid primary key,property_id uuid,active boolean default true);create table public.properties(id uuid primary key);
  create table omg_private.fixture_sessions(token uuid,actor jsonb);
  create function omg_private.guest_actor(uuid) returns jsonb language sql as $$select actor from omg_private.fixture_sessions where token=$1$$;`);
  // Apply the real prior preferences schema and RPC, without unrelated PIN changes.
@@ -10,10 +10,10 @@ const read=f=>fs.readFileSync(f,'utf8'),id=n=>`00000000-0000-0000-0000-${String(
  await db.exec('alter table omg_private.home_display_preferences enable row level security;revoke all on omg_private.home_display_preferences from public,anon,authenticated;');
  await db.exec(read('supabase/migrations/20261127081000_home_today_and_event_branches.sql'));
  for(const n of [1,2]){
-  await db.query('insert into public.owners values($1)',[id(n)]);await db.query('insert into public.properties values($1)',[id(n+10)]);
+  await db.query('insert into public.owners(id,property_id) values($1,$2)',[id(n),id(n+10)]);await db.query('insert into public.properties values($1)',[id(n+10)]);
   await db.query('insert into omg_private.fixture_sessions values($1,$2)',[id(n+100),{kind:'owner',id:id(n),property_id:id(n+10)}]);
  }
- await db.query('insert into omg_private.fixture_sessions values($1,$2)',[id(103),{kind:'employee',id:id(3),property_id:id(11)}]);
+ await db.query('insert into omg_private.fixture_sessions values($1,$2)',[id(103),{kind:'staff',id:id(3),property_id:id(11)}]);
  const call=async(token,prefs=null,version=3)=>(await db.query(`select public.oms_home_display_v${version}($1,$2,false,null) v`,[token,prefs])).rows[0].v;
  await call(id(101),{sections:['events','staff'],categories:['booking'],today_visible:false},2);
  const sql=read('supabase/setup/home_section_layout.sql');await db.exec(sql);await db.exec(sql);
@@ -41,6 +41,26 @@ const read=f=>fs.readFileSync(f,'utf8'),id=n=>`00000000-0000-0000-0000-${String(
  for(const token of [id(103),id(999),null])assert.equal((await call(token,{layout_sections:['menu'],categories:[]},4)).ok,false);
  assert.equal((await db.query("select has_table_privilege('authenticated','omg_private.home_display_preferences','update') v")).rows[0].v,false);
  assert.equal((await db.query("select proconfig from pg_proc where proname='oms_home_display_v4'")).rows[0].proconfig[0],'search_path=""');
+ for(const layout_sections of [splitOrder,['menu'],['schedule','staff','menu','tasks']]){
+  await call(id(101),{layout_sections,categories:['booking']},4);
+  const staff=await call(id(103),null,4);assert(staff.ok);assert.deepEqual(staff.layout_sections,layout_sections,'staff inherits the saved owner order and visibility');
+  assert.deepEqual(Object.keys(staff).sort(),['layout_sections','ok','property_id'],'staff response contains layout only');
+ }
+ await db.query('insert into omg_private.fixture_sessions values($1,$2)',[id(104),{kind:'staff',id:id(4),property_id:id(12)}]);
+ assert.deepEqual((await call(id(104),null,4)).layout_sections,['tasks','schedule','menu','cleaning','staff'],'another workplace keeps its default');
+ const scoped=(await db.query('select public.oms_home_display_v4($1,null,true,$2) v',[id(103),[id(12)]])).rows[0].v;
+ assert.equal(scoped.property_id,id(11));assert.equal(scoped.events,undefined);assert.equal(scoped.branches,undefined,'feed and foreign property parameters cannot broaden staff access');
+ await call(id(101),{layout_sections:['staff','today','menu'],categories:[]});
+ assert.deepEqual((await call(id(103),null,4)).layout_sections,['staff','tasks','schedule','menu'],'staff also inherits legacy owner saves');
+ await db.query('insert into public.owners(id,property_id) values($1,$2)',[id(5),id(11)]);
+ await db.query('insert into omg_private.fixture_sessions values($1,$2)',[id(105),{kind:'owner',id:id(5),property_id:id(11)}]);
+ await call(id(105),{layout_sections:['cleaning','menu'],categories:[]},4);
+ assert.deepEqual((await call(id(103),null,4)).layout_sections,['cleaning','menu'],'latest active administrator save wins');
+ await db.query('update public.owners set active=false where id=$1',[id(5)]);
+ assert.deepEqual((await call(id(103),null,4)).layout_sections,['staff','tasks','schedule','menu'],'inactive administrator is excluded');
+ await db.query('delete from omg_private.fixture_sessions where token=$1',[id(103)]);
+ assert.equal((await call(id(103),null,4)).ok,false,'unresolved/expired sessions cannot read layouts');
+ console.log('PASS shared staff layout: order/visibility, latest administrator, legacy saves, workplace isolation, read-only access and no feed data');
  console.log('PASS split layouts: independent visibility/order, inherited legacy layouts, invalid inputs, isolation, fixed search_path and v3 compatibility');
  console.log('PASS home layout DB: legacy migration, ordered persistence, mandatory menu, duplicate/invalid input, owner/property isolation and v2 compatibility');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -24,7 +24,8 @@ let workspace={revision:1,catalog,history:[],stays:[
  if(u.pathname==='/work-config.js')return route.fulfill({contentType:'text/javascript',body:'window.omgWorkConfig={load:async()=>({can_manage:true})}'});
  return route.continue()});
  const open=async()=>{await page.locator('#openAssignments').click();await page.locator('#assignmentDialog').waitFor({state:'visible'})};
- const go=async()=>{await page.goto(origin+'/pms-calendar.html');await page.locator('#openAssignments').waitFor();await page.locator('.booking').first().waitFor()};
+ const ready=async()=>{await page.locator('#openAssignments').waitFor();await page.locator('.booking').first().waitFor();await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))};
+ const go=async()=>{await page.goto(origin+'/pms-calendar.html');await ready()};
  try{
   await go();await open();await page.locator('#newWaiting').click();await page.locator('#newName').fill('미배정 C');await page.locator('#newOut').fill('2026-12-20');await page.locator('#stayForm button[type=submit],#stayForm .primary').click();
   await page.locator('#newStay').waitFor({state:'hidden'});
@@ -37,7 +38,7 @@ let workspace={revision:1,catalog,history:[],stays:[
   assert.equal(workspace.stays.find(x=>x.id===c.id).roomId,null);
   await page.locator('#closeReservation').click();await page.locator('#reservationDialog').waitFor({state:'hidden'});
   await page.locator('#closeAssignments').click();
-  await page.reload();await page.locator('.booking').first().waitFor();
+  await page.reload();await ready();
   assert.match(await page.locator('#openAssignments').textContent(),/미배정 1/);
   await page.locator('.booking').filter({hasText:'예약 A'}).click();await page.locator('#splitTrial').click();await page.locator('#splitDate').fill('2026-12-19');await page.locator('#splitForm .primary').click();await page.locator('#splitDialog').waitFor({state:'hidden'});
   const segments=workspace.stays.filter(x=>x.name==='예약 A');assert.equal(segments.length,2);assert.equal(segments.reduce((sum,x)=>sum+x.price,0),180001);assert.equal(segments.find(x=>x.roomId===null).in,start+DAY);assert.equal(segments.find(x=>x.roomId===r1).out,start+DAY);

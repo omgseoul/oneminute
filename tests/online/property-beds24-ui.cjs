@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'grouped settings fit '+width);
    assert(await page.locator('.property-bottom>a,.property-bottom>button').evaluateAll(xs=>xs.every(e=>e.scrollWidth===e.clientWidth&&e.getBoundingClientRect().height>=44)),'five navigation links retain text and touch targets');
    const short=await page.locator('#propertyName').boundingBox();
-   await page.locator('#propertyName').fill('One Minute Seoul Extended Property Name '.repeat(2));await page.locator('#propertyName').press('End');
+   await page.locator('#propertyName').fill('W'.repeat(80));await page.locator('#propertyName').press('End');
    await page.waitForFunction(()=>document.getElementById('propertyName').scrollLeft>0);
    const long=await page.locator('#propertyName').boundingBox();assert.equal(long.width,short.width,'long names scroll inside a fixed-width input');
    assert(await page.locator('#propertyBasicSettings .property-grid').evaluate(e=>{const boxes=[...e.querySelectorAll('label,input')].map(n=>n.getBoundingClientRect());return boxes.every(r=>Math.abs(r.y+r.height/2-boxes[0].y-boxes[0].height/2)<1)&&e.getBoundingClientRect().height<=40;}),'both labels and inputs stay on one line');
@@ -92,5 +92,6 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   console.log('Property Beds24 UI: lazy cached read, code clearing, mapping with AI mode preservation, import/save separation, existing rooms retained, branch/deep-link isolation and mobile bounds passed');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
 
 

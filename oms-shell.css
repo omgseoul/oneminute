@@ -2,7 +2,7 @@
 .oms-shell-page{--oms-bottom-height:calc(52px + env(safe-area-inset-bottom,0px));--oms-header-height:calc(49.5px + env(safe-area-inset-top,0px));--oms-page-width:760px;scroll-padding-bottom:calc(var(--oms-bottom-height) + 12px)}
 .oms-shell-page .oms-content{padding-top:0!important;padding-bottom:calc(var(--oms-content-bottom,16px) + var(--oms-bottom-height))!important}
 .oms-shell-page .oms-header,.oms-shell-page #appShell>.top{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:8px;height:var(--oms-header-height);min-height:var(--oms-header-height)!important;padding:calc(8.75px + env(safe-area-inset-top,0px)) 16px 8.75px!important;margin-top:0!important;margin-bottom:12px!important;background:linear-gradient(115deg,#3d5678,#506a89);color:#fff;box-shadow:0 2px 8px #1b355016}
-.oms-content>.oms-header{margin-inline:calc(-1 * var(--oms-inline,16px))}
+.oms-content>.oms-header{margin-inline:calc((100% - min(100vw,var(--oms-page-width))) / 2)}
 .oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{display:inline-flex;align-items:center;flex:none;margin:0 5px 0 0;padding:0;min-height:0!important;color:white;font-size:25px;font-weight:900;line-height:1;letter-spacing:-1px;-webkit-text-stroke:.25px currentColor;text-decoration:none;transform:scaleX(1.08);transform-origin:left center}
 .oms-shell-page .oms-header .oms-menu-title{flex:1;min-width:0;margin:0!important;padding:0;font-size:14px!important;font-weight:650;line-height:1.3;letter-spacing:-.3px;color:white!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oms-shell-page .oms-header>.oms-menu-title~*{flex-shrink:0;margin-block:0}

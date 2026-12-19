@@ -77,8 +77,6 @@
     content.style.setProperty('--oms-content-bottom', style.paddingBottom);
     content.classList.add('oms-content');
     const sizeContent = () => {
-      const style = getComputedStyle(content);
-      content.style.setProperty('--oms-inline', style.paddingLeft);
       root.style.setProperty('--oms-page-width', content.getBoundingClientRect().width + 'px');
     };
     sizeContent();

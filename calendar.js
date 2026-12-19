@@ -250,8 +250,8 @@
   };
   if(companion){
     document.body.classList.add('calendar-companion');
-    document.querySelector('.calendar-top>a').textContent='OMS 캘린더';
-    document.querySelector('.calendar-top>a').removeAttribute('href');
+    $('calendarBack').textContent='OMS 캘린더';
+    $('calendarBack').removeAttribute('href');
     $('calendarCompanion').hidden=false;$('companionControls').hidden=false;
     const switcher=$('viewButtons');
 
@@ -261,7 +261,7 @@
     $('companionAddTask').onclick=()=>{if(session&&focusDate)location.href=todoUrl(null,true);};
     if(dayPage){
       document.body.classList.add('calendar-date-page');
-      const back=document.querySelector('.calendar-top>a');
+      const back=$('calendarBack');
       back.href='calendar.html?app=calendar';back.textContent='‹ OMS 캘린더';
       $('calendarDateActions').hidden=false;
       const menu=$('calendarDateMenu'),button=$('calendarDateAdd');

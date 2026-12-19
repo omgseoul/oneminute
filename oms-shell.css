@@ -1,0 +1,69 @@
+/* All signed-in menus share the home's compact navy bar and five shortcuts. */
+.oms-shell-page{--oms-bottom-height:calc(52px + env(safe-area-inset-bottom,0px));--oms-header-height:calc(49.5px + env(safe-area-inset-top,0px));--oms-page-width:760px;scroll-padding-bottom:calc(var(--oms-bottom-height) + 12px)}
+.oms-shell-page .oms-content{padding-top:0!important;padding-bottom:calc(var(--oms-content-bottom,16px) + var(--oms-bottom-height))!important}
+.oms-shell-page .oms-header,.oms-shell-page #appShell>.top{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:8px;height:var(--oms-header-height);min-height:var(--oms-header-height)!important;padding:calc(8.75px + env(safe-area-inset-top,0px)) 16px 8.75px!important;margin-top:0!important;margin-bottom:12px!important;background:linear-gradient(115deg,#3d5678,#506a89);color:#fff;box-shadow:0 2px 8px #1b355016}
+.oms-content>.oms-header{margin-inline:calc(-1 * var(--oms-inline,16px))}
+.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{display:inline-flex;align-items:center;flex:none;margin:0 5px 0 0;padding:0;min-height:0!important;color:white;font-size:25px;font-weight:900;line-height:1;letter-spacing:-1px;-webkit-text-stroke:.25px currentColor;text-decoration:none;transform:scaleX(1.08);transform-origin:left center}
+.oms-shell-page .oms-header .oms-menu-title{flex:1;min-width:0;margin:0!important;padding:0;font-size:14px!important;font-weight:650;line-height:1.3;letter-spacing:-.3px;color:white!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oms-shell-page .oms-header>.oms-menu-title~*{flex-shrink:0;margin-block:0}
+.oms-shell-page .oms-header .property-picker{margin:0}
+.oms-shell-page .oms-header .property-picker-button,.oms-shell-page .oms-header>select{box-sizing:border-box;height:32px!important;min-height:32px!important;max-width:min(160px,28vw)!important;padding:0 8px!important;border:0;border-radius:6px;background:#ffffff21!important;color:#fff!important;font-size:11px!important;line-height:1.2;box-shadow:none}
+.oms-shell-page .oms-header .property-picker-button:after{color:inherit}
+.oms-shell-page .oms-header #propertyName .property-picker-button{height:32px!important;min-height:32px!important;background:#ffffff21!important;color:#fff!important;border:0}
+.oms-shell-page .oms-header .property-picker-panel{color:#243746;left:auto;right:0;max-width:calc(100vw - 28px)}
+.oms-shell-page .oms-context-back{display:inline-flex;align-items:center;min-height:30px;margin:0 0 8px;font-size:12px}
+.oms-shell-page .oms-context-back[href="app.html"]{display:none!important}
+.oms-shell-page .oms-context-back:not([href]){display:none!important}
+.oms-subtools{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:0 0 10px}
+.oms-subtools:not(:has(> :not([hidden]))){display:none}
+.oms-shell-page .calendar-companion main.calendar-shell.oms-content{padding-top:0!important;padding-bottom:calc(var(--oms-content-bottom,24px) + var(--oms-bottom-height))!important}
+.oms-shell-page .calendar-companion .oms-subtools #companionControls{flex:0 1 100px;margin:0}
+.oms-shell-page .calendar-companion .oms-header #calendarPropertyPicker{flex:none}
+.oms-shell-page .calendar-companion .oms-header #calendarPropertyPicker .property-picker-button{height:32px!important;min-height:32px!important}
+.oms-shell-page .oms-heading-source:empty,.oms-shell-page .heading.oms-heading-source,.oms-shell-page .ops-heading.oms-heading-source{display:none!important}
+.oms-shell-page body[data-view=inbox]:not([data-guest-inbox]) .heading.oms-heading-source{display:flex!important;min-height:0;margin:0 0 5px}
+.oms-shell-page .attendance-head.oms-heading-source{justify-content:flex-end;margin:0 0 12px}
+.oms-shell-page .attendance-head.oms-heading-source:not(:has(button:not([hidden]))){display:none}
+.oms-shell-page .oms-content>.eyebrow{display:none}
+.oms-shell-page .oms-bottom{box-sizing:border-box;position:fixed;z-index:15;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,var(--oms-page-width));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:3px 8px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid #dfe5ec;background:#fffffff5;backdrop-filter:blur(14px)}
+.oms-bottom>a,.oms-bottom>button{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:44px;margin:0;padding:3px;border:0;border-radius:0;background:transparent;color:#7a899c;text-decoration:none;font-family:inherit;font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer}
+.oms-bottom svg{display:block;flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.oms-bottom [aria-current]{color:#456e9a}
+.oms-bottom :focus-visible{outline:2px solid #527594;outline-offset:-2px;border-radius:7px}
+#omsMore{box-sizing:border-box;width:min(380px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:20px;border:1px solid #dce4ed;border-radius:16px;color:#273f58;background:#fff;box-shadow:0 15px 50px #19374726}
+#omsMore::backdrop{background:#1b314c66}
+#omsMore>header{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;gap:8px}
+#omsMore>header button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;font-size:26px;background:#f1f5fa;color:inherit;cursor:pointer}
+.oms-more-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.oms-more-links a{padding:12px;border-radius:8px;background:#f1f5fa;color:#375b7f;font-size:13px;text-decoration:none}
+.oms-more-links [aria-current]{background:#e0ebf7;font-weight:700}
+/* Reserve space for floating page actions as well as the persistent tabs. */
+.oms-shell-page .calendar-floating-actions,.oms-shell-page .staff-compose-fab{bottom:calc(var(--oms-bottom-height) + 16px)}
+.oms-shell-page #calendarDateActions{bottom:calc(var(--oms-bottom-height) + 16px)}
+.oms-shell-page #botConversation{bottom:var(--oms-bottom-height)}
+.oms-chat-shell{--oms-page-width:760px}
+.oms-chat-shell .chat-page{height:calc(100dvh - var(--oms-bottom-height));min-height:0}
+.oms-chat-shell .chat-page>.oms-header{flex-shrink:0;margin:0!important}
+.oms-chat-shell .chat-head{padding-top:6px!important}
+.oms-chat-shell .composer{padding-bottom:10px}
+.oms-pms-shell{--oms-page-width:100vw}
+.oms-pms-shell body>.oms-header{margin:0!important}
+.oms-pms-shell #app{height:calc(100dvh - var(--oms-header-height) - var(--oms-bottom-height))}
+.oms-pms-shell #calendarPage{min-height:0}
+.oms-pms-shell #toast{bottom:calc(var(--oms-bottom-height) + 12px)}
+@media(min-width:701px){.oms-pms-shell #branchPicker .property-picker-panel{top:calc(56px + var(--oms-header-height));max-height:min(360px,calc(100dvh - 68px - var(--oms-header-height) - var(--oms-bottom-height)))}}
+/* Compact Guest message controls in the requested order. */
+.oms-shell-page .inbox-action-row{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;margin:6px 0;min-width:0}
+.oms-shell-page .inbox-action-row>button,.oms-shell-page .inbox-action-row>a{box-sizing:border-box;flex:none;display:flex;align-items:center;justify-content:center;min-width:0;height:32px;margin:0;padding:5px 7px;border:1px solid #d5e0ee;border-radius:8px;background:#fff;color:#627b93;font-size:11px;line-height:1.2;white-space:nowrap;text-decoration:none}
+.oms-shell-page .inbox-action-row>button[aria-pressed=true]{color:#2464a8;border-color:#9dbfe8;background:#e7f1ff}
+.oms-shell-page .inbox-action-row>.auto-message-entry{width:36px;padding:0}
+.oms-shell-page .inbox-action-row>.auto-message-entry svg{width:36px;height:29px}
+.oms-shell-page .inbox-action-row>.auto-message-entry svg path{fill:transparent;stroke:transparent}
+.oms-shell-page .inbox-action-row>.icon-refresh{width:32px;height:32px;padding:6px;border:0;background:transparent;color:#356d9f}
+.oms-shell-page .inbox-action-row>#refreshInbox{margin-left:auto}
+.oms-shell-page .inbox-action-row>.icon-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.oms-shell-page body[data-guest-inbox] .inbox-meta-row{grid-template-columns:minmax(0,1fr) auto;margin:3px 0 7px}
+@media(max-width:360px){.oms-shell-page .oms-header{padding-inline:12px!important;gap:6px}.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{font-size:23px}.oms-shell-page .oms-header .oms-menu-title{font-size:12px!important}.oms-shell-page .inbox-action-row{gap:3px}.oms-shell-page .inbox-action-row>button{padding-inline:5px;font-size:10px}.oms-shell-page .inbox-action-row>.auto-message-entry{width:32px}.oms-bottom>a,.oms-bottom>button{padding-inline:1px;font-size:9.5px}}
+/* Preserve the extra inset required by old calendar-only Android versions. */
+.calendar-legacy-safe-area.oms-shell-page .oms-content{padding-top:max(40px,env(safe-area-inset-top,0px))!important}
+@media print{.oms-shell-page .oms-bottom,.oms-shell-page .oms-header{display:none!important}.oms-shell-page .oms-content{padding-bottom:0!important}}

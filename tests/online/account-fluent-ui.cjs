@@ -37,7 +37,7 @@ const baseRpc=omgSupabase.rpc;omgSupabase.rpc=async(name,args)=>{if(name==='empl
    assert.equal(await cards.count(),6,'five employees and bot occupy six tiles');
    const boxes=await cards.evaluateAll(xs=>xs.map(e=>e.getBoundingClientRect().toJSON()));
    for(let i=0;i<6;i+=2){assert.equal(boxes[i].y,boxes[i+1].y);assert(boxes[i].right<=boxes[i+1].x);}
-   assert.equal(await page.locator('.property-header').evaluate(e=>e.getBoundingClientRect().height),55);
+   assert.equal(await page.locator('.property-header').evaluate(e=>e.getBoundingClientRect().height),49.5);
    assert.equal(await page.locator('.property-bottom a').count(),4);assert.equal(await page.locator('.property-bottom button').count(),1);
    assert(await page.locator('#adminAccountPanel').isHidden());
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

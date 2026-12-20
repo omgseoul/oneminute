@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const read=f=>fs.readFileSync(f,'utf8');
-(async()=>{const browser=await chromium.launch({headless:true});try{
+(async()=>{const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM_PATH?{executablePath:process.env.OMS_CHROMIUM_PATH}:{})});try{
  const page=await browser.newPage({viewport:{width:360,height:850},isMobile:true,hasTouch:true}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
   window.setInterval=()=>1;
@@ -103,10 +103,10 @@ const read=f=>fs.readFileSync(f,'utf8');
     return [...document.querySelectorAll('.home-stat')].map((card,i)=>{
      const number=card.querySelector('strong'),icon=card.querySelector('svg'),label=card.querySelector('.home-stat-label');
      number.textContent=String(values[i]);
-     return {card:bounds(card),number:textBounds(number),icon:bounds(icon),label:textBounds(label),href:card.getAttribute('href')};
+     return {card:bounds(card),number:textBounds(number),icon:bounds(icon),label:textBounds(label),section:card.dataset.homeSection};
     });
    },values);
-   assert.deepEqual(cards.map(c=>c.href),['mission.html','calendar.html','#homeCleaning','#homeStaffDisplay']);
+   assert.deepEqual(cards.map(c=>c.section),['tasks','schedule','cleaning','staff']);
    for(const c of cards){
     assert(c.card.height<75,'icon summary remains compact with enlarged text');
     assert(c.icon.right<=c.number.left+.5,'icon and count never overlap');

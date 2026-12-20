@@ -249,14 +249,24 @@
     };
   }
 
+  let activeHomeLayout = null;
   async function mount(session) {
     const staff = byId('homeStaffDisplay'), events = byId('homeEventsDisplay'), list = byId('homeEventsList');
     if (!staff || !events || !['owner','staff'].includes(session.sessionKind)) return;
     const isOwner = session.sessionKind === 'owner';
     const pickerHost = byId('homeEventPicker'), parent = byId('homeSections');
     const panels = Object.fromEntries(Object.entries(sectionIds).map(([key,id]) => [key,byId(id)]));
+    let currentOrder = [], layoutRevision = 0, layoutReady = false, savingLayout = false, layoutError = '';
+    const restorePositions = new Map();
+    const notifyLayout = () => dispatchEvent(new Event('omg:home-layout-changed'));
+    const currentSession = () => {
+      const current = window.omgSession?.get?.();
+      return activeHomeLayout === controls && (!window.omgSession?.get ||
+        current?.accessToken === session.accessToken && current?.propertyId === session.propertyId);
+    };
     function applyLayout(data) {
       const order = layoutOrder(data).filter(key => isOwner || key !== 'events');
+      currentOrder = order;
       for (const [key,panel] of Object.entries(panels)) if (panel) panel.hidden = !order.includes(key);
       if (!parent) return;
       const desired = [...order, ...Object.keys(panels).filter(key => !order.includes(key))].map(key => panels[key]).filter(Boolean);
@@ -266,8 +276,49 @@
         const anchor = byId('workingSection');
         for (const panel of desired) parent.insertBefore(panel, anchor);
       }
+      notifyLayout();
     }
     const snapshot = window.OMSHomeSnapshot;
+    const controls = {
+      state: () => ({ready:layoutReady, saving:savingLayout, canEdit:isOwner, sections:[...currentOrder], error:layoutError}),
+      refresh: () => update(),
+      async setVisible(key, visible) {
+        if (!['tasks','schedule','cleaning','staff'].includes(key) || !currentSession()) return;
+        if (!isOwner) throw Error('홈화면 설정은 관리자만 변경할 수 있습니다.');
+        if (savingLayout) return;
+        savingLayout = true; layoutRevision++; layoutError = ''; notifyLayout();
+        try {
+          // Read before writing so a quick toggle preserves the latest order and Feed categories.
+          const latest = await request(session);
+          if (!currentSession()) return;
+          if (!Array.isArray(latest.categories)) throw Error('홈화면 설정을 불러오지 못했습니다. 다시 시도해주세요.');
+          const order = layoutOrder(latest), next = order.filter(section => section !== key);
+          if (visible) {
+            const defaults = Object.keys(sectionIds), index = defaults.indexOf(key);
+            const position = restorePositions.get(key) || {after:defaults.slice(index+1), before:defaults.slice(0,index).reverse()};
+            const after = position.after.find(section => next.includes(section));
+            const before = position.before.find(section => next.includes(section));
+            const at = order.includes(key) ? order.indexOf(key) : after ? next.indexOf(after) : before ? next.indexOf(before)+1 : next.length;
+            next.splice(at, 0, key);
+          } else if (order.includes(key)) {
+            const at = order.indexOf(key);
+            restorePositions.set(key, {after:order.slice(at+1), before:order.slice(0,at).reverse()});
+          }
+          const data = await request(session, {layout_sections:next, categories:latest.categories});
+          if (!currentSession()) return;
+          layoutReady = true; layoutError = '';
+          applyLayout(data);
+          snapshot?.write('homeLayout', {layout_sections:layoutOrder(data)});
+        } catch (error) {
+          if (currentSession()) layoutError = error.message || '저장하지 못했습니다. 다시 시도해주세요.';
+          throw error;
+        } finally {
+          savingLayout = false; layoutRevision++;
+          if (currentSession()) { notifyLayout(); if (queued && !busy) { queued = false; update(); } }
+        }
+      }
+    };
+    activeHomeLayout = controls;
     const savedLayout = snapshot?.read('homeLayout');
     if (savedLayout) applyLayout(savedLayout);
     const selectionKey = 'oms:home-event-branches:' + (session.ownerId || '') + ':' + (session.propertyId || '');
@@ -309,13 +360,15 @@
       paintBadge();
     }
     async function refresh() {
-      if (document.hidden) return;
-      if (busy) { queued = true; return; }
+      if (document.hidden || !currentSession()) return;
+      if (busy || savingLayout) { queued = true; return; }
       busy = true;
+      const revision=selectionRevision, layoutVersion=layoutRevision;
       try {
-        const revision=selectionRevision,requested=selected===null?null:[...selected];
+        const requested=selected===null?null:[...selected];
         const data = await request(session, null, isOwner, isOwner ? requested : null);
-        if(revision!==selectionRevision)return;
+        if(revision!==selectionRevision || layoutVersion!==layoutRevision || !currentSession())return;
+        layoutReady = true; layoutError = '';
         applyLayout(data);
         snapshot?.write('homeLayout', {layout_sections:layoutOrder(data)});
         if (!isOwner) return;
@@ -337,7 +390,10 @@
         list.replaceChildren(...rows);
         if (!rows.length) list.textContent = '최근 활동 기록이 없습니다.';
         list.scrollTop = position;
-      } finally { busy = false; if (queued) { queued = false; update(); } }
+      } catch (error) {
+        if (revision===selectionRevision && layoutVersion===layoutRevision && currentSession()) { layoutError = error.message; notifyLayout(); }
+        throw error;
+      } finally { busy = false; if (queued && !savingLayout && currentSession()) { queued = false; update(); } }
     }
     const update = () => refresh().catch(() => {});
     addEventListener('pageshow', update);
@@ -345,7 +401,11 @@
     setInterval(update, 45000);
     await refresh();
   }
-  window.OMSHomeDisplay = {mount, keepPickerInView, icon};
+  window.OMSHomeDisplay = {mount, keepPickerInView, icon,
+    layoutState: () => activeHomeLayout?.state(),
+    refreshLayout: () => activeHomeLayout?.refresh(),
+    setSectionVisible: (key, visible) => activeHomeLayout?.setVisible(key, visible)
+  };
   for(const [selector,kind] of [['#homeTodayPicker button','tasks'],['#homeSchedulePicker button','schedule'],['#homeEventPicker button','events']]){
     const button=document.querySelector(selector);if(button)button.innerHTML=icon(kind);
   }

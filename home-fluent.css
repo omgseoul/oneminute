@@ -1,8 +1,8 @@
-/* OMS Fluent home: compact operations dashboard, white and navy header. */
+/* OMS Fluent home: compact operations dashboard, light gray and navy header. */
 :root{--home-bottom-height:calc(52px + env(safe-area-inset-bottom))}
 html,body{background:#f1f4f8;scroll-padding-bottom:calc(var(--home-bottom-height) + 8px)}
 #appShell.shell{width:min(100%,620px);padding:0 14px calc(var(--home-bottom-height) + 8px)!important;min-height:100dvh}
-#appShell>.top{position:relative;margin:0 -14px!important;padding:calc(11.5px + env(safe-area-inset-top)) 16px 11.5px;min-height:55px!important;gap:10px;background:#fff;color:#102d4d;box-shadow:inset 0 -1px #bdcddd,0 2px 8px #1b355008}
+#appShell>.top{position:relative;margin:0 -14px!important;padding:calc(11.5px + env(safe-area-inset-top)) 16px 11.5px;min-height:55px!important;gap:10px;background:#e9ecf0;color:#102d4d;box-shadow:inset 0 -1px #bdcddd,0 2px 8px #1b355008}
 .home-brand{position:relative;display:inline-flex;align-items:center;flex:none;font-size:25px;line-height:1;font-weight:900;color:#102d4d;text-decoration:none;margin-right:5px}
 .home-wordmark{display:block;width:auto;height:25px;max-width:none}
 html.oms-shell-page #appShell .home-brand{margin-right:calc(var(--oms-logo-inset) - var(--oms-header-gap))!important}
@@ -11,7 +11,7 @@ html.oms-shell-page #appShell .home-brand{margin-right:calc(var(--oms-logo-inset
 #appShell .top-actions{gap:5px;flex:none}
 #appShell .top .platform-small,#appShell .top .pms-quick,#appShell .top .my-info{color:#315c83;background:#e8f0f8;border-radius:6px;min-height:31px;padding:7px;font-size:10px;box-shadow:none}
 #appShell .top .platform-small{gap:3px;grid-template-columns:15px auto}#appShell .top .platform-small svg{width:15px;height:15px}
-html.oms-shell-page #appShell>.top{margin-bottom:6px!important;background:#fff;color:#102d4d;box-shadow:inset 0 -1px #bdcddd,0 2px 8px #1b355008}
+html.oms-shell-page #appShell>.top{margin-bottom:6px!important;background:#e9ecf0;color:#102d4d;box-shadow:inset 0 -1px #bdcddd,0 2px 8px #1b355008}
 .home-metrics{margin-top:7px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .home-stat{--stat-color:#4b719b;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;padding:5px;background:white;box-shadow:0 1px 4px #1b355013;border-radius:9px;border-top:3px solid #52749a;text-align:center;text-decoration:none;color:var(--stat-color);font-size:11px;line-height:1.4}
 .home-stat[hidden]{display:none}.home-stat:nth-child(2){--stat-color:#6588ac;border-color:#7396b7}.home-stat:nth-child(3){--stat-color:#168b86;border-color:#29978f}.home-stat:nth-child(4){--stat-color:#387cba;border-color:#4c87ba}

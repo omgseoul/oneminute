@@ -16,17 +16,17 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   assert.equal(await page.locator('#homeAccountActions').count(),0,'the old footer is removed');
   assert.equal(await page.locator('#appVersionUpdate').isVisible(),scenario==='new');
   const top=await page.locator('#appShell>.top').boundingBox(),summary=await page.locator('.home-metrics').boundingBox();
-  assert.equal(top.y,0,'The light gray header reaches the top in web and native bridge modes');
+  assert.equal(top.y,0,'The navy header reaches the top in web and native bridge modes');
   assert.equal(await page.locator('.home-heading').count(),0);assert.equal(summary.y-top.y-top.height,13,'Summary follows the shared header with half the previous 26px gap');
   assert(top.height>=40,'Home actions retain their touch area');
   assert.equal(await page.locator('[data-check-app-update]').count(),0);assert.equal(await page.locator('.attendance-progress').count(),0);
   const box=await page.locator('.app-version').boundingBox();assert(box.x>=0&&box.x+box.width<=width);assert.equal(await page.locator('#appVersion').evaluate(e=>getComputedStyle(e).fontSize),'7px');
   assert(box.y>=top.y+top.height&&box.y+box.height<=summary.y,'version fits the existing gap above the metrics');
   assert.equal(await page.locator('.top-actions .logout').getAttribute('onclick'),'logoutWorkApp()');
-  assert.equal(await page.locator('.top-actions .logout svg').count(),1);
+  assert.equal(await page.locator('.top-actions .logout').innerText(),'log\nout');
   assert.equal(await page.locator('.top-actions .logout').getAttribute('aria-label'),'로그아웃');
-  assert.equal(await page.locator('#appShell>.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(225, 229, 234)');
-  assert(await page.locator('.home-wordmark').evaluate(e=>e.complete&&e.naturalWidth>0),'navy/blue OMS wordmark is loaded');
+  assert.equal(await page.locator('#appShell>.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(70, 97, 127)');
+  assert(await page.locator('.home-wordmark').evaluate(e=>e.complete&&e.naturalWidth>0),'white/light-gray OMS wordmark is loaded');
   assert.deepEqual(await page.locator('.app-version').evaluate(e=>[...e.children].map(n=>n.id)),['appVersionUpdate','appVersion']);
   if(scenario==='new'){const update=await page.locator('#appVersionUpdate').boundingBox(),version=await page.locator('#appVersion').boundingBox();assert(update.x+update.width<=version.x,'update button appears left of the version');assert(update.height<=box.height,'update button keeps the existing row height');}
   assert.equal(await page.locator('.top-actions>.logout:last-child').count(),1);

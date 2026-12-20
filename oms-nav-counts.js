@@ -8,7 +8,7 @@
   function paint(kind, value) {
     const count = Number.isInteger(value) && value > 0 ? value : 0;
     for (const el of document.querySelectorAll('[data-nav-count="'+kind+'"]')) {
-      el.textContent = (kind === 'bot' ? 'Bot ' : '') + (count > 99 ? '99+' : count);
+      el.textContent = count > 99 ? '99+' : count;
       el.style.display = count ? 'grid' : 'none';
       el.setAttribute('aria-label',labels[kind]+' '+count+'건 안 읽음');
       el.title = el.getAttribute('aria-label');

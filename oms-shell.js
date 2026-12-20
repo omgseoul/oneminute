@@ -115,7 +115,7 @@
       if (key === config.active) item.setAttribute('aria-current','page');
       let badges = '';
       if (key === 'chat') badges = '<span class="oms-nav-badges" aria-live="polite"><span data-nav-count="guest" class="oms-nav-badge" style="display:none">0</span></span>';
-      if (key === 'staff') badges = '<span class="oms-nav-badges" aria-live="polite" aria-atomic="true"><span data-nav-count="staff" class="oms-nav-badge" style="display:none">0</span><span data-nav-count="bot" class="oms-nav-badge" style="display:none">Bot 0</span></span>';
+      if (key === 'staff') badges = '<span class="oms-nav-badges" aria-live="polite" aria-atomic="true"><span data-nav-count="staff" class="oms-nav-badge" style="display:none">0</span><span data-nav-count="bot" class="oms-nav-badge" style="display:none">0</span></span>';
       item.innerHTML = '<span class="oms-nav-top"><svg viewBox="0 0 24 24" aria-hidden="true">' + paths[key] + '</svg>' + badges + '</span><span class="oms-nav-label">' + label + '</span>';
       nav.append(item);
     }
@@ -129,7 +129,7 @@
       if (countsMounted || !window.omgSession?.get?.()?.sessionId) return;
       countsMounted = true;
       const counters = document.createElement('script');
-      counters.src = 'oms-nav-counts.js?v=20261219-compact-navigation';
+      counters.src = 'oms-nav-counts.js?v=20261220-large-nav-icons';
       document.head.append(counters);
     };
     mountCounts();

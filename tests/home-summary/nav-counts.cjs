@@ -23,7 +23,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   });
   await page.goto('https://nav.test/online.html');
   const badge=k=>page.locator('[data-nav-count="'+k+'"]');
-  await badge('bot').filter({hasText:'Bot 5'}).waitFor();
+  await badge('bot').filter({hasText:'5'}).waitFor();
   assert.equal(await badge('guest').textContent(),'24');assert.equal(await badge('staff').textContent(),'8');
   assert.equal(await page.locator('#menuView a[href="rates.html"],#menuView a[href="revenue.html"]').count(),0);
   const req=await page.evaluate(()=>requests[0]);assert.equal(req.name,'home_message_summary');assert.equal(req.args.p_include_alerts,false);
@@ -31,7 +31,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   await page.evaluate(()=>{for(let i=0;i<5;i++)dispatchEvent(new Event('focus'));});
   assert.equal(await page.evaluate(()=>requests.length),1,'focus bursts coalesce');
   await page.evaluate(async()=>{advance+=2000;nextCounts={guest_unread:120,staff_chat_unread:150,bot_unread:130};await OMSNavCounts.refresh();});
-  assert.equal(await badge('guest').textContent(),'99+');assert.equal(await badge('bot').textContent(),'Bot 99+');
+  assert.equal(await badge('guest').textContent(),'99+');assert.equal(await badge('bot').textContent(),'99+');
   for(const width of [320,360,390,768]){
    await page.setViewportSize({width,height:844});
    // Read one layout frame: ResizeObserver can resize the bar between separate calls.
@@ -53,7 +53,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   assert.equal(await badge('guest').textContent(),'2');assert.equal(await badge('staff').isVisible(),false);assert.equal(await badge('bot').isVisible(),false);
   // Reading messages refreshes the same counters and zero removes the badges.
   await page.evaluate(()=>{nextCounts={guest_unread:0,staff_chat_unread:0,bot_unread:1};dispatchEvent(new Event('omg:messages-changed'));});
-  await badge('bot').filter({hasText:'Bot 1'}).waitFor();assert.equal(await badge('guest').isVisible(),false);
+  await badge('bot').filter({hasText:'1'}).waitFor();assert.equal(await badge('guest').isVisible(),false);
   const icon=await page.locator('[data-nav-key=staff] svg').boundingBox(),blue=await badge('bot').boundingBox();assert(blue.y>=icon.y+icon.height/2,'bot-only badge stays in lower slot');
   await page.evaluate(()=>{session=null;dispatchEvent(new Event('omg:session-changed'));});
   assert.equal(await badge('bot').isVisible(),false,'logout clears counts');

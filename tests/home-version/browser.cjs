@@ -25,7 +25,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{chromium}=require('
   assert.equal(await page.locator('.top-actions .logout').getAttribute('onclick'),'logoutWorkApp()');
   assert.equal(await page.locator('.top-actions .logout').innerText(),'log\nout');
   assert.equal(await page.locator('.top-actions .logout').getAttribute('aria-label'),'로그아웃');
-  assert.equal(await page.locator('#appShell>.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(70, 97, 127)');
+  assert.equal(await page.locator('#appShell>.top').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(48, 77, 112)');
   assert(await page.locator('.home-wordmark').evaluate(e=>e.complete&&e.naturalWidth>0),'white/light-gray OMS wordmark is loaded');
   assert.deepEqual(await page.locator('.app-version').evaluate(e=>[...e.children].map(n=>n.id)),['appVersionUpdate','appVersion']);
   if(scenario==='new'){const update=await page.locator('#appVersionUpdate').boundingBox(),version=await page.locator('#appVersion').boundingBox();assert(update.x+update.width<=version.x,'update button appears left of the version');assert(update.height<=box.height,'update button keeps the existing row height');}

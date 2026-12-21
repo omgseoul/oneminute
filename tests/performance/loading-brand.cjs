@@ -55,8 +55,11 @@ const fixture=(mode,fast)=>`<!doctype html><html class="omg-booting ${mode==='pl
     return fs.existsSync(name)?r.fulfill({path:name}):r.fulfill({status:404,body:''});
    });
    await page.goto('https://oms-home.test/app.html');
+   const firstHeader=await page.locator('.top').boundingBox(),firstNav=await page.locator('.home-bottom').boundingBox();
    await page.evaluate(owner=>{window.omgSession={get:()=>({sessionKind:owner?'owner':'staff'})};},isOwner);
    for(const file of ['page-transition.js','home-recovery.js','oms-shell.js'])await page.addScriptTag({path:file});
+   assert.deepEqual(await page.locator('.top').boundingBox(),firstHeader,'header has its final size before deferred scripts load');
+   assert.deepEqual(await page.locator('.home-bottom').boundingBox(),firstNav,'navigation has its final size on first paint');
    await page.evaluate(()=>OMSHomeRecovery.start());
    const cards=()=>page.locator('#mainMenu .quick-card:visible').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().toJSON()));
    const before=await cards(),header=await page.locator('.top').boundingBox(),nav=await page.locator('.home-bottom').boundingBox();

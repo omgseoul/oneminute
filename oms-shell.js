@@ -130,6 +130,71 @@
     document.body.append(nav);
     reserveBottom(nav);
   }
+  // Keep transient page notices out of document flow. The source nodes stay in
+  // place so existing controllers and hidden-view boundaries remain intact.
+  const statusSelector = '[data-oms-status], #staffError, #reportError';
+  if (document.querySelector(statusSelector) || page === 'messages.html') {
+    const statusHost = document.createElement('div');
+    statusHost.className = 'oms-status-notices';
+    statusHost.setAttribute('aria-label', '상태 안내');
+    statusHost.hidden = true;
+    document.body.append(statusHost);
+    const sources = new Map();
+    const visibleStatus = source => {
+      if (!source.isConnected || source.hidden || source.style.visibility === 'hidden') return false;
+      if (getComputedStyle(source).display === 'none') return false;
+      for (let node = source.parentElement; node; node = node.parentElement) {
+        if (node.hidden || node.getAttribute('aria-hidden') === 'true'
+          || node.matches('dialog:not([open]), details:not([open])')) return false;
+        const style = getComputedStyle(node);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+      }
+      return true;
+    };
+    const updateStatus = () => {
+      for (const source of document.querySelectorAll(statusSelector)) {
+        if (sources.has(source)) continue;
+        const notice = document.createElement('div');
+        notice.className = 'oms-status-notice';
+        const urgent = source.getAttribute('role') === 'alert';
+        notice.setAttribute('role', urgent ? 'alert' : 'status');
+        notice.setAttribute('aria-live', urgent ? 'assertive' : 'polite');
+        notice.setAttribute('aria-atomic', 'true');
+        notice.hidden = true;
+        statusHost.append(notice);
+        sources.set(source, notice);
+      }
+      let count = 0;
+      const displayed = new Set();
+      for (const [source, notice] of sources) {
+        if (!source.isConnected) { notice.remove(); sources.delete(source); continue; }
+        const text = source.textContent.trim();
+        const show = !!text && visibleStatus(source) && !displayed.has(text);
+        if (show) { displayed.add(text); count++; }
+        if (notice.textContent !== text) notice.textContent = text;
+        if (notice.hidden === show) notice.hidden = !show;
+        notice.classList.toggle('is-error', source.classList.contains('error'));
+      }
+      if (statusHost.hidden === !!count) statusHost.hidden = !count;
+    };
+    const statusObserver = new MutationObserver(records => {
+      if (records.every(record => statusHost.contains(record.target))) return;
+      const relevant = records.some(record => {
+        if (record.target === root) return true;
+        if (record.type === 'childList' && [...record.addedNodes].some(node =>
+          node.nodeType === 1 && (node.matches(statusSelector) || node.querySelector(statusSelector)))) return true;
+        return [...sources.keys()].some(source => source.contains(record.target)
+          || (record.target.nodeType === 1 && record.target.contains(source))
+          || (record.type === 'childList' && [...record.removedNodes].some(node => node.contains(source))));
+      });
+      if (relevant) updateStatus();
+    });
+    statusObserver.observe(document.body, {subtree: true, childList: true, characterData: true,
+      attributes: true, attributeFilter: ['hidden', 'class', 'style', 'open', 'aria-hidden']});
+    statusObserver.observe(root, {attributes: true, attributeFilter: ['class']});
+    updateStatus();
+    addEventListener('pageshow', updateStatus);
+  }
   // Home already owns live message polling; other pages use the same scoped counts.
   if (page !== 'app.html') {
     let countsMounted = false;

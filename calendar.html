@@ -7,9 +7,9 @@
   <title>캘린더 · 게하관리</title>
   <script>if(window.OMSCalendarAndroid?.usesNativeSafeArea?.())document.documentElement.classList.add('native-safe-area');</script>
   <link rel="stylesheet" href="page-transition.css?v=20261221-performance">
-  <link rel="stylesheet" href="calendar.css?v=20261219-compact-month">
+  <link rel="stylesheet" href="calendar.css?v=20261221-stable-layout">
   <link rel="stylesheet" href="calendar-companion.css?v=20261129-safe-area">
-  <script src="page-transition.js?v=20260929-chat-taps"></script>
+  <script src="page-transition.js?v=20261221-stable-layout"></script>
 <link rel="stylesheet" href="top-layout.css?v=20261111-compact-alignment">
 <link rel="stylesheet" href="mission-property.css?v=20261020-tasks"><link rel="stylesheet" href="target-picker.css?v=20261109-safe-groups"><script src="target-picker.js?v=20261120-branch-label"></script><link rel="stylesheet" href="oms-shell.css?v=20261221-shared-header"><script defer src="oms-shell.js?v=20261221-performance"></script></head>
 <body>
@@ -26,11 +26,17 @@
     </header>
     <div class="calendar-toolbar">
       <div class="calendar-period">
-        <button id="prevButton" type="button" aria-label="이전 기간">‹</button>
+        <button id="prevButton" type="button" aria-label="이전 기간"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
         <h1 id="rangeTitle" aria-live="polite">캘린더</h1>
-        <button id="nextButton" type="button" aria-label="다음 기간">›</button>
+        <button id="nextButton" type="button" aria-label="다음 기간"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
       </div>
-      <div class="calendar-toolbar-actions"></div>
+      <div class="calendar-toolbar-actions">
+<div id="viewButtons" class="calendar-view-buttons" role="group" aria-label="캘린더 보기">
+        <button type="button" data-view="month" aria-label="월간 보기" title="월간 보기" aria-pressed="true"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/><path d="M7 1v30M13 1v30M19 1v30M25 1v30M1 7h30M1 13h30M1 19h30M1 25h30"/></svg></button>
+        <button type="button" data-view="week" aria-label="주간 보기" title="주간 보기" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/><path d="M1 8.5h30M1 16h30M1 23.5h30"/></svg></button>
+        <button type="button" data-view="day" aria-label="일간 보기" title="일간 보기" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/></svg></button>
+      </div>
+      </div>
     </div>
     <div id="calendarMessage" role="status"></div>
     <section id="calendarBoard" aria-label="일정"></section>
@@ -45,14 +51,6 @@
     </div>
     <div class="calendar-legend"><span><i class="legend-event"></i>일정</span><span><i class="legend-task"></i>To do</span></div>
   </main>
-    <div class="calendar-floating-actions">
-      <div id="viewButtons" class="calendar-view-buttons" role="group" aria-label="캘린더 보기">
-        <button type="button" data-view="month" aria-label="월간 보기" title="월간 보기" aria-pressed="true"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/><path d="M7 1v30M13 1v30M19 1v30M25 1v30M1 7h30M1 13h30M1 19h30M1 25h30"/></svg></button>
-        <button type="button" data-view="week" aria-label="주간 보기" title="주간 보기" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/><path d="M1 8.5h30M1 16h30M1 23.5h30"/></svg></button>
-        <button type="button" data-view="day" aria-label="일간 보기" title="일간 보기" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="30" height="30" rx="1"/></svg></button>
-      </div>
-      <button id="addEvent" class="calendar-add" type="button" aria-label="일정 추가">+</button>
-    </div>
 
   <dialog id="eventDialog" class="calendar-dialog">
     <form id="eventForm">
@@ -76,7 +74,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="rpc-transport.js?v=20261116-egress"></script><script src="oms-load-state.js?v=20261221-performance"></script><script src="supabase-client.js?v=20261221-performance"></script>
-  <script src="work-config.js?v=20261221-performance"></script><script src="property-selector.js?v=20261221-performance"></script><script src="worker-tasks.js?v=20261221-performance"></script><script src="calendar-companion.js?v=20261127-update-link"></script><script src="calendar.js?v=20261221-performance"></script>
+  <script src="work-config.js?v=20261221-performance"></script><script src="property-selector.js?v=20261221-performance"></script><script src="worker-tasks.js?v=20261221-performance"></script><script src="calendar-companion.js?v=20261127-update-link"></script><script src="calendar.js?v=20261221-stable-layout"></script>
 </body>
 </html>
 

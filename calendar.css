@@ -131,23 +131,11 @@ button,input,textarea{font:inherit}.calendar-shell{position:relative;width:min(1
 
 .calendar-top #calendarPropertyPicker{margin-left:auto}.calendar-top .property-picker-button{height:34px;font-size:11px}
 
-/* Unified floating view switcher and add action. */
-.calendar-shell{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
-.calendar-floating-actions{position:fixed;z-index:20;right:max(22px,calc((100vw - 720px)/2 + 24px));bottom:calc(22px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px}
-.calendar-floating-actions .calendar-view-buttons{display:flex;align-items:center;gap:0;margin:0;padding:3px;border:1px solid #d6e1ee;border-radius:18px;background:#fff;box-shadow:0 7px 18px #1831531f}
-.calendar-floating-actions .calendar-view-buttons button{position:relative;display:grid;place-items:center;flex:none;width:49px;min-width:49px;height:48px;padding:0;border:0;border-radius:14px;background:transparent;color:#315f9b;box-shadow:none;cursor:pointer}
-.calendar-floating-actions .calendar-view-buttons button.active{background:var(--soft);color:var(--blue)}
-.calendar-floating-actions .calendar-view-buttons svg{display:block;width:32px;height:32px}
-.calendar-floating-actions .calendar-add{position:relative;display:grid;place-items:center;flex:none;width:50px;min-width:50px;height:50px;padding:0;border:1px solid #d6e1ee;border-radius:16px;background:#fff;color:#315f9b;box-shadow:0 7px 18px #1831531f;cursor:pointer}
-.calendar-floating-actions .calendar-add{right:auto;bottom:auto;border-color:var(--blue);background:var(--blue);color:#fff;box-shadow:0 9px 22px #2467bd44}
-.calendar-floating-actions .calendar-add[hidden]{display:none}
-.calendar-floating-actions .calendar-add::before{width:23px}.calendar-floating-actions .calendar-add::after{height:23px}
-.calendar-floating-actions button:focus-visible{outline:3px solid #8db6eb;outline-offset:3px}
+/* Compact view controls live beside the date. */
 .calendar-toolbar,.calendar-toolbar.week-mode{justify-content:space-between;gap:8px}
 .calendar-toolbar-actions,.calendar-toolbar.week-mode .calendar-toolbar-actions{margin-left:auto;gap:5px;font-size:clamp(15px,3.9vw,19px)}
 .calendar-toolbar .calendar-toolbar-actions > button,.calendar-toolbar.week-mode .calendar-toolbar-actions > button{display:grid;place-items:center;min-width:38px;height:42px;padding:0 4px;font-size:inherit}
 .calendar-toolbar #todayButton,.calendar-toolbar.week-mode #todayButton{min-width:44px;padding:0 6px;font-size:inherit}
-@media(max-width:350px){.calendar-floating-actions{right:14px;gap:7px}.calendar-floating-actions .calendar-view-buttons button{width:45px;min-width:45px;height:46px}.calendar-floating-actions .calendar-view-buttons svg{width:29px;height:29px}.calendar-floating-actions .calendar-add{width:46px;min-width:46px;height:46px;border-radius:14px}}
 
 
 .calendar-companion #companionControls{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
@@ -191,7 +179,7 @@ button,input,textarea{font:inherit}.calendar-shell{position:relative;width:min(1
 .calendar-toolbar-actions:empty{display:none}
 .calendar-companion .calendar-period{gap:4px}
 .calendar-companion .calendar-period>button{width:25px;height:34px;font-size:20px}
-.oms-shell-page body:not(.calendar-companion) main.calendar-shell.oms-content{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--oms-bottom-height) + 84px)!important}
+.oms-shell-page body:not(.calendar-companion) main.calendar-shell.oms-content{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(var(--oms-bottom-height) + 16px)!important}
 .oms-shell-page body:not(.calendar-companion) .calendar-shell>*{flex-shrink:0}
 .oms-shell-page body:not(.calendar-companion) .calendar-top.oms-header{margin-bottom:4px!important}
 .oms-shell-page body:not(.calendar-companion) .calendar-toolbar{margin:0 0 8px;min-height:40px}
@@ -202,3 +190,17 @@ button,input,textarea{font:inherit}.calendar-shell{position:relative;width:min(1
 .oms-shell-page body:not(.calendar-companion) .calendar-day{min-height:44px}
 .oms-shell-page body:not(.calendar-companion) .calendar-legend{margin:12px 4px 0}
 html.oms-shell-page.omg-revealing body>.calendar-floating-actions{animation:none!important}
+
+
+/* Keep all period controls on one center line, including narrow mobile screens. */
+.calendar-toolbar,.calendar-toolbar.week-mode{align-items:center}
+.calendar-period{flex:1;gap:2px;min-width:0}
+.calendar-period h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.calendar-period>button{width:30px;height:36px;line-height:1}
+.calendar-period>button svg{display:block;width:20px;height:20px;flex:none}
+.calendar-toolbar .calendar-view-buttons{display:flex;align-items:center;gap:2px;margin:0;padding:2px;border:1px solid #d6e1ee;border-radius:10px;background:white}
+.calendar-toolbar .calendar-view-buttons button{display:grid;place-items:center;width:30px;min-width:30px;height:32px;padding:0;border:0;border-radius:7px;background:transparent;color:#53749c;box-shadow:none}
+.calendar-toolbar .calendar-view-buttons button.active{background:var(--soft);color:var(--blue)}
+.calendar-toolbar .calendar-view-buttons svg{display:block;width:21px;height:21px}
+.calendar-toolbar button:focus-visible{outline:2px solid #8db6eb;outline-offset:2px}
+@media(max-width:350px){.calendar-period>button{width:24px}.calendar-toolbar .calendar-view-buttons button{width:27px;min-width:27px}.calendar-toolbar .calendar-view-buttons svg{width:19px;height:19px}}

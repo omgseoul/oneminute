@@ -1,6 +1,6 @@
 (function () {
   const root = document.documentElement;
-  let brandTimer = 0;
+  let brandTimer = 0, revealTimer = 0, revealed = false;
 
   function scheduleBrand() {
     clearTimeout(brandTimer);
@@ -13,12 +13,17 @@
 
   function ready() {
     clearTimeout(brandTimer);
+    const shouldReveal = !revealed || root.classList.contains("omg-leaving");
     root.classList.remove("omg-brand", "omg-booting", "omg-leaving");
+    if (!shouldReveal) return;
+    revealed = true;
+    clearTimeout(revealTimer);
     root.classList.add("omg-revealing");
-    setTimeout(function () { root.classList.remove("omg-revealing"); }, 190);
+    revealTimer = setTimeout(function () { root.classList.remove("omg-revealing"); }, 190);
   }
 
   function leave() {
+    clearTimeout(revealTimer);
     root.classList.remove("omg-revealing");
     root.classList.add("omg-leaving");
     scheduleBrand();
@@ -112,4 +117,5 @@
   addEventListener('omg:native-navigation', nativeNavigation);
   document.addEventListener('visibilitychange', function () { if (document.hidden) cancel(); });
 })();
+
 

@@ -266,13 +266,7 @@
 
     document.querySelector('.calendar-toolbar-actions').append(switcher);
     $('companionSettings').hidden=!window.OMSCalendarAndroid;
-    const filterButton=$('companionFilterButton'),filterPanel=$('companionFilterPanel');
-    const showFilter=open=>{filterPanel.hidden=!open;filterButton.setAttribute('aria-expanded',String(open));};
-    const describeFilter=()=>{const label='보기 필터: '+$('companionScope').selectedOptions[0].textContent;filterButton.setAttribute('aria-label',label);filterButton.title=label;};
-    filterButton.onclick=()=>showFilter(filterPanel.hidden);
-    document.addEventListener('click',event=>{if(!$('companionControls').contains(event.target))showFilter(false);});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!filterPanel.hidden){showFilter(false);filterButton.focus();}});
-    $('companionScope').onchange=()=>{describeFilter();refresh();};describeFilter();
+    $('companionScope').onchange=refresh;
     $('companionAddTask').onclick=()=>{if(session&&focusDate)location.href=todoUrl(null,true);};
     if(dayPage){
       document.body.classList.add('calendar-date-page');
@@ -290,6 +284,7 @@
     $('companionSettings').title='알림 설정';
     $('companionSettings').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
     $('calendarPropertyPicker').before($('companionControls'));
+    document.querySelector('.calendar-top').after($('companionEmployeeLabel'));
     $('companionSettings').onclick=()=>window.OMSCalendarCompanion?.settings();
     $('calendarCompanion').onclick=event=>{
       const button=event.target.closest('[data-kind]');if(!button)return;

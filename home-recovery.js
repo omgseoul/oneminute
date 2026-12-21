@@ -26,7 +26,7 @@
   for(const [key,id] of Object.entries(panels)){const node=document.getElementById(id);node.hidden=!order.includes(key);node.style.order=String(order.indexOf(key));}
   timer=setTimeout(()=>fatal(new Error('응답 시간 초과')),16000);
  }
- function ready(){clearTimeout(timer);const menu=document.getElementById('mainMenu');delete menu.dataset.loading;menu.setAttribute('aria-busy','false');menu.inert=false;menu.style.visibility='';menu.style.display='';document.querySelector('.home-metrics').inert=false;ok('로그인');}
+ function ready(){clearTimeout(timer);const menu=document.getElementById('mainMenu');delete menu.dataset.loading;menu.setAttribute('aria-busy','false');menu.inert=false;menu.style.visibility='';menu.style.display='';ok('로그인');}
  function fatal(error){clearTimeout(timer);document.getElementById('mainMenu').setAttribute('aria-busy','false');fail('로그인',error);for(const [id,value] of [['todayOverviewItems','할 일을 불러오지 못했습니다.'],['homeScheduleItems','일정을 불러오지 못했습니다.'],['homeCleaning','청소 정보를 불러오지 못했습니다.'],['workingGrid','근무자 정보를 불러오지 못했습니다.']]){const node=document.getElementById(id);if(node&&/불러오|불러오는/.test(node.textContent)){node.replaceChildren();const span=document.createElement('span');span.className='home-cleaning-note';span.textContent=value;node.append(span);}}document.getElementById('appShell').classList.add('ready');window.omgTransition?.ready();}
  window.OMSHomeRecovery={bounded,fail,ok,start,ready,fatal,menuLayout};
 })();

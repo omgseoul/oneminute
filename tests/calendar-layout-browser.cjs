@@ -7,7 +7,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
    page.on('pageerror',error=>errors.push(error.message));
    await page.route('https://oms.test/**',route=>{
     const name=new URL(route.request().url()).pathname.slice(1);
-    try{let body=fs.readFileSync(name);if(name.endsWith('.html'))body=body.toString().replace(/<script[\s\S]*?<\/script>/g,'');return route.fulfill({body,contentType:name.endsWith('.css')?'text/css':'text/html'});}
+    try{let body=fs.readFileSync(name);if(name.endsWith('.html'))body=body.toString().replace(/<script[\s\S]*?<\/script>/g,'');return route.fulfill({body,contentType:name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':'text/html'});}
     catch{return route.fulfill({status:404,body:''});}
    });
    await page.goto('https://oms.test/calendar.html');
@@ -34,7 +34,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
      const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height};};
      const cells=[...document.querySelectorAll('.calendar-day')];
      return {height:innerHeight,scroll:document.documentElement.scrollHeight,width:innerWidth,scrollWidth:document.documentElement.scrollWidth,
-      header:rect('.oms-header'),toolbar:rect('.calendar-toolbar'),title:rect('#rangeTitle'),prev:rect('#prevButton'),next:rect('#nextButton'),board:rect('#calendarBoard'),actions:rect('.calendar-floating-actions'),footer:rect('.oms-bottom'),
+      header:rect('.oms-header'),toolbar:rect('.calendar-toolbar'),title:rect('#rangeTitle'),prev:rect('#prevButton'),next:rect('#nextButton'),board:rect('#calendarBoard'),actions:rect('#viewButtons'),footer:rect('.oms-bottom'),
       count:cells.length,clipped:cells.some(el=>el.scrollHeight>el.clientHeight+1),legend:rect('.calendar-legend')};
     });
     assert.equal(m.count,expectedCells);
@@ -43,8 +43,10 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
     assert(m.toolbar.top-m.header.bottom>=0&&m.toolbar.top-m.header.bottom<=5,'compact gap below navy header');
     assert(m.prev.right<=m.title.left&&m.title.right<=m.next.left,'arrows flank the month title');
     assert(m.title.left-m.prev.right<=9&&m.next.left-m.title.right<=9,'arrows stay beside the title');
-    assert(m.actions.bottom<=m.footer.top-15,'floating controls clear bottom navigation '+JSON.stringify({actions:m.actions,footer:m.footer}));
-    assert(m.legend.bottom<=m.actions.top-8,'calendar content clears floating controls');
+    assert(m.actions.left>=m.next.right&&m.actions.right<=m.width,'small view controls fit right of date');
+    for(const item of [m.prev,m.next,m.actions])assert(Math.abs((item.top+item.bottom-m.title.top-m.title.bottom)/2)<1,'period controls vertically centered');
+    assert(m.legend.bottom<=m.footer.top-8,'calendar content clears bottom navigation');
+    assert.equal(await page.locator('#addEvent,.calendar-floating-actions').count(),0);
     assert(!m.clipped,'date numbers, two previews and remaining count stay visible');
     assert.equal(await page.locator('#todayButton').count(),0);
    }
@@ -55,11 +57,11 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
    await checkMonth(42);
    await page.locator('#prevButton').click();await page.waitForFunction(()=>document.querySelector('#rangeTitle').textContent==='2026년 12월');
    await checkMonth(35);
-   await page.locator('#addEvent').click();await page.waitForSelector('#eventDialog[open]');await page.keyboard.press('Escape');
+   await page.locator('.calendar-day[data-date="2026-12-20"]').click();await page.waitForSelector('#eventDialog[open]');await page.keyboard.press('Escape');
    await page.locator('[data-view=day]').click();await page.waitForSelector('.calendar-day-view');
    assert.equal(await page.locator('.calendar-day-entry').count(),15);
    await page.locator('.calendar-day-entry').last().scrollIntoViewIfNeeded();
-   assert(await page.locator('.calendar-day-entry').last().evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.calendar-floating-actions').getBoundingClientRect().top),'long daily content remains accessible');
+   assert(await page.locator('.calendar-day-entry').last().evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.oms-bottom').getBoundingClientRect().top),'long daily content remains accessible');
    await page.locator('#nextButton').click();await page.waitForFunction(()=>!!document.querySelector('.calendar-day-view .calendar-empty'));await settle();
    assert(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'empty daily view has no blank scroll');
    await page.locator('[data-view=month]').click();await page.waitForSelector('.calendar-month');await checkMonth(35);
@@ -74,3 +76,4 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=requ
   console.log('PASS compact calendar: 320–800px, five/six weeks, month/year navigation, no blank scroll, safe-area/resize, visible previews and accessible long daily content');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

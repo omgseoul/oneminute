@@ -250,7 +250,6 @@
   $('viewButtons').onclick=event=>{const button=event.target.closest('[data-view]');if(!button||!['month','week','day'].includes(button.dataset.view)||button.dataset.view===view)return;if(companion&&companionDate)focusDate=companionDate;view=button.dataset.view;companionDate=null;saveView();if(view==='week'&&!companion)focusDate=today();companionDate=null;refresh();};
   function move(direction){companionDate=null;if(view==='month')focusDate=new Date(focusDate.getFullYear(),focusDate.getMonth()+direction,Math.min(focusDate.getDate(),28));else focusDate=addDays(focusDate,direction*(view==='week'?7:1));refresh();}
   $('prevButton').onclick=()=>move(-1);$('nextButton').onclick=()=>move(1);
-  $('addEvent').onclick=()=>openEditor(key(companionDate||focusDate));
   $('calendarBoard').onclick=event=>{
     const item=event.target.closest('[data-kind]');
     if(item){if(item.dataset.kind==='task'){location.href=companion?todoUrl({id:item.dataset.id}):'mission.html';return;}const record=events.find(e=>e.id===item.dataset.id);if(record)openEditor(zonedKey(record.start_at),record);return;}
@@ -316,7 +315,7 @@
     isOwner=session.sessionKind==='owner';if(companion)$('companionControls').hidden=!isOwner;timezone=session.timezone||'Asia/Seoul';focusDate=today();restoreView();if(dayPage){view='day';const requested=parseKey(dateParameter);if(key(requested)===dateParameter)focusDate=requested;}
     if(companion){try{const saved=JSON.parse(localStorage.getItem(viewKey()+':visibility'));if(saved&&typeof saved.event==='boolean'&&typeof saved.task==='boolean')visibleKinds=saved;}catch(_){}$('showCalendarEvents').checked=visibleKinds.event;$('showCalendarTasks').checked=visibleKinds.task;}
     $('targetFieldset').hidden=!isOwner;
-    if(isOwner){const own=await window.omgWorkConfig.load(session.accessToken);ownPropertyId=own.property.property_id;const control=await window.omgPropertySelector.mount({accessToken:session.accessToken,permission:'missions',alwaysShow:companion,allLabel:companion?'전체':'All',host:$('calendarPropertyPicker'),onChange:async ids=>{selectedPropertyIds=ids;$('addEvent').hidden=false;await refresh();}});selectedPropertyIds=control.selectedIds();$('addEvent').hidden=false;}
+    if(isOwner){const own=await window.omgWorkConfig.load(session.accessToken);ownPropertyId=own.property.property_id;const control=await window.omgPropertySelector.mount({accessToken:session.accessToken,permission:'missions',alwaysShow:companion,allLabel:companion?'전체':'All',host:$('calendarPropertyPicker'),onChange:async ids=>{selectedPropertyIds=ids;await refresh();}});selectedPropertyIds=control.selectedIds();}
     const restoreScroll=window.OMSPageState?.scroll(window.OMSPageState?.open(session,selectedPropertyIds.slice().sort()),'calendar');render();window.omgTransition.ready();const refreshJob=refresh();restoreScroll?.();await refreshJob;restoreScroll?.();
   })().catch(error=>{$('calendarMessage').textContent=error.message;window.omgTransition.ready();});
 })();

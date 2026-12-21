@@ -246,3 +246,8 @@ html:has(body.bot-open){scrollbar-gutter:auto}
 
 /* Keep every missing field visible; long multi-field reasons may wrap. */
 .bot-failure-reason.has-missing-fields p{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+
+
+/* Reserve the tab row until the server returns the permitted tab set. */
+.hub-tabs{min-height:54px}
+.hub-tabs[aria-busy="true"]{visibility:hidden}

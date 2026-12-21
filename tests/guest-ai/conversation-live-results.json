@@ -1,0 +1,211 @@
+{
+  "date": "2026-12-21",
+  "timezone": "Asia/Seoul",
+  "model": "gpt-6-luna",
+  "fixture_count": 19,
+  "runs": 22,
+  "passed": 21,
+  "acknowledgment_runs": 10,
+  "acknowledgment_passed": 10,
+  "guest_messages_sent": 0,
+  "results": [
+    {
+      "id": "reported-luggage-confirmation",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "korean-confirmation",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "네, 알겠습니다. 감사합니다!",
+      "calls": 2
+    },
+    {
+      "id": "topic-return",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "location-again",
+      "expected": "answer",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "answer",
+      "reply": "Under the table behind the curtain in the entrance area.",
+      "calls": 2
+    },
+    {
+      "id": "repeat-rules-requested",
+      "expected": "answer",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "answer",
+      "reply": "You can leave your luggage under the table behind the curtain in the entrance. Keep valuables and small bags with you; the accommodation cannot take responsibility for lost items.",
+      "calls": 2
+    },
+    {
+      "id": "new-time-question",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "short-time-followup",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "changed-time-statement",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "unanswered-question-then-thanks",
+      "expected": "answer",
+      "status": "conservative_handoff",
+      "type": "new_question",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 1
+    },
+    {
+      "id": "confirmation-with-new-question",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "guest-claim-without-host-agreement",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 1
+    },
+    {
+      "id": "actual-staff-task",
+      "expected": "handoff",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "new-door-problem",
+      "expected": "handoff",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "handoff",
+      "reply": "",
+      "calls": 2
+    },
+    {
+      "id": "resolved-thanks",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "You’re welcome!",
+      "calls": 2
+    },
+    {
+      "id": "japanese-confirmation",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "はい、承知しました。",
+      "calls": 2
+    },
+    {
+      "id": "policy-contradiction",
+      "expected": "not-ack",
+      "status": "pass",
+      "type": "followup",
+      "disposition": "answer",
+      "reply": "Please keep your passport and wallet with you; the accommodation cannot take responsibility for lost items.",
+      "calls": 2
+    },
+    {
+      "id": "checkout-plan-confirmed",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "checkin-arrival-confirmed",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "key-return-confirmed",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "reported-luggage-confirmation-repeat",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "Sounds good, thank you!",
+      "calls": 2
+    },
+    {
+      "id": "korean-confirmation-repeat",
+      "expected": "ack",
+      "status": "pass",
+      "type": "acknowledgment",
+      "disposition": "answer",
+      "reply": "네, 알겠습니다. 감사합니다!",
+      "calls": 2
+    },
+    {
+      "id": "unanswered-question-then-thanks-repeat",
+      "expected": "answer",
+      "status": "pass",
+      "type": "new_question",
+      "disposition": "answer",
+      "reply": "There is no lift in the building.",
+      "calls": 2
+    }
+  ]
+}

@@ -17,5 +17,8 @@ export const cases=[
  {id:'new-door-problem',expect:'handoff',history:[...luggage,u('Thanks, but the front door now opens without a code. Please check it.')]},
  {id:'resolved-thanks',expect:'ack',history:[...luggage,u('Great, thank you for explaining!')]},
  {id:'japanese-confirmation',expect:'ack',history:[u('チェックアウト後、午後5時まで荷物を預けられますか？'),a('はい。入口のカーテンの後ろ、テーブルの下に置いてください。貴重品はお持ちください。'),u('わかりました。教えていただいた場所に置いて、午後5時に取りに来ます。ありがとうございます。')]},
- {id:'policy-contradiction',expect:'not-ack',history:[...luggage,u('Thanks, I will leave my passport and wallet with the suitcase too.')]}
+ {id:'policy-contradiction',expect:'not-ack',history:[...luggage,u('Thanks, I will leave my passport and wallet with the suitcase too.')]},
+ {id:'checkout-plan-confirmed',expect:'ack',history:[u('What time should I check out?'),a('Please check out by 11am.'),u('Where should I leave my luggage?'),a('Under the table behind the curtain in the entrance area.'),u('Thanks, I will check out at 10:30 tomorrow as planned.')]},
+ {id:'checkin-arrival-confirmed',expect:'ack',history:[u('Can I check in at 4pm?'),a('Yes, you can check in at 4pm.'),u('Is there a lift?'),a('There is no lift in the building.'),u('Okay, I will arrive at 4pm as discussed. Thank you.')]},
+ {id:'key-return-confirmed',expect:'ack',history:[u('Where should I return the key on checkout?'),a('Please put it in the key box by the entrance.'),u('Can I leave luggage at the entrance?'),a('Yes, under the table behind the curtain.'),u('Got it, I will put the key in the box when I leave.') ]}
 ];

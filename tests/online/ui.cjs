@@ -48,7 +48,16 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  w.location.hash='today';await tick();assert(w.document.querySelector('#bookingStatusFilters input[type=checkbox]'));assert(w.document.querySelector('#refreshBookings svg'));w.document.querySelector('#bookingStatusButton').click();assert(!w.document.querySelector('#bookingStatusPanel').hidden);w.document.querySelector('#bookingStatusDone').click();assert(w.document.querySelector('#bookingStatusPanel').hidden);
  w.location.hash='logs';await tick();assert.equal(w.document.querySelectorAll('#logList details.compact-log').length,2);const log=w.document.querySelector('#logList details.compact-log');assert.equal(log.open,false);assert(log.querySelector('.log-summary-top'));assert(log.querySelector('.log-summary-bottom'));log.open=true;assert(log.querySelector('.log-expanded .log-text'));log.open=false;
  w.location.hash='settings';await tick();assert.equal(w.document.querySelectorAll('#propertyName input[type=checkbox]').length,0);assert.equal(w.document.querySelectorAll('#propertyName input[type=radio]').length,2);assert(w.document.querySelector('#propertyBedsSettingsLink').href.includes('owner-settings.html'));
- const home=fs.readFileSync('app.html','utf8');assert(home.indexOf('id="onlineManagement"')<home.indexOf('id="workingPropertyPicker"'));assert(home.includes('id="guestMessageMenu"'));assert(home.includes('onlineManagement").hidden=false'));
+ const home=fs.readFileSync('app.html','utf8');assert(home.indexOf('id="onlineManagement"')<home.indexOf('id="workingPropertyPicker"'));assert(home.includes('id="guestMessageMenu"'));const homeWindow=new JSDOM(home.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://omgworks24.com/app.html',runScripts:'outside-only'}).window;
+ homeWindow.eval(fs.readFileSync('home-recovery.js','utf8'));
+ for(const isOwner of [true,false]){
+  homeWindow.OMSHomeRecovery.menuLayout(isOwner);homeWindow.OMSHomeRecovery.ready();
+  const link=homeWindow.document.getElementById('onlineManagement');
+  assert.equal(link.hidden,false,'online management is available after either role initializes');
+  assert.equal(link.style.display,'flex');assert.equal(link.getAttribute('href'),'online.html');
+  assert.equal(homeWindow.document.getElementById('mainMenu').inert,false);
+ }
+ homeWindow.close();
 
  // A fresh document restores the saved period without fetching the removed menu badge.
  const w2=new JSDOM(fs.readFileSync('online.html','utf8').replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://omgworks24.com/online.html',runScripts:'outside-only'}).window;
@@ -57,3 +66,4 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
  for(const file of ['property-selector.js','select-picker.js','online.js'])w2.eval(fs.readFileSync(file,'utf8'));await tick();assert(w2.document.querySelector('#periodButton').textContent.includes('7일'));assert(!reloadCalls.some(x=>x.action==='unread'),'removed menu does not fetch or expose its old unread count');assert.equal(w2.document.querySelector('#unreadBadge'),null);w2.close();
  dom.window.close();console.log('online UI: settings, secret input, owner menu placement, XSS escaping, approval-only sending passed');
 })().catch(e=>{console.error(e);process.exit(1)});
+

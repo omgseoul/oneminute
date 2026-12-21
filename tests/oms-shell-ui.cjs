@@ -73,6 +73,18 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
  assert.equal(await page.locator('#holidayDate').inputValue(),'2026-12-20');
  assert.equal(await page.locator('#holidayTargetButton').textContent(),'본인');
  assert.deepEqual(errors,[]);console.log('PASS staff attendance: compact header action opens existing holiday form');
+ for(const route of ['calendar.html?app=calendar','mission.html?app=calendar-todo','mission.html?app=todo']){
+  await page.goto('https://shell.test/'+route);
+  assert.equal(await page.locator('.oms-bottom').count(),0,route+' never creates a footer, including during loading');
+  assert.equal(await page.locator('.oms-brand').getAttribute('href'),'calendar.html?app=calendar',route+' stays inside the calendar app');
+  await page.evaluate(()=>{document.documentElement.classList.remove('omg-booting');document.querySelector('[data-oms-status]').textContent='불러오는 중…';});
+  await page.locator('.oms-status-notices:not([hidden])').waitFor();
+  assert.equal(await page.locator('.oms-status-notices').evaluate(el=>getComputedStyle(el).bottom),'8px','standalone notices do not reserve missing navigation space');
+ }
+ await page.addInitScript(()=>{window.OMSCalendarAndroid={usesNativeSafeArea:()=>true};});
+ await page.goto('https://shell.test/task-manager.html');
+ assert.equal(await page.locator('.oms-bottom').count(),0,'native calendar bridge keeps linked To do management independent without URL flags');
+ console.log('PASS standalone Calendar: no footer during boot, independent navigation, To do routes and bottom notices');
  await page.goto('https://shell.test/guest-chat.html?p=guest-property');assert.equal(await page.locator('.oms-header,.oms-bottom').count(),0,'guest-facing QR chat keeps guest navigation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
 

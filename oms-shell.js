@@ -32,7 +32,12 @@
   };
   const config = pages[page];
   if (!config) return;
+  const appMode = new URLSearchParams(location.search).get('app');
+  const calendarApp = !!window.OMSCalendarAndroid
+    || (page === 'calendar.html' && appMode === 'calendar')
+    || (page === 'mission.html' && ['calendar-todo','todo'].includes(appMode));
   const root = document.documentElement;
+  root.classList.toggle('oms-calendar-app', calendarApp);
   root.classList.add('oms-shell-page');
   root.dataset.omsPage = page.replace('.html', '');
   const content = config.chat ? document.querySelector('.chat-page') : document.querySelector('main');
@@ -52,8 +57,8 @@
       header.after(back);
     }
     const brand = document.createElement('a');
-    brand.className = 'oms-brand'; brand.href = 'app.html'; brand.textContent = 'OMS';
-    brand.setAttribute('aria-label', 'OMS 홈');
+    brand.className = 'oms-brand'; brand.href = calendarApp ? 'calendar.html?app=calendar' : 'app.html'; brand.textContent = 'OMS';
+    brand.setAttribute('aria-label', calendarApp ? '캘린더 홈' : 'OMS 홈');
     header.prepend(brand);
   }
   if (header) {
@@ -71,8 +76,8 @@
     title.classList.add('oms-menu-title');
     brand.after(title);
   }
-  // Calendar companion tools retain their own row below the shared header.
-  if (page === 'calendar.html') {
+  // The standalone Calendar app keeps its filters and settings inside the header.
+  if (page === 'calendar.html' && !calendarApp) {
     const tools = document.createElement('div'); tools.className = 'oms-subtools';
     for (const selector of ['#companionControls','#calendarUpdate','#companionSettings']) {
       const control = content.querySelector(selector); if (control) tools.append(control);
@@ -107,7 +112,7 @@
   };
   if (config.existing) reserveBottom(document.querySelector('.home-bottom,.property-bottom'));
 
-  if (!config.existing) {
+  if (!config.existing && !calendarApp) {
     const paths = {
       home: '<path d="m3 10 9-7 9 7v10H3Z M9 20v-7h6v7"/>',
       calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h3M14 14h3M7 18h3"/>',
@@ -196,7 +201,7 @@
     addEventListener('pageshow', updateStatus);
   }
   // Home already owns live message polling; other pages use the same scoped counts.
-  if (page !== 'app.html') {
+  if (page !== 'app.html' && !calendarApp) {
     let countsMounted = false;
     const mountCounts = () => {
       if (countsMounted || !window.omgSession?.get?.()?.sessionId) return;

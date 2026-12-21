@@ -41,7 +41,7 @@ const density=await page.evaluate(()=>{
 });
 assert(density.compact.length>=2);
 for(let i=0;i<density.compact.length;i++){const a=density.compact[i],b=density.original[i];assert(Math.abs(a.height-b.height*.8)<.1,'staff and bot rows are 20% shorter');assert.equal(a.avatar,b.avatar);assert.equal(a.title,b.title);assert.equal(a.preview,b.preview);}
-assert.deepEqual(await page.locator('#announcementButton').evaluate(e=>{const s=getComputedStyle(e);return[e.getBoundingClientRect().height,s.backgroundColor,s.color];}),[32,'rgba(255, 255, 255, 0.13)','rgb(255, 255, 255)']);
+assert.deepEqual(await page.locator('#announcementButton').evaluate(e=>{const s=getComputedStyle(e);return[e.getBoundingClientRect().height,s.backgroundColor,s.color];}),[32,'rgba(255, 255, 255, 0.16)','rgb(255, 255, 255)']);
 // Active tab, unread badge and vertical overflow must not change navigation geometry.
 async function stableTabs(count){
  for(const width of [320,390,760]){

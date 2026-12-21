@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  try{
   for(const width of [320,360,412,800]){
    const page=await browser.newPage({viewport:{width,height:840}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('https://oms.test/**',r=>{const url=new URL(r.request().url()),name=url.pathname.slice(1);try{let body=fs.readFileSync(name);if(name.endsWith('.html'))body=body.toString().replace(/<script[\s\S]*?<\/script>/g,'');return r.fulfill({body,contentType:name.endsWith('.css')?'text/css':'text/html'});}catch{return r.fulfill({status:404,body:''});}});
+   await page.route('https://oms.test/**',r=>{const url=new URL(r.request().url()),name=url.pathname.slice(1);try{let body=fs.readFileSync(name);if(name.endsWith('.html'))body=body.toString().replace(/<script[\s\S]*?<\/script>/g,'');return r.fulfill({body,contentType:name.endsWith('.css')?'text/css':name.endsWith('.svg')?'image/svg+xml':'text/html'});}catch{return r.fulfill({status:404,body:''});}});
    await page.goto('https://oms.test/calendar.html?app=calendar');
    const fixture=()=>{
     Date.now=()=>Date.parse('2026-11-25T01:00:00Z');
@@ -24,11 +24,19 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    await page.waitForSelector('.calendar-month');
    const top=await page.locator('.calendar-top').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>({top:x.getBoundingClientRect().top,bottom:x.getBoundingClientRect().bottom,right:x.getBoundingClientRect().right})));
    assert(top.every(r=>Math.abs(r.top-top[0].top)<9),`same header row ${width}: ${JSON.stringify(top)}`);
-   assert.deepEqual(await page.locator('.calendar-top').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>x.id||'title')),['title','title','calendarPropertyPicker']);
-   const controls=await page.locator('#companionScope,#companionSettings').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height};}));
-   assert(controls.every(r=>r.height===36&&Math.abs(r.top-controls[0].top)<1),'equal companion tools heights/alignment '+JSON.stringify(controls));
-   assert.equal(await page.locator('#calendarPropertyPicker .property-picker-button').evaluate(el=>el.getBoundingClientRect().height),32);
-   assert(await page.locator('#companionScope').evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.oms-header').getBoundingClientRect().bottom),'companion controls follow the header');
+   assert.equal(await page.locator('.oms-bottom,.oms-subtools').count(),0,'standalone calendar never creates OMS navigation or an extra controls row');
+   assert.equal(await page.locator('script[src*=oms-nav-counts]').count(),0,'standalone calendar does not poll OMS menu counts');
+   assert.equal(await page.locator('.oms-brand').getAttribute('href'),'calendar.html?app=calendar');
+   const controls=await page.locator('#companionFilterButton,#companionSettings,#calendarPropertyPicker .property-picker-button').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect(),bar=document.querySelector('.oms-header').getBoundingClientRect();return {top:r.top,height:r.height,inside:r.top>=bar.top&&r.bottom<=bar.bottom};}));
+   assert(controls.every(r=>r.inside&&r.height===32&&Math.abs(r.top-controls[0].top)<1),'filter, settings and property buttons align in navy header '+JSON.stringify(controls));
+   const beforeFilter=await page.locator('.calendar-toolbar').boundingBox();
+   await page.locator('#companionFilterButton').click();assert(await page.locator('#companionScope').isVisible());
+   assert.deepEqual(await page.locator('.calendar-toolbar').boundingBox(),beforeFilter,'opening filters does not push dates');
+   const filterBox=await page.locator('#companionFilterPanel').boundingBox();assert(filterBox.x>=0&&filterBox.x+filterBox.width<=width,'filter stays inside screen');
+   await page.keyboard.press('Escape');assert(await page.locator('#companionFilterPanel').isHidden());
+   await page.locator('#calendarUpdate').evaluate(el=>el.hidden=false);
+   assert(await page.locator('.calendar-top').evaluate(el=>[...el.children].filter(x=>!x.hidden).every(x=>x.getBoundingClientRect().right<=innerWidth)),'available update also fits header');
+   await page.locator('#calendarUpdate').evaluate(el=>el.hidden=true);
    assert.equal(await page.locator('#companionTasks .companion-task-icon').first().textContent(),'');
    assert(top.every(r=>r.right<=width),`header fits ${width}`);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow');
@@ -50,11 +58,11 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    await page.screenshot({path:`/tmp/calendar-week-${width}.png`,fullPage:true});
    await page.locator('#nextButton').click();await page.waitForFunction(()=>document.querySelector('.companion-week-date')?.dataset.date==='2026-11-29');
    await page.locator('#prevButton').click();await page.waitForFunction(()=>document.querySelector('.companion-week-date')?.dataset.date==='2026-11-22');
-   await page.locator('#companionScope').selectOption('all');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===3);await page.locator('#companionScope').selectOption('mine');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===2);
+   await page.locator('#companionFilterButton').click();await page.locator('#companionScope').selectOption('all');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===3);await page.locator('#companionScope').selectOption('mine');await page.waitForFunction(()=>document.querySelectorAll('#companionTasks [data-kind=task]').length===2);await page.keyboard.press('Escape');
    await page.locator('[data-view=day]').click();await page.waitForSelector('.calendar-day-view');
    await page.locator('#companionSettings').click();assert(await page.evaluate(()=>settingsOpened));
    assert((await page.locator('#companionTodoLink').getAttribute('href')).includes('app=calendar-todo'));
-   await page.locator('#companionTasks [data-id=task-a]').click();await page.waitForURL('**/mission.html?**task=task-a');assert(page.url().includes('scope=mine'));
+   await page.locator('#companionTasks [data-id=task-a]').click();await page.waitForURL('**/mission.html?**task=task-a');assert(page.url().includes('scope=mine'));await page.addScriptTag({path:'oms-shell.js'});assert.equal(await page.locator('.oms-bottom').count(),0,'companion To do also has no OMS footer');
    await page.goto('https://oms.test/calendar.html?app=calendar&date=2026-11-25');
    await page.evaluate(fixture);
    await page.addScriptTag({path:'property-selector.js'});await page.addScriptTag({path:'calendar.js'});await page.addScriptTag({path:'oms-shell.js'});
@@ -70,3 +78,4 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   console.log('PASS companion 320–800px header, icons, selected-day cards, display toggles, 7-day timeline, overnight events, 24h scroll, navigation, settings and direct To do links');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

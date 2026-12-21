@@ -204,3 +204,10 @@ html.oms-shell-page.omg-revealing body>.calendar-floating-actions{animation:none
 .calendar-toolbar .calendar-view-buttons svg{display:block;width:21px;height:21px}
 .calendar-toolbar button:focus-visible{outline:2px solid #8db6eb;outline-offset:2px}
 @media(max-width:350px){.calendar-period>button{width:24px}.calendar-toolbar .calendar-view-buttons button{width:27px;min-width:27px}.calendar-toolbar .calendar-view-buttons svg{width:19px;height:19px}}
+
+/* Display filters double as the calendar color legend. */
+.calendar-visibility{align-items:center;gap:14px}
+.calendar-visibility label{display:inline-flex;align-items:center;gap:5px;min-height:28px;cursor:pointer;white-space:nowrap}
+.calendar-visibility input{appearance:auto;width:14px;height:14px;margin:0;accent-color:var(--blue)}
+.calendar-visibility i{display:inline-block;flex:none;width:9px;height:9px;border-radius:3px}
+.calendar-visibility input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}

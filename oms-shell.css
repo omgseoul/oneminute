@@ -124,3 +124,9 @@ html.oms-shell-page .oms-nav .oms-nav-task-count{background:#e2effb;color:#456e9
 html.oms-shell-page .oms-nav a:focus-visible{outline:2px solid #527594;outline-offset:-2px}
 @media(max-width:360px){html.oms-shell-page .oms-nav{padding-inline:5px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(76px,1fr)}html.oms-shell-page .oms-nav>a{padding-inline:1px;font-size:9px}html.oms-shell-page .oms-nav .oms-nav-top{gap:1px}html.oms-shell-page .oms-nav .oms-nav-badge{padding-inline:3px;font-size:8px}}
 
+
+/* Calendar and its To do views are an independent app, with no OMS footer. */
+.oms-shell-page.oms-calendar-app{--oms-bottom-height:env(safe-area-inset-bottom,0px)}
+.oms-shell-page.oms-calendar-app.native-safe-area{--oms-bottom-height:0px}
+.oms-shell-page.oms-calendar-app .oms-bottom{display:none!important}
+.oms-shell-page.oms-calendar-app .calendar-companion main.calendar-shell.oms-content{padding-bottom:calc(22px + var(--oms-bottom-height))!important}

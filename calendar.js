@@ -55,7 +55,7 @@
       ...dueTasks
     ].sort((a,b)=>Number(!!b.late)-Number(!!a.late)||a.sort-b.sort);
   }
-  function boardItems(date){return itemsFor(date).filter(item=>!companion||visibleKinds[item.kind]);}
+  function boardItems(date){return itemsFor(date).filter(item=>visibleKinds[item.kind]);}
   function todoUrl(item=null,create=false){
     const params=new URLSearchParams({app:'calendar-todo'});
     if(isOwner&&$('companionScope').value==='mine')params.set('scope','mine');
@@ -129,7 +129,7 @@
     if(companion){renderCompanionWeek();return;}
     const first=focusDate,now=today(),cards=[];
     for(let i=0;i<7;i++){
-      const date=addDays(first,i),items=itemsFor(date),isToday=sameDay(date,now);
+      const date=addDays(first,i),items=boardItems(date),isToday=sameDay(date,now);
       const heading=`<h2>${isToday?'<span class="calendar-today-label">Today</span>':''}<span>${date.getMonth()+1}월 ${date.getDate()}일 ${dayNames[date.getDay()]}요일</span></h2>`;
       cards.push(`<div class="calendar-week-card${isToday?' today':''}" data-date="${key(date)}">${heading}${items.length?`<div class="calendar-week-items">${items.map(weekItemMarkup).join('')}</div>`:'<span class="calendar-empty">일정 없음 · 눌러서 추가</span>'}</div>`);
     }
@@ -266,7 +266,13 @@
 
     document.querySelector('.calendar-toolbar-actions').append(switcher);
     $('companionSettings').hidden=!window.OMSCalendarAndroid;
-    $('companionScope').onchange=refresh;
+    const filterButton=$('companionFilterButton'),filterPanel=$('companionFilterPanel');
+    const showFilter=open=>{filterPanel.hidden=!open;filterButton.setAttribute('aria-expanded',String(open));};
+    const describeFilter=()=>{const label='보기 필터: '+$('companionScope').selectedOptions[0].textContent;filterButton.setAttribute('aria-label',label);filterButton.title=label;};
+    filterButton.onclick=()=>showFilter(filterPanel.hidden);
+    document.addEventListener('click',event=>{if(!$('companionControls').contains(event.target))showFilter(false);});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!filterPanel.hidden){showFilter(false);filterButton.focus();}});
+    $('companionScope').onchange=()=>{describeFilter();refresh();};describeFilter();
     $('companionAddTask').onclick=()=>{if(session&&focusDate)location.href=todoUrl(null,true);};
     if(dayPage){
       document.body.classList.add('calendar-date-page');
@@ -284,9 +290,6 @@
     $('companionSettings').title='알림 설정';
     $('companionSettings').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m9 3 1-1h4l1 3 3 1 3 3-1 3 1 3-3 3-3 1-1 3h-4l-1-3-3-1-3-3 1-3-1-3 3-3 3-1Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
     $('calendarPropertyPicker').before($('companionControls'));
-    document.querySelector('.calendar-top').after($('companionEmployeeLabel'));
-    $('companionVisibility').hidden=false;
-    for(const [id,kind] of [['showCalendarEvents','event'],['showCalendarTasks','task']])$(id).onchange=()=>{visibleKinds[kind]=$(id).checked;try{localStorage.setItem(viewKey()+':visibility',JSON.stringify(visibleKinds));}catch(_){}render();};
     $('companionSettings').onclick=()=>window.OMSCalendarCompanion?.settings();
     $('calendarCompanion').onclick=event=>{
       const button=event.target.closest('[data-kind]');if(!button)return;
@@ -294,6 +297,7 @@
       const record=events.find(item=>item.id===button.dataset.id);if(record)openEditor(zonedKey(record.start_at),record);
     };
   }
+  for(const [id,kind] of [['showCalendarEvents','event'],['showCalendarTasks','task']])$(id).onchange=()=>{visibleKinds[kind]=$(id).checked;if(session){try{localStorage.setItem(viewKey()+':visibility',JSON.stringify(visibleKinds));}catch(_){}}if(focusDate)render();};
   $('closeDialog').onclick=closeEditor;
   $('eventDialog').onclick=event=>{if(event.target===$('eventDialog'))closeEditor();};
   $('allDay').onchange=()=>{$('timeFields').hidden=$('allDay').checked;$('startTime').required=$('endTime').required=!$('allDay').checked;};
@@ -313,7 +317,7 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)refresh();});
   (async()=>{session=await window.omgSession.require({allowCompleted:true});if(!session)return;
     isOwner=session.sessionKind==='owner';if(companion)$('companionControls').hidden=!isOwner;timezone=session.timezone||'Asia/Seoul';focusDate=today();restoreView();if(dayPage){view='day';const requested=parseKey(dateParameter);if(key(requested)===dateParameter)focusDate=requested;}
-    if(companion){try{const saved=JSON.parse(localStorage.getItem(viewKey()+':visibility'));if(saved&&typeof saved.event==='boolean'&&typeof saved.task==='boolean')visibleKinds=saved;}catch(_){}$('showCalendarEvents').checked=visibleKinds.event;$('showCalendarTasks').checked=visibleKinds.task;}
+    try{const saved=JSON.parse(localStorage.getItem(viewKey()+':visibility'));if(saved&&typeof saved.event==='boolean'&&typeof saved.task==='boolean')visibleKinds=saved;}catch(_){}$('showCalendarEvents').checked=visibleKinds.event;$('showCalendarTasks').checked=visibleKinds.task;
     $('targetFieldset').hidden=!isOwner;
     if(isOwner){const own=await window.omgWorkConfig.load(session.accessToken);ownPropertyId=own.property.property_id;const control=await window.omgPropertySelector.mount({accessToken:session.accessToken,permission:'missions',alwaysShow:companion,allLabel:companion?'전체':'All',host:$('calendarPropertyPicker'),onChange:async ids=>{selectedPropertyIds=ids;await refresh();}});selectedPropertyIds=control.selectedIds();}
     const restoreScroll=window.OMSPageState?.scroll(window.OMSPageState?.open(session,selectedPropertyIds.slice().sort()),'calendar');render();window.omgTransition.ready();const refreshJob=refresh();restoreScroll?.();await refreshJob;restoreScroll?.();

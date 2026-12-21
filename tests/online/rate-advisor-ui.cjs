@@ -88,7 +88,8 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();
     await page.locator('[data-advisor-floor="1"]').fill('90000');assert.equal(await page.locator('#advisorResults').isVisible(),false);assert.equal(await page.locator('#applyAdvisor').isVisible(),false);
     await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();await page.locator('#advisorSelectAll').uncheck();assert.equal(await page.locator('#applyAdvisor').isDisabled(),true);
-    await page.locator('#advisorSelectAll').check();await page.clock.setFixedTime(new Date('2026-12-11T03:11:00Z'));await page.locator('#applyAdvisor').click();assert.equal(calls.filter(x=>x.action==='rates_apply').length,1);assert.match(await page.locator('#rateStatus').innerText(),/만료/);
+    await page.locator('#advisorSelectAll').check();await page.clock.setFixedTime(new Date('2026-12-11T03:11:00Z'));await page.locator('#applyAdvisor').click();assert.equal(calls.filter(x=>x.action==='rates_apply').length,1);await page.locator('.oms-status-notice:visible').filter({hasText:/만료/}).waitFor();assert.match(await page.locator('.oms-status-notices').innerText(),/만료/);
     assert.deepEqual(errors,[]);console.log('AI pricing UI: compact settings, request-only proposal, per-item approval, protected reasons, no extra provider calls, expiry and mobile layouts passed');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

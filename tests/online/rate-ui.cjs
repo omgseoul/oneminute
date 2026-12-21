@@ -144,7 +144,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.locator('[data-tab=calendar]').click();await page.locator('#room').selectOption('2');await page.locator('[data-tab=occupancy]').click();
     failNextGet=true;await clickLoad('#nextRange');
     assert.equal(await page.locator('#rangeLabel').innerText(),'2027년 1월');assert.equal(await page.locator('#to').inputValue(),'2027-01-31');
-    assert.match(await page.locator('#rateStatus').innerText(),/다시 조회/);
+    await page.locator('.oms-status-notice:visible').filter({hasText:/다시 조회/}).waitFor();assert.match(await page.locator('.oms-status-notices').innerText(),/다시 조회/);
     const beforeAuto=calls.length;
     holdRefresh=true;const refreshStarted=new Promise(resolve=>markRefreshStarted=resolve);await page.locator('#nextRange').click();
     await page.waitForFunction(()=>document.querySelector('#rangeLabel').textContent.includes('2027년 2월')&&document.querySelector('#chart svg'));
@@ -175,10 +175,10 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.match(await page.locator('#chartReadout').innerText(),/4\/6/);assert(!/NaN|Infinity/.test(await page.locator('#chart').innerHTML()));
     const beforeInvalid=calls.length;
     await page.locator('#to').fill('2027-04-05');await clickLoad('#query');assert.equal(calls.length,beforeInvalid);
-    assert.match(await page.locator('#rateStatus').innerText(),/올바른 날짜/);
+    await page.locator('.oms-status-notice:visible').filter({hasText:/올바른 날짜/}).waitFor();assert.match(await page.locator('.oms-status-notices').innerText(),/올바른 날짜/);
     await page.locator('#compare').selectOption('year');assert.match(await page.locator('#chartReadout').innerText(),/4\/6/); // Editing dates does not relabel loaded data.
     empty=true;failRefresh=true;await custom('2027-05-01','2027-05-31');assert.match(await page.locator('.chart-peak').innerText(),/아직 없습니다/);
-    assert.equal(await page.locator('#coverage').innerText(),'0/31일 자료 확인');assert.match(await page.locator('#rateStatus').innerText(),/요청 한도/);assert.equal(await page.locator('#from').inputValue(),'2027-05-01');empty=false;
+    assert.equal(await page.locator('#coverage').innerText(),'0/31일 자료 확인');await page.locator('.oms-status-notice:visible').filter({hasText:/요청 한도/}).waitFor();assert.match(await page.locator('.oms-status-notices').innerText(),/요청 한도/);assert.equal(await page.locator('#from').inputValue(),'2027-05-01');empty=false;
     assert(calls.every(c=>['rates_get','rates_refresh'].includes(c.action)),'period navigation only reads data');
     assert.equal(calls.filter(c=>c.action==='rates_refresh').length,2,'only the missing future ranges is fetched automatically');
 
@@ -224,7 +224,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     failHistory=true;await custom('2026-11-01','2026-12-10');assert.equal(await page.locator('#loadHistory').isVisible(),true);
     assert.match(await page.locator('#historyNote').textContent(),/미조회 4일/);
     const beforeFill=calls.length;failHistory=true;await clickLoad('#loadHistory');
-    assert.match(await page.locator('#rateStatus').innerText(),/대기 중/);assert.equal(historyMissing.size,4);
+    await page.locator('.oms-status-notice:visible').filter({hasText:/대기 중/}).waitFor();assert.match(await page.locator('.oms-status-notices').innerText(),/대기 중/);assert.equal(historyMissing.size,4);
     assert.equal(calls.slice(beforeFill).filter(c=>c.action==='sync_revenue').length,1,'deferred request stops the import, no retry loop');
     const beforeRetry=calls.length;await clickLoad('#loadHistory');
     assert.equal(historyMissing.size,0);assert.equal(await page.locator('#loadHistory').isVisible(),false);

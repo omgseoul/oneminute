@@ -37,6 +37,9 @@ const pages=['calendar','mission','messages','attendance','owner-settings','staf
  await page.locator('#reportError').evaluate(e=>e.firstChild.nodeValue='다시 시도해주세요.');await settle();assert.equal(await host.innerText(),'다시 시도해주세요.');
  await page.locator('#fixturePane').evaluate(e=>e.hidden=true);await settle();assert(await host.isHidden(),'switching away hides old tab feedback');
  await page.locator('#fixturePane').evaluate(e=>e.hidden=false);await settle();await page.locator('#fixturePane').evaluate(e=>e.remove());await settle();assert(await host.isHidden(),'removed sources cannot leave stale feedback');
+ await page.goto('https://notice.test/mission.html');await page.addScriptTag({path:'oms-shell.js'});
+ await page.evaluate(()=>{document.documentElement.classList.remove('omg-booting');document.querySelector('#message').textContent='데이터를 불러오는 중입니다.';document.querySelector('#editorOverlay').hidden=false;document.querySelector('#saveMission').addEventListener('click',event=>{event.preventDefault();window.fixtureSaved=true;});});await settle();
+ await page.locator('#saveMission').click({timeout:3000});assert(await page.evaluate(()=>window.fixtureSaved),'background loading notice cannot block dialog save');
  await page.goto('https://notice.test/calendar.html');await page.addScriptTag({path:'oms-shell.js'});
  await page.evaluate(()=>{document.documentElement.classList.remove('omg-booting');document.querySelector('#eventDialog').showModal();document.querySelector('#eventFormMessage').textContent='제목을 입력해주세요.';});await settle();
  assert(await page.locator('#eventFormMessage').isVisible(),'dialog validation remains in its own form');assert(await page.locator('.oms-status-notices').isHidden());

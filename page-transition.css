@@ -1,6 +1,6 @@
 html.omg-booting,
 html.omg-leaving {
-  background: #f4f7fc;
+  background: #fff;
 }
 
 html.omg-booting body > *:not(script),
@@ -14,49 +14,96 @@ html.omg-leaving::before {
   position: fixed;
   inset: 0;
   z-index: 2147483646;
-  background: #f4f7fc;
+  background: #fff;
 }
 
-html.omg-brand::after {
-  content: "";
+/* Fixed artwork never inserts a row or moves the page as loading finishes. */
+.oms-loading-brand {
+  display: none;
   position: fixed;
-  top: 50%;
-  left: 50%;
+  inset: 0;
   z-index: 2147483647;
-  width: 260px;
-  height: 88px;
-  transform: translate(-50%, -54%);
-  background: url("oms-transition-logo.svg?v=20261008") center / contain no-repeat;
-  animation: omg-brand-in .18s ease-out both, omg-brand-breathe 1.25s ease-in-out .18s infinite alternate;
+  pointer-events: none;
+}
+
+html.omg-brand .oms-loading-brand { display: block; }
+html.omg-brand .oms-loading-brand,
+html.omg-brand .oms-loading-brand * { visibility: visible !important; }
+
+.oms-loading-logo {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  display: block;
+  width: min(76vw, 280px);
+  height: auto;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+.oms-loading-status {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  width: 200px;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.oms-loading-dots {
+  display: flex;
+  justify-content: center;
+  gap: 11px;
+  height: 9px;
+}
+
+.oms-loading-dots span {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #304d70;
+  animation: oms-loading-dot 1.2s ease-in-out infinite;
+}
+.oms-loading-dots span:nth-child(2) { animation-delay: .16s; }
+.oms-loading-dots span:nth-child(3) { animation-delay: .32s; }
+
+.oms-loading-label {
+  margin: 16px 0 0;
+  color: #7c8794;
+  font: 600 15px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Segoe UI", sans-serif;
+  letter-spacing: 0;
 }
 
 html.omg-revealing body > *:not(script) {
   animation: omg-page-in .16s ease-out both;
 }
 
-@keyframes omg-brand-in {
-  from { opacity: 0; transform: translate(-50%, -51%); }
-  to { opacity: 1; transform: translate(-50%, -54%); }
-}
-
-@keyframes omg-brand-breathe {
-  from { opacity: .78; }
-  to { opacity: 1; }
+@keyframes oms-loading-dot {
+  0%, 80%, 100% { opacity: .3; }
+  40% { opacity: 1; }
 }
 
 @keyframes omg-page-in {
-  from { opacity: 0; transform: translateY(3px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.omg-brand::after,
+  .oms-loading-dots span,
   html.omg-revealing body > *:not(script) { animation: none; }
+}
+
+@media (max-height: 480px) {
+  .oms-loading-logo { top: 36%; width: min(48vw, 200px); }
+  .oms-loading-status { top: 70%; }
+  .oms-loading-label { margin-top: 10px; }
 }
 
 
 /* Keep navigation usable while each authenticated data region initializes. */
-html.oms-shell-page.omg-booting::before { top: var(--oms-boot-header-bottom, var(--oms-header-height, 66px)); bottom: var(--oms-bottom-height, 76px); }
+html.oms-shell-page.omg-booting::before,
+html.oms-shell-page.omg-booting .oms-loading-brand { top: var(--oms-boot-header-bottom, var(--oms-header-height, 66px)); bottom: var(--oms-bottom-height, 76px); }
 html.oms-shell-page.omg-booting .oms-header,
 html.oms-shell-page.omg-booting .oms-header *,
 html.oms-shell-page.omg-booting .oms-nav,

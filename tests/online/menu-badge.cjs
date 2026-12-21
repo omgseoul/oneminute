@@ -12,7 +12,7 @@ const html=fs.readFileSync('app.html','utf8'),start=html.indexOf('function rende
  w.eval(fs.readFileSync('home-guest-count.js','utf8'));
  w.eval('let messageSummaryVersion=0,lastUnreadCount,lastReportCount,homeMessageRevision=null,lastReportIds=null;'+html.slice(start,end));
  const refresh=()=>w.loadMessageSummary('fixture',false,()=>true,session);
- await refresh();assert.equal(w.badge,47);assert.deepEqual(w.parts,[31,16]);assert.equal(w.document.querySelector('#messageCounter').textContent,'11');assert.equal(w.document.querySelector('#botMessageCounter').textContent,'Bot 5');assert.equal(w.document.querySelector('#guestMessageCounter').textContent,'31');assert.equal(query.period.days,7);
+ await refresh();assert.equal(w.badge,47);assert.deepEqual(w.parts,[31,16]);assert.equal(w.document.querySelector('#messageCounter').textContent,'11');assert.equal(w.document.querySelector('#botMessageCounter').textContent,'5');assert.equal(w.document.querySelector('#guestMessageCounter').textContent,'31');assert.equal(query.period.days,7);
  guest=0;await refresh();assert.deepEqual(w.parts,[0,16]);assert.equal(w.badge,16,'zero filtered guests must never fall back to 830 unfiltered guests');
  owner=false;guest=3;await refresh();assert.equal(w.badge,15,'staff total has no owner report count');
  w.localStorage.setItem('oms-online-inbox-filters:owner',JSON.stringify({version:1,qrVersion:1,statuses:['qr'],properties:['branch'],direction:'guest',stayTypes:['staying'],unreadOnly:true}));
@@ -22,3 +22,4 @@ const html=fs.readFileSync('app.html','utf8'),start=html.indexOf('function rende
  fail=false;staff=0;bot=0;reports=0;guest=0;await refresh();assert.equal(w.badge,0,'all read clears badge');assert.deepEqual(w.parts,[0,0]);delete w.OMGNative.setMessageCounts;w.OMGNative.setMessageBadge=(token,count)=>{w.badge=count;};guest=5;staff=6;await refresh();assert.equal(w.badge,11,'Older APK retains total bridge fallback');w.close();
  console.log('PASS native badge equals guest + human + bot menu counters, excludes historical/double counts, preserves filters and complete snapshots');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

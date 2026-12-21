@@ -36,8 +36,8 @@
     const width = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
     const bounds = active.getBoundingClientRect(), margin = 8, gap = 5;
     if (bounds.bottom <= top || bounds.top >= top + height) { close(); return; }
-    const menuWidth = Math.max(0, Math.min(230, width - margin * 2));
-    panel.style.width = menuWidth + 'px';
+    panel.style.maxWidth = Math.max(0, width - margin * 2) + 'px';
+    const menuWidth = panel.getBoundingClientRect().width;
     const below = top + height - bounds.bottom - margin - gap;
     const above = bounds.top - top - margin - gap;
     const upward = below < panel.scrollHeight && above > below;

@@ -1,20 +1,20 @@
 /* All signed-in menus share the home's compact navy bar and five shortcuts. */
 .oms-shell-page{--oms-bottom-height:calc(52px + env(safe-area-inset-bottom,0px));--oms-header-height:calc(49.5px + env(safe-area-inset-top,0px));--oms-page-width:760px;--oms-logo-inset:19.2px;--oms-header-gap:8px;scroll-padding-bottom:calc(var(--oms-bottom-height) + 12px)}
 .oms-shell-page .oms-content{padding-top:0!important;padding-bottom:calc(var(--oms-content-bottom,16px) + var(--oms-bottom-height))!important}
-.oms-shell-page .oms-header,.oms-shell-page #appShell>.top{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:var(--oms-header-gap)!important;height:var(--oms-header-height);min-height:var(--oms-header-height)!important;padding:calc(8.75px + env(safe-area-inset-top,0px)) 16px 8.75px var(--oms-logo-inset)!important;margin-top:0!important;margin-bottom:12px!important;background:linear-gradient(115deg,#3d5678,#506a89);color:#fff;box-shadow:0 2px 8px #1b355016}
+.oms-shell-page .oms-header,.oms-shell-page #appShell>.top{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:var(--oms-header-gap)!important;height:var(--oms-header-height);min-height:var(--oms-header-height)!important;padding:calc(8.75px + env(safe-area-inset-top,0px)) 16px 8.75px var(--oms-logo-inset)!important;margin-top:0!important;margin-bottom:12px!important;background:#304d70;color:#fff;box-shadow:0 2px 8px #1b355016}
 .oms-content>.oms-header{margin-inline:calc((100% - min(100vw,var(--oms-page-width))) / 2)}
-.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{display:inline-flex;align-items:center;flex:none;margin:0 5px 0 0;padding:0;min-height:0!important;color:white;font-size:25px;font-weight:900;line-height:1;letter-spacing:-1px;-webkit-text-stroke:.25px currentColor;text-decoration:none;transform:scaleX(1.08);transform-origin:left center}
-/* Use Guest message's bold face everywhere, including the existing home logo.
-   Reserve the extra width of the stretched wordmark when balancing its gaps. */
-.oms-shell-page .oms-brand,.oms-shell-page .property-brand,.oms-shell-page .home-brand{font-family:Arial,"Noto Sans KR",sans-serif;font-weight:900;font-synthesis:none;margin-right:calc(var(--oms-logo-inset) - var(--oms-header-gap) + .18em)!important}
+.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{display:inline-flex;align-items:center;flex:none;margin:0 5px 0 0;padding:0;min-height:0!important;color:white;font-size:25px;font-weight:900;line-height:1;letter-spacing:-1px;-webkit-text-stroke:.25px currentColor;text-decoration:none;transform:none}
+/* The shared wordmark keeps the same size and balanced spacing as the home logo. */
+.oms-shell-page .oms-brand,.oms-shell-page .property-brand,.oms-shell-page .home-brand{font-family:Arial,"Noto Sans KR",sans-serif;font-weight:900;font-synthesis:none;margin-right:calc(var(--oms-logo-inset) - var(--oms-header-gap))!important}
 .oms-shell-page .home-brand>span{font:inherit}
+.oms-shell-page .oms-header .oms-wordmark{display:block;width:auto;height:25px;max-width:none}
 .oms-shell-page .oms-header .oms-menu-title{flex:1;min-width:0;margin:0!important;padding:0;font-size:14px!important;font-weight:650;line-height:1.3;letter-spacing:-.3px;color:white!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oms-shell-page .oms-header>.oms-menu-title~*{flex-shrink:0;margin-block:0}
 .oms-shell-page .oms-header .property-picker{margin:0}
-.oms-shell-page .oms-header .property-picker-button,.oms-shell-page .oms-header>select{box-sizing:border-box;height:32px!important;min-height:32px!important;max-width:min(160px,28vw)!important;padding:0 8px!important;border:0;border-radius:6px;background:#ffffff21!important;color:#fff!important;font-size:11px!important;line-height:1.2;box-shadow:none}
+.oms-shell-page .oms-header .property-picker-button,.oms-shell-page .oms-header>select{box-sizing:border-box;height:32px!important;min-height:32px!important;max-width:min(160px,28vw)!important;padding:0 8px!important;border:0;border-radius:6px;background:#ffffff29!important;color:#fff!important;font-size:11px!important;line-height:1.2;box-shadow:none}
 .oms-shell-page .oms-header .property-picker-button:after{color:inherit}
 .oms-shell-page .oms-header .property-picker-button>span{color:inherit!important;letter-spacing:normal}
-.oms-shell-page .oms-header #propertyName .property-picker-button{height:32px!important;min-height:32px!important;background:#ffffff21!important;color:#fff!important;border:0}
+.oms-shell-page .oms-header #propertyName .property-picker-button{height:32px!important;min-height:32px!important;background:#ffffff29!important;color:#fff!important;border:0}
 .oms-shell-page .oms-header .property-picker-panel{color:#243746;left:auto;right:0;max-width:calc(100vw - 28px)}
 .oms-shell-page .oms-context-back{display:inline-flex;align-items:center;min-height:30px;margin:0 0 8px;font-size:12px}
 .oms-shell-page .oms-context-back[href="app.html"]{display:none!important}
@@ -65,7 +65,7 @@ html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revea
 .oms-shell-page .oms-floating-actions>[hidden]{display:none!important}
 .oms-shell-page .oms-floating-actions>:focus-visible{outline:2px solid #fff;outline-offset:-4px}
 .oms-shell-page[data-oms-page=mission] .oms-content,.oms-shell-page[data-oms-page=task-manager] .oms-content{padding-bottom:calc(var(--oms-bottom-height) + 82px)!important}
-.oms-shell-page .oms-header #announcementButton,.oms-shell-page .oms-header #openPayroll{height:32px;min-height:32px;padding:0 9px;border:0;border-radius:6px;background:#ffffff21;color:#fff;font-size:11px;font-weight:700}
+.oms-shell-page .oms-header #announcementButton,.oms-shell-page .oms-header #openPayroll{height:32px;min-height:32px;padding:0 9px;border:0;border-radius:6px;background:#ffffff29;color:#fff;font-size:11px;font-weight:700}
 .oms-shell-page .oms-header #requestHoliday{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;gap:0;width:28px;min-width:28px;height:28px;min-height:28px;padding:3px 2px;border:1px solid #ffffff20;border-radius:5px;background:#ffffff12;color:#eef3f9;font-family:inherit;font-size:9px;font-weight:600;line-height:1.05;cursor:pointer}
 .oms-shell-page .oms-header #requestHoliday[hidden]{display:none}
 .oms-shell-page .oms-header #requestHoliday:focus-visible{outline:2px solid #bed5ee;outline-offset:2px}
@@ -94,7 +94,7 @@ html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revea
 .oms-shell-page .inbox-action-row>#refreshInbox{margin-left:auto}
 .oms-shell-page .inbox-action-row>.icon-refresh svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .oms-shell-page body[data-guest-inbox] .inbox-meta-row{grid-template-columns:minmax(0,1fr) auto;margin:3px 0 7px}
-@media(max-width:360px){.oms-shell-page{--oms-logo-inset:14.4px;--oms-header-gap:6px}.oms-shell-page[data-oms-page=app]{--oms-logo-inset:19.2px;--oms-header-gap:8px}.oms-shell-page .oms-header{padding-inline:var(--oms-logo-inset) 12px!important;gap:var(--oms-header-gap)!important}.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{font-size:23px}.oms-shell-page .oms-header .oms-menu-title{font-size:12px!important}.oms-shell-page .inbox-action-row{gap:2px;margin-inline:-4px}.oms-shell-page .inbox-action-row>button{padding-inline:3px;font-size:10px}.oms-shell-page .inbox-action-row>.auto-message-entry{width:32px}.oms-bottom>a,.oms-bottom>button{padding-inline:1px;font-size:9.5px}}
+@media(max-width:360px){.oms-shell-page{--oms-logo-inset:14.4px;--oms-header-gap:6px}.oms-shell-page[data-oms-page=app]{--oms-logo-inset:19.2px;--oms-header-gap:8px}.oms-shell-page .oms-header{padding-inline:var(--oms-logo-inset) 12px!important;gap:var(--oms-header-gap)!important}.oms-shell-page .oms-header .oms-brand,.oms-shell-page .oms-header .property-brand{font-size:23px}.oms-shell-page .oms-header .oms-wordmark{height:23px}.oms-shell-page .oms-header .oms-menu-title{font-size:12px!important}.oms-shell-page .inbox-action-row{gap:2px;margin-inline:-4px}.oms-shell-page .inbox-action-row>button{padding-inline:3px;font-size:10px}.oms-shell-page .inbox-action-row>.auto-message-entry{width:32px}.oms-bottom>a,.oms-bottom>button{padding-inline:1px;font-size:9.5px}}
 /* Preserve the extra inset required by old calendar-only Android versions. */
 .calendar-legacy-safe-area.oms-shell-page .oms-content{padding-top:max(40px,env(safe-area-inset-top,0px))!important}
 @media print{.oms-shell-page .oms-bottom,.oms-shell-page .oms-header{display:none!important}.oms-shell-page .oms-content{padding-bottom:0!important}}

@@ -25,11 +25,13 @@ async function loadBranches(config){
  if(!selected.length)selected=[branches.find(p=>p.own).id];
  const control=window.omgPropertySelector.mountStatic({
   host:$('branchPicker'),properties:list,alwaysShow:true,
-  onChange(ids){
+  async onChange(ids){
    disarm();hideMenu();
    selected=[...selected.filter(id=>ids.includes(id)),...ids.filter(id=>!selected.includes(id))];
    write(settingsKey+'-branches',selected);
-   showOrder();$('viewport').scrollTop=0;render();
+   const version=++branchVersion;showOrder();$('viewport').scrollTop=0;
+   $('syncState').hidden=false;$('syncState').textContent='선택한 지점 불러오는 중…';$('viewport').inert=true;
+   await fetchSpaces();if(version!==branchVersion)return;const previous=bookings;const known=new Set(previous.map(b=>b.branch));loadBookings();bookings=bookings.filter(b=>!known.has(b.branch)).concat(previous);render();$('viewport').inert=false;$('syncState').hidden=!unavailable.size;
   }
  });
  control.setSelectedIds(selected,false);
@@ -52,6 +54,8 @@ async function loadBranches(config){
  showOrder();
 }
 // Each managing property has a separate sandbox for each branch.
+const spaceLoads=new Map(), loadedSpaces=new Set();
+let branchVersion=0;
 const spaces=new Map(), unavailable=new Set(), writes=new Map(), assignmentReady=new Set();
 const catalogFor=id=>spaces.get(id)?.catalog;
 const layout=id=>catalogFor(id)?.map(t=>[t.name,t.rooms.map(r=>r.label)])||groups;
@@ -66,15 +70,16 @@ async function trial(id,extra={}){
  if(error||!data?.ok)throw Error(data?.code==='conflict'?'다른 기기에서 수정했습니다. 새로고침 후 다시 시도해 주세요.':'서버 연결 또는 지점 권한을 확인해 주세요.');
  return data;
 }
-async function fetchSpaces(){
- await Promise.all(branches.map(async p=>{
+async function fetchSpaces(ids=selected){
+ await Promise.all(branches.filter(p=>ids.includes(p.id)).map(async p=>{
   // Local preview fixtures use non-UUID branch identifiers.
-  if(!/^[0-9a-f-]{36}$/i.test(p.id))return;
-  try{
+  if(!/^[0-9a-f-]{36}$/i.test(p.id)||loadedSpaces.has(p.id))return;
+  if(spaceLoads.has(p.id))return spaceLoads.get(p.id);
+  const job=(async()=>{try{
    const {workspace,format}=await trial(p.id);
    if(format===2)assignmentReady.add(p.id);
-   if(workspace)spaces.set(p.id,workspace);
-  }catch{unavailable.add(p.id)}
+   if(workspace){spaces.set(p.id,workspace);if(bookings)bookings=bookings.filter(b=>b.branch!==p.id).concat(savedStays(p.id));}loadedSpaces.add(p.id);unavailable.delete(p.id);
+  }catch{unavailable.add(p.id)}finally{spaceLoads.delete(p.id)}})();spaceLoads.set(p.id,job);return job;
  }));
 }
 function savedStays(id){
@@ -161,7 +166,7 @@ function setupRooms(){
   picker.innerHTML=branches.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
   openSite(selected[0]);dialog.showModal();
  };
- picker.onchange=()=>{if(discard())openSite(picker.value);else picker.value=site};
+ picker.onchange=async()=>{if(!discard()){picker.value=site;return;}const id=picker.value;dialog.inert=true;try{await fetchSpaces([id]);openSite(id);}finally{dialog.inert=false;}};
  $('exitRooms').onclick=()=>{if(discard())dialog.close()};
  dialog.oncancel=e=>{if(dialog.inert||!discard())e.preventDefault()};
  $('addType').onclick=()=>{editor.push(newType());drawEditor();$('catalog').lastElementChild.querySelector('input').focus()};
@@ -232,7 +237,7 @@ function saveDemo(){
 function loadBookings(reset=false){
  bookings=branches.flatMap((p,i)=>{
   if(spaces.has(p.id))return savedStays(p.id);
-  if(unavailable.has(p.id))return [];
+  if(unavailable.has(p.id)||/^[0-9a-f-]{36}$/i.test(p.id)&&!loadedSpaces.has(p.id))return [];
   const sample=sampleBookings(today-i*DAY).map(b=>({...b,branch:p.id,id:p.own?b.id:'site-'+p.id+'-'+b.id}));
   const saved=reset?null:read(branchKey(p));
   if(saved?.day!==iso(today)||!Array.isArray(saved.rows))return sample;
@@ -764,5 +769,6 @@ function bind(){
   showChat();
  };
 }
-async function init(){try{session=await window.omgSession.require({allowCompleted:true});if(!session)return;if(session.sessionKind!=='owner'){location.replace('app.html');return}const config=await window.omgWorkConfig.load(session.accessToken);if(!config.can_manage){location.replace('app.html');return}settingsKey=`oms-pms-sim-v1:${session.ownerId||'owner'}:${session.propertyId||config.property?.property_id||'property'}`;today=todayStamp(session.timezone);start=today;dataKey=settingsKey+':data';await loadBranches(config);await fetchSpaces();setupRooms();settings=sanitizeSettings(read(settingsKey)||{});loadBookings();const savedSidebar=read(settingsKey+'-sidebar');if(!mobile()&&typeof savedSidebar==='boolean')folded=savedSidebar;$('accessState').hidden=true;$('app').hidden=false;bind();sidebar(folded)}catch(e){$('accessState').textContent='관리자 권한을 확인하지 못했습니다. ';const a=document.createElement('a');a.href='app.html';a.textContent='OMS 홈으로';$('accessState').append(a)}}
+async function init(){try{window.omgWorkConfig.preload?.(window.omgSession.get?.()?.accessToken);session=await window.omgSession.require({allowCompleted:true});if(!session)return;if(session.sessionKind!=='owner'){location.replace('app.html');return}const config=await window.omgWorkConfig.load(session.accessToken);if(!config.can_manage){location.replace('app.html');return}settingsKey=`oms-pms-sim-v1:${session.ownerId||'owner'}:${session.propertyId||config.property?.property_id||'property'}`;today=todayStamp(session.timezone);start=today;dataKey=settingsKey+':data';await loadBranches(config);await fetchSpaces();setupRooms();settings=sanitizeSettings(read(settingsKey)||{});loadBookings();const savedSidebar=read(settingsKey+'-sidebar');if(!mobile()&&typeof savedSidebar==='boolean')folded=savedSidebar;$('accessState').hidden=true;$('app').hidden=false;bind();sidebar(folded)}catch(e){$('accessState').textContent='관리자 권한을 확인하지 못했습니다. ';const a=document.createElement('a');a.href='app.html';a.textContent='OMS 홈으로';$('accessState').append(a)}}
 init();
+

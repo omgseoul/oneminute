@@ -96,6 +96,7 @@
   for (const actions of content.querySelectorAll('.oms-floating-actions')) document.body.append(actions);
 
   const reserveBottom = nav => {
+    nav.classList.add('oms-boot-nav');
     const reserve = () => {
       const height = nav.getBoundingClientRect().height;
       if (height > 0) root.style.setProperty('--oms-bottom-height', height + 'px');
@@ -136,13 +137,16 @@
       if (countsMounted || !window.omgSession?.get?.()?.sessionId) return;
       countsMounted = true;
       const counters = document.createElement('script');
-      counters.src = 'oms-nav-counts.js?v=20261220-large-nav-icons';
+      counters.src = 'oms-nav-counts.js?v=20261221-performance';
       document.head.append(counters);
     };
     mountCounts();
     addEventListener('omg:session-changed', mountCounts);
   }
+  const visibleHeader=header||document.querySelector('#appShell>.top');
+  if(visibleHeader){visibleHeader.classList.add('oms-boot-header');const size=()=>root.style.setProperty('--oms-boot-header-bottom',visibleHeader.getBoundingClientRect().bottom+'px');size();if(window.ResizeObserver)new ResizeObserver(size).observe(visibleHeader);}
   if (config.pms && window.ResizeObserver) {
     new ResizeObserver(() => root.style.setProperty('--oms-header-height', header.getBoundingClientRect().height + 'px')).observe(header);
   }
 })();
+

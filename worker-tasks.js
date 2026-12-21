@@ -23,7 +23,7 @@
     return due<=week.toISOString().slice(0,10)?'this_week':'anytime';
   }
   async function load(session,{isOwner=session.sessionKind==='owner',propertyIds,includePrivate=false}={}){
-    const rpc=async(name,args)=>{const {data,error}=await window.omgSupabase.rpc(name,{p_access_token:session.accessToken,...args});if(error||!data?.ok)throw new Error(data?.message||error?.message||'할 일을 불러오지 못했습니다.');return data;};
+    const rpc=async(name,args)=>{const {data,error}=await (window.OMSReads?.rpc||window.omgSupabase.rpc.bind(window.omgSupabase))(name,{p_access_token:session.accessToken,...args});if(error||!data?.ok)throw new Error(data?.message||error?.message||'할 일을 불러오지 못했습니다.');return data;};
     if(!isOwner)return rpc('list_missions');
     const explicitSelection=Array.isArray(propertyIds)&&propertyIds.length>0;
     if(propertyIds===undefined){
@@ -60,3 +60,4 @@
   window.OMSMissionTasks={scope,audience,filter,complete,pending,dateKey,section,load,privateAction,propertyTag};
   window.OMSWorkerTasks={events(items,employeeId){return items.filter(item=>(item.target_employee_ids||[]).includes(employeeId)||item.can_edit&&!item.holiday_request_id);},pending(items,employeeId){return pending(items,employeeId).filter(item=>!item.completed_at);}};
 })();
+

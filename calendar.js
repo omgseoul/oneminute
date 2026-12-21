@@ -162,12 +162,21 @@
   async function refresh(){
     const sequence=++refreshSequence;
     const [start,end]=range();$('calendarMessage').textContent='';
-    try{let result=await rpc('list',{range_start:dayStart(start),range_end:dayStart(end)});
-      if(isOwner&&selectedPropertyIds.length){const {data,error}=await window.omgSupabase.rpc('list_shared_calendar_board',{p_access_token:session.accessToken,p_property_ids:selectedPropertyIds,p_from:dayStart(start),p_to:dayStart(end)});if(error||!data?.ok)throw new Error(data?.message||error?.message||'캘린더를 불러오지 못했습니다.');result={...result,events:data.events,tasks:data.tasks};}
-      const missionData=await OMSMissionTasks.load(session,{isOwner,propertyIds:isOwner?selectedPropertyIds:undefined});
+    const store=window.OMSPageState?.open(session,selectedPropertyIds.slice().sort());
+    const cacheKey=JSON.stringify(['calendar',view,dayStart(start),dayStart(end),companion&&$('companionScope').value,companion&&$('companionEmployee').value]);
+    const cached=store?.read(cacheKey);
+    if(cached){events=cached.events;tasks=cached.tasks;employees=cached.employees;render();$('calendarMessage').textContent='이전 내역 · 최신 정보 확인 중…';}
+    try{
+      const shared=async()=>{const {data,error}=await window.omgSupabase.rpc('list_shared_calendar_board',{p_access_token:session.accessToken,p_property_ids:selectedPropertyIds,p_from:dayStart(start),p_to:dayStart(end)});if(error||!data?.ok)throw Error(data?.message||error?.message||'캘린더를 불러오지 못했습니다.');return data;};
+      const [board,missionData,privateItems,directory]=await Promise.all([
+        isOwner&&selectedPropertyIds.length?shared():rpc('list',{range_start:dayStart(start),range_end:dayStart(end)}),
+        OMSMissionTasks.load(session,{isOwner,propertyIds:isOwner?selectedPropertyIds:undefined}),
+        isOwner?OMSMissionTasks.privateAction(session,'list'):null,
+        companion&&isOwner&&$('companionScope').value==='all'?OMSTargetPicker.load(session):null
+      ]);
+      let result={...board,employees:missionData.employees||board.employees||[]};
       result.tasks=OMSMissionTasks.pending(missionData.missions||[],isOwner?'':session.employeeId);
       if(isOwner){
-        const privateItems=await OMSMissionTasks.privateAction(session,'list');
         const visible=privateItems.items.filter(i=>!selectedPropertyIds.length||selectedPropertyIds.includes(i.property_id));
         result.events=[...(result.events||[]),...visible.filter(i=>i.kind==='event')];
         result.tasks=[...result.tasks,...OMSMissionTasks.pending(visible.filter(i=>i.kind==='task'))];
@@ -182,7 +191,6 @@
         const picker=$('companionEmployee'),selected=picker.value,all=$('companionScope').value==='all';
         $('companionEmployeeLabel').hidden=!all;
         if(all){
-          const directory=await OMSTargetPicker.load(session);
           if(sequence!==refreshSequence)return;
           picker.replaceChildren(new Option('전체',''),...directory.people.filter(person=>!selectedPropertyIds.length||selectedPropertyIds.includes(person.property_id)).map(person=>new Option(person.name,person.employee_id)));
           if([...picker.options].some(option=>option.value===selected))picker.value=selected;
@@ -193,7 +201,7 @@
         }
       }
       if(companion)window.OMSCalendarCompanion?.session(session);
-      events=result.events||[];tasks=result.tasks||[];employees=result.employees||[];renderTargets();render();
+      events=result.events||[];tasks=result.tasks||[];employees=result.employees||[];store?.write(cacheKey,{events,tasks,employees});$('calendarMessage').textContent='';renderTargets();render();
     }catch(error){if(sequence===refreshSequence){$('calendarMessage').textContent=error.message;render();}}
   }
   let targetPicker=null,targetDirectory={people:[],properties:[]};
@@ -309,7 +317,8 @@
     if(companion){try{const saved=JSON.parse(localStorage.getItem(viewKey()+':visibility'));if(saved&&typeof saved.event==='boolean'&&typeof saved.task==='boolean')visibleKinds=saved;}catch(_){}$('showCalendarEvents').checked=visibleKinds.event;$('showCalendarTasks').checked=visibleKinds.task;}
     $('targetFieldset').hidden=!isOwner;
     if(isOwner){const own=await window.omgWorkConfig.load(session.accessToken);ownPropertyId=own.property.property_id;const control=await window.omgPropertySelector.mount({accessToken:session.accessToken,permission:'missions',alwaysShow:companion,allLabel:companion?'전체':'All',host:$('calendarPropertyPicker'),onChange:async ids=>{selectedPropertyIds=ids;$('addEvent').hidden=false;await refresh();}});selectedPropertyIds=control.selectedIds();$('addEvent').hidden=false;}
-    await refresh();window.omgTransition.ready();
+    const restoreScroll=window.OMSPageState?.scroll(window.OMSPageState?.open(session,selectedPropertyIds.slice().sort()),'calendar');render();window.omgTransition.ready();const refreshJob=refresh();restoreScroll?.();await refreshJob;restoreScroll?.();
   })().catch(error=>{$('calendarMessage').textContent=error.message;window.omgTransition.ready();});
 })();
+
 

@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>홈화면 설정 · OMS</title>
 <link rel="stylesheet" href="guest-support.css"><link rel="stylesheet" href="top-layout.css?v=20261111-compact-alignment">
-<link rel="stylesheet" href="home-display.css?v=20261203-home-sections"><link rel="stylesheet" href="home-display-settings.css?v=20261219-split-summaries"><link rel="stylesheet" href="oms-shell.css?v=20261221-shared-header"><script defer src="oms-shell.js?v=20261221-shared-header"></script></head><body>
+<link rel="stylesheet" href="home-display.css?v=20261203-home-sections"><link rel="stylesheet" href="home-display-settings.css?v=20261219-split-summaries"><link rel="stylesheet" href="oms-shell.css?v=20261221-shared-header"><script defer src="oms-shell.js?v=20261221-performance"></script></head><body>
 <main><div class="top"><a class="back" href="owner-settings.html">‹ Property 설정</a></div><h1>홈화면 설정</h1>
 <p class="home-settings-subtitle">표시할 항목과 순서를 정하세요.</p>
 <form id="homeDisplayForm" hidden><section class="home-sort-card"><div class="home-sort-heading"><h2>홈화면 표시 순서</h2><span>위에서 아래로</span></div><div id="homeSectionList">
@@ -15,6 +15,7 @@
 </div></section>
 <p id="homeSortHint" class="home-sort-hint">⠿ 오른쪽 손잡이를 끌어 순서를 바꾸세요.</p><span class="sr-only">손잡이에 초점을 두고 위·아래 방향키로도 이동할 수 있습니다.</span><button type="submit" class="btn primary wide home-sort-save">설정 저장</button></form><p id="homeDisplayStatus" role="status" aria-live="polite"></p>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js?v=20261116-egress"></script><script src="supabase-client.js"></script><script src="home-display.js?v=20261219-split-summaries"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js?v=20261116-egress"></script><script src="oms-load-state.js?v=20261221-performance"></script><script src="supabase-client.js?v=20261221-performance"></script><script src="home-display.js?v=20261219-split-summaries"></script>
 </body></html>
+
 

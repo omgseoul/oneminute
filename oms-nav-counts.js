@@ -63,7 +63,8 @@
   addEventListener('pageshow',start);
   document.addEventListener('visibilitychange',refresh);
   addEventListener('omg:messages-changed',()=>{clearTimeout(window.OMSNavCounts.pending);window.OMSNavCounts.pending=setTimeout(()=>{lastStart=-Infinity;refresh();},100);});
-  addEventListener('omg:session-changed',()=>{scope='';generation++;flight=null;lastStart=-Infinity;reset();refresh();});
+  addEventListener('omg:session-changed',()=>{if(identity(current())===scope)return;scope='';generation++;flight=null;lastStart=-Infinity;reset();refresh();});
   addEventListener('pagehide',()=>{clearInterval(timer);generation++;flight=null;});
   window.OMSNavCounts={refresh};start();
 })();
+

@@ -1,0 +1,28 @@
+name: Verify OMS loading behavior
+on:
+  pull_request:
+    paths: ['oms-load-state.js', 'page-transition.css', 'oms-shell.js', 'message-hub.js', 'online.js', 'calendar.js', 'work-config.js', 'owner-settings.html', 'staff-management.html', 'employee-cleaning-settings.js', 'reminder-settings.js', 'tests/performance/**', '.github/workflows/oms-performance-checks.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci --prefix tests/attendance-nfc
+      - run: cd tests/attendance-nfc && npx playwright install --with-deps chromium
+      - name: Verify loading, permissions, caching and mobile layout
+        env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
+        run: |
+          node --test tests/performance/loading.cjs
+          node tests/performance/settings.cjs
+          node tests/oms-shell-ui.cjs
+          node tests/calendar-layout-browser.cjs
+          node tests/calendar-view-memory.cjs
+          node tests/online/rate-ui.cjs
+          node tests/online/cleaning-ui.cjs
+          node tests/online/account-fluent-ui.cjs
+          node tests/online/filter-memory-ui.cjs
+          node tests/home-summary/nav-counts.cjs

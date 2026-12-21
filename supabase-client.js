@@ -54,6 +54,7 @@
     },
     clear() {
       localStorage.removeItem(this.key);
+      window.OMSPageState?.clear();
       window.OMSCalendarAndroid?.clearSession?.();
       window.dispatchEvent(new Event("omg:session-changed"));
       window.OMGNative?.clearPushSession?.();
@@ -92,7 +93,7 @@
         location.replace(loginPage);
         return null;
       }
-      const { data, error } = await window.omgSupabase.rpc("get_app_session", {
+      const { data, error } = await (window.OMSReads?.rpc||window.omgSupabase.rpc.bind(window.omgSupabase))("get_app_session", {
         p_access_token: session.accessToken
       });
       // A request from a previous page/account must not erase or restore a session.
@@ -134,3 +135,4 @@
   const continuationScript=document.createElement("script");
   continuationScript.src="work-shift-confirmation.js?v=20261107";document.head.append(continuationScript);
 })();
+

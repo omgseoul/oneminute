@@ -53,3 +53,24 @@ html.omg-revealing body > *:not(script) {
   html.omg-brand::after,
   html.omg-revealing body > *:not(script) { animation: none; }
 }
+
+
+/* Keep navigation usable while each authenticated data region initializes. */
+html.oms-shell-page.omg-booting::before { top: var(--oms-boot-header-bottom, var(--oms-header-height, 66px)); bottom: var(--oms-bottom-height, 76px); }
+html.oms-shell-page.omg-booting .oms-header,
+html.oms-shell-page.omg-booting .oms-header *,
+html.oms-shell-page.omg-booting .oms-nav,
+html.oms-shell-page.omg-booting .oms-nav * { visibility: visible !important; }
+html.oms-shell-page.omg-booting .oms-header,
+html.oms-shell-page.omg-booting .oms-nav { z-index: 2147483647; }
+
+html.oms-shell-page.omg-booting .oms-boot-header,
+html.oms-shell-page.omg-booting .oms-boot-header * { visibility: visible !important; }
+html.oms-shell-page.omg-booting .oms-boot-header { z-index: 2147483647; }
+
+html.oms-shell-page.omg-booting #appShell { opacity: 1 !important; }
+
+html.oms-shell-page.omg-booting .oms-boot-nav,
+html.oms-shell-page.omg-booting .oms-boot-nav * { visibility: visible !important; }
+html.oms-shell-page.omg-booting .oms-boot-nav { z-index: 2147483647; }
+html.oms-shell-page.omg-booting .home-bottom { display: grid !important; }

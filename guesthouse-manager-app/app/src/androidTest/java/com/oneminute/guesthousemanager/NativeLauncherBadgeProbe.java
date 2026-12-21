@@ -32,7 +32,9 @@ final class NativeLauncherBadgeProbe {
         shell("input swipe "+x+" "+(h*85/100)+" "+x+" "+(h*20/100)+" 450");
         awaitCount(0);capture("launcher-badge-before.png");
         settleNotificationRate();NativeMessageBadge.fromWeb(c,token,2);awaitCount(2);capture("launcher-badge-after.png");
-        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,5,6);awaitCount(11);capture("launcher-badge-split.png");
+        settleNotificationRate();NativeMessageBadge.fromWeb(c,token,5,6);
+        NativeMessageBadgeProbe.awaitCounts(c,5,6);
+        awaitCount(11);capture("launcher-badge-split.png");
         settleNotificationRate();NativeMessageBadge.fromWeb(c,token,0,6);awaitCount(6);
         settleNotificationRate();NativeMessageBadge.fromWeb(c,token,5,0);awaitCount(5);
         settleNotificationRate();NativeMessageBadge.fromWeb(c,token,1);awaitCount(1);
@@ -66,7 +68,13 @@ final class NativeLauncherBadgeProbe {
             if(matches){android.os.Bundle result=new android.os.Bundle();result.putString("oms_launcher","count="+count+" labels="+last);instrumentation.sendStatus(0,result);return;}
             Thread.sleep(200);
         }
-        capture("launcher-badge-failed.png");throw new AssertionError("Launcher count "+count+" not visible; labels="+last+", launcher="+launcher);
+        StringBuilder active=new StringBuilder();
+        for(android.service.notification.StatusBarNotification item:context.getSystemService(NotificationManager.class).getActiveNotifications()){
+            Notification n=item.getNotification();
+            active.append("id=").append(item.getId()).append(" number=").append(n.number)
+                .append(" flags=").append(n.flags).append(" group=").append(n.getGroup()).append("; ");
+        }
+        capture("launcher-badge-failed.png");throw new AssertionError("Launcher count "+count+" not visible; labels="+last+", launcher="+launcher+", active="+active);
     }
     private static void capture(String name)throws Exception{
         Thread.sleep(250);Bitmap bitmap=instrumentation.getUiAutomation().takeScreenshot();

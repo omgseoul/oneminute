@@ -1,7 +1,7 @@
 name: Verify OMS loading behavior
 on:
   pull_request:
-    paths: ['oms-load-state.js', 'page-transition.css', 'page-transition.js', 'calendar.html', 'calendar.css', 'messages.html', 'mission.html', 'message-hub.css', 'oms-shell.js', 'message-hub.js', 'online.js', 'calendar.js', 'work-config.js', 'owner-settings.html', 'staff-management.html', 'employee-cleaning-settings.js', 'reminder-settings.js', 'tests/performance/**', '.github/workflows/oms-performance-checks.yml']
+    paths: ['oms-load-state.js', 'page-transition.css', 'page-transition.js', 'calendar.html', 'calendar.css', 'messages.html', 'mission.html', 'message-hub.css', 'oms-shell.js', 'oms-shell.css', 'message-hub.js', 'online.js', 'calendar.js', 'work-config.js', 'owner-settings.html', 'staff-management.html', 'employee-cleaning-settings.js', 'reminder-settings.js', 'tests/performance/**', '.github/workflows/oms-performance-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,7 @@ jobs:
           node --test tests/performance/loading.cjs
           node tests/performance/settings.cjs
           node tests/performance/layout-stability.cjs
+          node tests/performance/status-notices.cjs
           node tests/calendar-controls-ui.cjs
           node tests/calendar-companion-browser.cjs
           node tests/todo-filters-ui.cjs

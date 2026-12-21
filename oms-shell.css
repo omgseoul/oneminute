@@ -1,4 +1,14 @@
 /* All signed-in menus share the home's compact navy bar and five shortcuts. */
+/* Source notices never take up a row, even before the shared shell initializes. */
+[data-oms-status],#staffError,#reportError{position:fixed!important;inset:auto!important;left:0!important;bottom:0!important;width:0!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important;pointer-events:none!important}
+body>.oms-status-notices{--oms-notice-clearance:0px;position:fixed;z-index:90;left:calc(50% - var(--oms-notice-clearance)/2);bottom:calc(var(--oms-bottom-height,52px) + 8px);transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;width:min(560px,calc(min(100vw,var(--oms-page-width,100vw)) - 24px - var(--oms-notice-clearance)));max-height:min(180px,30dvh);overflow:auto;pointer-events:none;box-sizing:border-box}
+body:has(>.oms-floating-actions)>.oms-status-notices{--oms-notice-clearance:144px}
+body:has(>.staff-compose-fab)>.oms-status-notices,body.calendar-date-page>.oms-status-notices{--oms-notice-clearance:60px}
+body>.oms-status-notices[hidden],.oms-status-notice[hidden]{display:none!important}
+.oms-status-notice{box-sizing:border-box;flex:none;padding:9px 12px;border:1px solid #d4e0ec;border-radius:10px;background:#f8fbff;color:#294b6b;box-shadow:0 3px 12px #18315318;font-family:inherit;font-size:12px;font-weight:500;line-height:1.45;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto}
+.oms-status-notice.is-error{color:#ad3340;border-color:#edc9cf;background:#fff7f8}
+html.omg-revealing body>.oms-status-notices{animation:none!important}
+@media print{body>.oms-status-notices{display:none!important}}
 .oms-shell-page{--oms-bottom-height:calc(52px + env(safe-area-inset-bottom,0px));--oms-header-height:calc(49.5px + env(safe-area-inset-top,0px));--oms-page-width:760px;--oms-logo-inset:19.2px;--oms-header-gap:8px;scroll-padding-bottom:calc(var(--oms-bottom-height) + 12px)}
 .oms-shell-page .oms-content{padding-top:0!important;padding-bottom:calc(var(--oms-content-bottom,16px) + var(--oms-bottom-height))!important}
 .oms-shell-page .oms-header,.oms-shell-page #appShell>.top{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:var(--oms-header-gap)!important;height:var(--oms-header-height);min-height:var(--oms-header-height)!important;padding:calc(8.75px + env(safe-area-inset-top,0px)) 16px 8.75px var(--oms-logo-inset)!important;margin-top:0!important;margin-bottom:12px!important;background:#304d70;color:#fff;box-shadow:0 2px 8px #1b355016}
@@ -81,7 +91,7 @@ html.oms-shell-page.omg-revealing body>.oms-bottom,html.oms-shell-page.omg-revea
 .oms-pms-shell body>.oms-header{margin:0!important}
 .oms-pms-shell #app{height:calc(100dvh - var(--oms-header-height) - var(--oms-bottom-height))}
 .oms-pms-shell #calendarPage{min-height:0}
-.oms-pms-shell #toast{bottom:calc(var(--oms-bottom-height) + 12px)}
+.oms-pms-shell #toast,.oms-pms-shell #syncState{bottom:calc(var(--oms-bottom-height) + 12px)}
 @media(min-width:701px){.oms-pms-shell #branchPicker .property-picker-panel{top:calc(56px + var(--oms-header-height));max-height:min(360px,calc(100dvh - 68px - var(--oms-header-height) - var(--oms-bottom-height)))}}
 /* Compact Guest message controls in the requested order. */
 .oms-shell-page .inbox-action-row{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;margin:6px 0;min-width:0}
@@ -113,3 +123,4 @@ html.oms-shell-page .oms-nav [data-nav-count=bot]{grid-row:2;background:#246dcc}
 html.oms-shell-page .oms-nav .oms-nav-task-count{background:#e2effb;color:#456e9a}
 html.oms-shell-page .oms-nav a:focus-visible{outline:2px solid #527594;outline-offset:-2px}
 @media(max-width:360px){html.oms-shell-page .oms-nav{padding-inline:5px;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(76px,1fr)}html.oms-shell-page .oms-nav>a{padding-inline:1px;font-size:9px}html.oms-shell-page .oms-nav .oms-nav-top{gap:1px}html.oms-shell-page .oms-nav .oms-nav-badge{padding-inline:3px;font-size:8px}}
+

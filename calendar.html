@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="calendar-companion.css?v=20261129-safe-area">
   <script src="page-transition.js?v=20261221-stable-layout"></script>
 <link rel="stylesheet" href="top-layout.css?v=20261111-compact-alignment">
-<link rel="stylesheet" href="mission-property.css?v=20261020-tasks"><link rel="stylesheet" href="target-picker.css?v=20261109-safe-groups"><script src="target-picker.js?v=20261120-branch-label"></script><link rel="stylesheet" href="oms-shell.css?v=20261221-shared-header"><script defer src="oms-shell.js?v=20261221-performance"></script></head>
+<link rel="stylesheet" href="mission-property.css?v=20261020-tasks"><link rel="stylesheet" href="target-picker.css?v=20261109-safe-groups"><script src="target-picker.js?v=20261120-branch-label"></script><link rel="stylesheet" href="oms-shell.css?v=20261221-bottom-status"><script defer src="oms-shell.js?v=20261221-bottom-status"></script></head>
 <body>
   <main class="calendar-shell">
     <header class="calendar-top">
@@ -38,7 +38,7 @@
       </div>
       </div>
     </div>
-    <div id="calendarMessage" role="status"></div>
+    <div id="calendarMessage" data-oms-status role="status"></div>
     <section id="calendarBoard" aria-label="일정"></section>
     <div id="companionVisibility" hidden><label><input id="showCalendarEvents" type="checkbox" checked>일정</label><label><input id="showCalendarTasks" type="checkbox" checked>To do</label></div>
     <section id="calendarCompanion" hidden>

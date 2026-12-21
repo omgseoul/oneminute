@@ -10,6 +10,7 @@ const pages=['calendar','mission','messages','attendance','owner-settings','staf
   // Source text must not create a row even before the deferred shell runs.
   const initial=await page.locator('[data-oms-status]').first().evaluate(e=>({position:getComputedStyle(e).position,height:e.getBoundingClientRect().height}));
   assert.equal(initial.position,'fixed',name+' pre-script notice is outside layout');assert.equal(initial.height,0);
+  if(['online','guest-messages'].includes(name))assert.equal(await page.locator('#sendState[data-oms-status]').count(),0,'interactive sending cards remain in their own view');
   await page.addScriptTag({path:'oms-shell.js'});
   await page.evaluate(()=>{document.documentElement.classList.remove('omg-booting');document.getElementById('shell')?.classList.add('ready');for(const id of ['newMission','taskManagerLink'])document.getElementById(id)?.removeAttribute('hidden');for(const e of document.querySelectorAll('[data-oms-status]')){e.textContent='';for(let p=e;p;p=p.parentElement){p.hidden=false;if(p.tagName==='DETAILS')p.open=true;}}});
   for(const width of [320,390,768]){

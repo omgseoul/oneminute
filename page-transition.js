@@ -2,10 +2,29 @@
   const root = document.documentElement;
   let brandTimer = 0, revealTimer = 0, revealed = false;
 
+  function ensureBrand() {
+    if (!document.body || document.getElementById("omsLoadingBrand")) return;
+    const brand = document.createElement("div");
+    brand.id = "omsLoadingBrand";
+    brand.className = "oms-loading-brand";
+    brand.setAttribute("role", "status");
+    brand.setAttribute("aria-live", "polite");
+    brand.setAttribute("aria-atomic", "true");
+    brand.innerHTML = '<img class="oms-loading-logo" src="oms-transition-logo.svg?v=20261221-white-loading" width="294" height="112" alt="OMS">'
+      + '<div class="oms-loading-status"><div class="oms-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>'
+      + '<p class="oms-loading-label">불러오는 중</p></div>';
+    document.body.appendChild(brand);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (root.classList.contains("omg-brand")) ensureBrand();
+  }, { once: true });
+
   function scheduleBrand() {
     clearTimeout(brandTimer);
     brandTimer = setTimeout(function () {
       if (root.classList.contains("omg-booting") || root.classList.contains("omg-leaving")) {
+        ensureBrand();
         root.classList.add("omg-brand");
       }
     }, 180);

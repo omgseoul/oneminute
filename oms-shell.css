@@ -1,11 +1,11 @@
 /* All signed-in menus share the home's compact navy bar and five shortcuts. */
 /* Source notices never take up a row, even before the shared shell initializes. */
 [data-oms-status],#staffError,#reportError{position:fixed!important;inset:auto!important;left:0!important;bottom:0!important;width:0!important;height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important;pointer-events:none!important}
-body>.oms-status-notices{--oms-notice-clearance:0px;position:fixed;z-index:12;left:calc(50% - var(--oms-notice-clearance)/2);bottom:calc(var(--oms-bottom-height,52px) + 8px);transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;width:min(560px,calc(min(100vw,var(--oms-page-width,100vw)) - 24px - var(--oms-notice-clearance)));max-height:min(180px,30dvh);overflow:auto;pointer-events:none;box-sizing:border-box}
+body>.oms-status-notices{--oms-notice-clearance:0px;position:fixed;z-index:12;left:calc(50% - var(--oms-notice-clearance)/2);bottom:calc(var(--oms-bottom-height,52px) + 8px);transform:translateX(-50%);display:flex;flex-direction:column;gap:5px;width:min(560px,calc(min(100vw,var(--oms-page-width,100vw)) - 24px - var(--oms-notice-clearance)));max-height:calc(100dvh - var(--oms-header-height,50px) - var(--oms-bottom-height,52px) - 24px);overflow:hidden;pointer-events:none;box-sizing:border-box}
 body:has(>.oms-floating-actions)>.oms-status-notices{--oms-notice-clearance:144px}
 body:has(>.staff-compose-fab)>.oms-status-notices,body.calendar-date-page>.oms-status-notices{--oms-notice-clearance:60px}
 body>.oms-status-notices[hidden],.oms-status-notice[hidden]{display:none!important}
-.oms-status-notice{box-sizing:border-box;flex:none;padding:9px 12px;border:1px solid #d4e0ec;border-radius:10px;background:#f8fbff;color:#294b6b;box-shadow:0 3px 12px #18315318;font-family:inherit;font-size:12px;font-weight:500;line-height:1.45;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:auto}
+.oms-status-notice{box-sizing:border-box;flex:none;padding:9px 12px;border:1px solid #d4e0ec;border-radius:10px;background:#f8fbff;color:#294b6b;box-shadow:0 3px 12px #18315318;font-family:inherit;font-size:12px;font-weight:500;line-height:1.45;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
 .oms-status-notice.is-error{color:#ad3340;border-color:#edc9cf;background:#fff7f8}
 html.omg-revealing body>.oms-status-notices{animation:none!important}
 @media print{body>.oms-status-notices{display:none!important}}

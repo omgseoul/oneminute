@@ -58,11 +58,18 @@
   }
   if (header) {
     header.classList.add('oms-header');
+    // Reuse the home's exact wordmark, including the gray third of the O.
+    const brand = header.querySelector('.oms-brand, .property-brand');
+    const wordmark = document.createElement('img');
+    wordmark.className = 'oms-wordmark';
+    wordmark.src = 'oms-header-wordmark.svg?v=20261220-navy-gray-logo';
+    wordmark.alt = 'OMS'; wordmark.width = 250; wordmark.height = 84;
+    brand.replaceChildren(wordmark);
     let title = config.title && document.querySelector(config.title);
     if (!title) { title = document.createElement('h1'); title.textContent = config.name; }
     else if (title.parentElement !== content) title.parentElement.classList.add('oms-heading-source');
     title.classList.add('oms-menu-title');
-    header.querySelector('.oms-brand, .property-brand').after(title);
+    brand.after(title);
   }
   // Calendar companion tools retain their own row below the shared header.
   if (page === 'calendar.html') {

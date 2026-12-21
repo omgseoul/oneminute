@@ -16,12 +16,12 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important;background:#304d7
 .home-metrics{margin-top:7px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .home-stat{--stat-color:#4b719b;appearance:none;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;padding:5px;border:0;background:white;box-shadow:0 1px 4px #1b355013;border-radius:9px;border-top:3px solid #52749a;text-align:center;text-decoration:none;color:var(--stat-color);font-family:inherit;font-size:11px;line-height:1.4;cursor:pointer}
 .home-stat:focus-visible{outline:2px solid #527ba5;outline-offset:2px}
-.home-metric-menu.property-picker-panel{position:fixed;inset:auto;z-index:1000;box-sizing:border-box;width:230px;max-width:calc(100vw - 16px);margin:0;padding:6px;border:1px solid #dce6f2;border-radius:14px;background:#fff;color:#183153;box-shadow:0 16px 38px #1831532e;overflow:auto;overscroll-behavior:contain;isolation:isolate;font-family:inherit}
+.home-metric-menu.property-picker-panel{position:fixed;inset:auto;z-index:1000;box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);margin:0;padding:3px;border:1px solid #dce6f2;border-radius:10px;background:#fff;color:#183153;box-shadow:0 16px 38px #1831532e;overflow:auto;overscroll-behavior:contain;isolation:isolate;font-family:inherit}
 .home-metric-menu[hidden]{display:none!important}
-.home-metric-menu>[role=menuitem]{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:40px;margin:0;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:inherit;text-align:left;text-decoration:none;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer}
+.home-metric-menu>[role=menuitem]{box-sizing:border-box;display:flex;align-items:center;width:100%;min-height:32px;margin:0;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:inherit;text-align:left;text-decoration:none;font-family:inherit;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer}
 .home-metric-menu>[role=menuitem]:hover,.home-metric-menu>[role=menuitem]:focus-visible{outline:0;background:#edf3fa}
 .home-metric-menu>[role=menuitem]:disabled{color:#8c98a8;cursor:default}
-.home-metric-menu .home-metric-error{margin:3px 10px 6px;color:#a33240;font-size:11px;line-height:1.4}
+.home-metric-menu .home-metric-error{margin:3px 8px 4px;overflow-wrap:anywhere;color:#a33240;font-size:11px;line-height:1.4}
 .home-stat[hidden]{display:none}.home-stat:nth-child(2){--stat-color:#6588ac;border-color:#7396b7}.home-stat:nth-child(3){--stat-color:#168b86;border-color:#29978f}.home-stat:nth-child(4){--stat-color:#387cba;border-color:#4c87ba}
 .home-stat-main{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:26px;white-space:nowrap}
 .home-stat-main svg{display:block;flex:0 1 26px;width:26px;min-width:18px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}

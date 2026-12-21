@@ -107,16 +107,10 @@
 .native-safe-area .calendar-companion main.calendar-shell{padding:10px 12px 22px!important}
 
 
-/* Scope and employee filters expand from the top bar without taking a row. */
-.oms-calendar-app .calendar-top #companionControls{position:static;flex:none;width:32px;margin:0;align-self:center}
-.oms-calendar-app .calendar-top #companionFilterButton{display:grid;place-items:center;width:32px;height:32px;min-height:32px;padding:5px;border:0;border-radius:6px;background:#ffffff29;color:white;cursor:pointer}
-.oms-calendar-app #companionFilterButton svg{width:21px;height:21px}
-.oms-calendar-app #companionFilterPanel{position:absolute;z-index:30;top:calc(100% + 6px);right:12px;width:min(220px,calc(100vw - 32px));padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--navy);box-shadow:0 8px 24px #18315324;text-align:left}
-.oms-calendar-app #companionFilterPanel[hidden]{display:none}
-.oms-calendar-app #companionFilterPanel label{display:grid;gap:5px;margin:0;font-size:12px;font-weight:650;line-height:1.4}
-.oms-calendar-app #companionFilterPanel #companionEmployeeLabel{margin-top:10px}
-.oms-calendar-app #companionFilterPanel #companionEmployeeLabel[hidden]{display:none}
-.oms-calendar-app #companionFilterPanel select{width:100%;max-width:none;height:36px;color:var(--navy);font-size:12px}
+/* The existing scope select opens its two choices directly from the header. */
+.oms-calendar-app .calendar-top #companionControls{flex:none;width:78px;margin:0;align-self:center}
+.oms-shell-page.oms-calendar-app .calendar-top #companionControls #companionScope{height:32px!important;min-height:32px!important;max-height:32px;width:100%;padding:0 18px 0 6px!important;border:0;border-radius:6px!important;background-color:#ffffff29;color:white;font-size:11px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.oms-calendar-app #companionScope option{background:white;color:var(--navy)}
 .oms-shell-page.oms-calendar-app .calendar-top #companionSettings{flex:0 0 32px;width:32px;height:32px!important;min-height:32px!important;margin:0;padding:5px;border:0;border-radius:6px!important;background:#ffffff29;color:white}
 .oms-shell-page.oms-calendar-app .calendar-top #companionSettings svg{width:22px;height:22px}
 .oms-shell-page.oms-calendar-app .calendar-top #calendarPropertyPicker{flex:0 1 86px;min-width:48px;margin-left:auto}
@@ -127,8 +121,11 @@
 .oms-shell-page.oms-calendar-app .calendar-toolbar,.oms-shell-page.oms-calendar-app .calendar-toolbar.week-mode{margin-top:0}
 .oms-shell-page.oms-calendar-app .calendar-top.oms-header{margin-bottom:6px!important}
 @media(max-width:360px){
- .oms-shell-page.oms-calendar-app .calendar-top.oms-header{--oms-logo-inset:12px;--oms-header-gap:5px;padding-inline:12px!important}
+ .oms-shell-page.oms-calendar-app .calendar-top.oms-header{--oms-logo-inset:10px;--oms-header-gap:4px;padding-inline:10px!important}
  .oms-shell-page.oms-calendar-app .calendar-top .oms-brand{margin-right:4px!important}
- .oms-shell-page.oms-calendar-app .calendar-top .oms-wordmark{height:23px}
- .oms-shell-page.oms-calendar-app .calendar-top #calendarPropertyPicker{flex-basis:60px}
+ .oms-shell-page.oms-calendar-app .calendar-top .oms-wordmark{height:21px}
+ .oms-shell-page.oms-calendar-app .calendar-top #calendarPropertyPicker{flex-basis:50px;min-width:46px}
+ .oms-calendar-app .calendar-top #companionControls{width:72px}
+ .oms-shell-page.oms-calendar-app .calendar-top #companionSettings{flex-basis:28px;width:28px}
+ .oms-shell-page.oms-calendar-app .calendar-top #calendarUpdate{width:20px;min-width:20px}
 }

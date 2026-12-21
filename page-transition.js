@@ -1,69 +1,47 @@
+/* Android already supplies the launch icon. Keep web content on screen instead
+   of displaying a second branded splash while data or navigation is pending. */
 (function () {
   const root = document.documentElement;
-  let brandTimer = 0, revealTimer = 0, revealed = false;
-
-  function ensureBrand() {
-    if (!document.body || document.getElementById("omsLoadingBrand")) return;
-    const brand = document.createElement("div");
-    brand.id = "omsLoadingBrand";
-    brand.className = "oms-loading-brand";
-    brand.setAttribute("role", "status");
-    brand.setAttribute("aria-live", "polite");
-    brand.setAttribute("aria-atomic", "true");
-    brand.innerHTML = '<img class="oms-loading-logo" src="oms-transition-logo.svg?v=20261221-white-loading" width="294" height="112" alt="OMS">'
-      + '<div class="oms-loading-status"><div class="oms-loading-dots" aria-hidden="true"><span></span><span></span><span></span></div>'
-      + '<p class="oms-loading-label">불러오는 중</p></div>';
-    document.body.appendChild(brand);
+  let statusTimer = 0;
+  function showStatus() {
+    if (!document.body || !root.matches('.omg-booting,.omg-leaving')) return;
+    let status = document.getElementById('omsLoadingStatus');
+    if (!status) {
+      status = document.createElement('div');
+      status.id = 'omsLoadingStatus';
+      status.className = 'oms-transition-status';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.textContent = '불러오는 중…';
+      document.body.append(status);
+    }
+    status.hidden = false;
   }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    if (root.classList.contains("omg-brand")) ensureBrand();
-  }, { once: true });
-
-  function scheduleBrand() {
-    clearTimeout(brandTimer);
-    brandTimer = setTimeout(function () {
-      if (root.classList.contains("omg-booting") || root.classList.contains("omg-leaving")) {
-        ensureBrand();
-        root.classList.add("omg-brand");
-      }
-    }, 180);
+  function pending() {
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(showStatus, 700);
   }
-
   function ready() {
-    clearTimeout(brandTimer);
-    const shouldReveal = !revealed || root.classList.contains("omg-leaving");
-    root.classList.remove("omg-brand", "omg-booting", "omg-leaving");
-    if (!shouldReveal) return;
-    revealed = true;
-    clearTimeout(revealTimer);
-    root.classList.add("omg-revealing");
-    revealTimer = setTimeout(function () { root.classList.remove("omg-revealing"); }, 190);
+    clearTimeout(statusTimer);
+    root.classList.remove('omg-brand', 'omg-booting', 'omg-leaving', 'omg-revealing');
+    const status = document.getElementById('omsLoadingStatus');
+    if (status) status.hidden = true;
   }
-
   function leave() {
-    clearTimeout(revealTimer);
-    root.classList.remove("omg-revealing");
-    root.classList.add("omg-leaving");
-    scheduleBrand();
+    root.classList.add('omg-leaving');
+    pending();
   }
-
   window.omgTransition = { ready: ready, leave: leave };
-  scheduleBrand();
-
-  // Keep anchor navigation native. Cancelling clicks and scheduling location.assign
-  // in requestAnimationFrame can strand navigation inside Android WebView.
-  // The destination page owns its entry transition; outgoing links need no mask.
-
-  addEventListener("pageshow", function () {
-    if (root.classList.contains("omg-leaving")) ready();
+  pending();
+  // Links remain native; never blank the outgoing page or intercept the click.
+  addEventListener('pageshow', function () {
+    if (root.classList.contains('omg-leaving')) ready();
   });
-
-  if (root.dataset.omgReady !== "manual") {
-    addEventListener("DOMContentLoaded", ready, { once: true });
+  if (root.dataset.omgReady !== 'manual') {
+    addEventListener('DOMContentLoaded', ready, { once: true });
   } else {
     setTimeout(function () {
-      if (root.classList.contains("omg-booting") && !document.getElementById("appShell")) ready();
+      if (root.classList.contains('omg-booting') && !document.getElementById('appShell')) ready();
     }, 8000);
   }
 })();

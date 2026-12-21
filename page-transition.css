@@ -1,123 +1,32 @@
-html.omg-booting,
-html.omg-leaving {
-  background: #fff;
-}
-
-html.omg-booting body > *:not(script),
-html.omg-leaving body > *:not(script) {
-  visibility: hidden !important;
-}
-
-html.omg-booting::before,
-html.omg-leaving::before {
-  content: "";
+/* The native launch icon is the only splash. No web mask, logo or page fade. */
+.oms-loading-brand { display: none !important; }
+.oms-transition-status {
   position: fixed;
-  inset: 0;
-  z-index: 2147483646;
-  background: #fff;
-}
-
-/* Fixed artwork never inserts a row or moves the page as loading finishes. */
-.oms-loading-brand {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 2147483647;
+  z-index: 40;
+  left: 50%;
+  bottom: calc(var(--oms-bottom-height, var(--home-bottom-height, 0px)) + env(safe-area-inset-bottom, 0px) + 10px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 7px 13px;
+  border: 1px solid #dfe6ee;
+  border-radius: 10px;
+  background: #f8fafceF;
+  color: #60738a;
+  font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Segoe UI", sans-serif;
   pointer-events: none;
 }
-
-html.omg-brand .oms-loading-brand { display: block; }
-html.omg-brand .oms-loading-brand,
-html.omg-brand .oms-loading-brand * { visibility: visible !important; }
-
-.oms-loading-logo {
-  position: absolute;
-  top: 45%;
-  left: 50%;
-  display: block;
-  width: min(76vw, 280px);
-  height: auto;
-  margin: 0;
-  transform: translate(-50%, -50%);
+.oms-transition-status[hidden],
+body:has(.oms-status-notices:not([hidden])) > .oms-transition-status,
+body:has(#homeServiceStatus:not([hidden])) > .oms-transition-status { display: none; }
+/* Authenticated controls still wait for their own authorization. The static home
+   shell and fixed navigation may paint immediately without revealing account data. */
+html #appShell.shell { visibility: visible; opacity: 1; transition: none; }
+html .home-bottom { display: grid !important; }
+/* Some account screens intentionally hide their data container until auth.
+   Their shared header/navigation must still be available during that wait. */
+html.oms-shell-page.omg-booting :is(.oms-header,.oms-boot-header,.oms-nav,.oms-boot-nav),
+html.oms-shell-page.omg-booting :is(.oms-header,.oms-boot-header,.oms-nav,.oms-boot-nav) * {
+  visibility: visible !important;
 }
-
-.oms-loading-status {
-  position: absolute;
-  top: 62%;
-  left: 50%;
-  width: 200px;
-  transform: translateX(-50%);
-  text-align: center;
-}
-
-.oms-loading-dots {
-  display: flex;
-  justify-content: center;
-  gap: 11px;
-  height: 9px;
-}
-
-.oms-loading-dots span {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 9px;
-  border-radius: 50%;
-  background: #304d70;
-  animation: oms-loading-dot 1.2s ease-in-out infinite;
-}
-.oms-loading-dots span:nth-child(2) { animation-delay: .16s; }
-.oms-loading-dots span:nth-child(3) { animation-delay: .32s; }
-
-.oms-loading-label {
-  margin: 16px 0 0;
-  color: #7c8794;
-  font: 600 15px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Segoe UI", sans-serif;
-  letter-spacing: 0;
-}
-
-html.omg-revealing body > *:not(script) {
-  animation: omg-page-in .16s ease-out both;
-}
-
-@keyframes oms-loading-dot {
-  0%, 80%, 100% { opacity: .3; }
-  40% { opacity: 1; }
-}
-
-@keyframes omg-page-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .oms-loading-dots span,
-  html.omg-revealing body > *:not(script) { animation: none; }
-}
-
-@media (max-height: 480px) {
-  .oms-loading-logo { top: 36%; width: min(48vw, 200px); }
-  .oms-loading-status { top: 70%; }
-  .oms-loading-label { margin-top: 10px; }
-}
-
-
-/* Keep navigation usable while each authenticated data region initializes. */
-html.oms-shell-page.omg-booting::before,
-html.oms-shell-page.omg-booting .oms-loading-brand { top: var(--oms-boot-header-bottom, var(--oms-header-height, 66px)); bottom: var(--oms-bottom-height, 76px); }
-html.oms-shell-page.omg-booting .oms-header,
-html.oms-shell-page.omg-booting .oms-header *,
-html.oms-shell-page.omg-booting .oms-nav,
-html.oms-shell-page.omg-booting .oms-nav * { visibility: visible !important; }
-html.oms-shell-page.omg-booting .oms-header,
-html.oms-shell-page.omg-booting .oms-nav { z-index: 2147483647; }
-
-html.oms-shell-page.omg-booting .oms-boot-header,
-html.oms-shell-page.omg-booting .oms-boot-header * { visibility: visible !important; }
-html.oms-shell-page.omg-booting .oms-boot-header { z-index: 2147483647; }
-
-html.oms-shell-page.omg-booting #appShell { opacity: 1 !important; }
-
-html.oms-shell-page.omg-booting .oms-boot-nav,
-html.oms-shell-page.omg-booting .oms-boot-nav * { visibility: visible !important; }
-html.oms-shell-page.omg-booting .oms-boot-nav { z-index: 2147483647; }
-html.oms-shell-page.omg-booting .home-bottom { display: grid !important; }
+@media print { .oms-transition-status { display: none; } }

@@ -71,7 +71,7 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important;background:#304d7
 @media(min-width:701px){#appShell>.top{border-radius:0 0 12px 12px}#mainMenu .quick-card{height:68.4px}.home-property-name{font-size:14px}.home-stat{padding:9px 12px}.home-stat strong{font-size:25px}}
 @media(max-width:360px){#appShell>.top{padding-inline:12px;gap:7px}.home-property-name{font-size:10px}.home-brand{font-size:23px}.home-wordmark{height:23px}#mainMenu .quick-card .copy b,#mainMenu #messageMenu .copy b{font-size:14.4px}#mainMenu .quick-card{gap:6px;padding:8px}}
 @media(prefers-reduced-motion:reduce){.shell.ready,.card{transition:none}}
-body:not(:has(#appShell.ready)) .home-bottom{display:none}
+
 .home-stat[hidden]{display:none}
 #homeSections #homeCleaning[hidden]+#homeStaffDisplay{border-top:1px solid #e5eaf0;border-radius:12px;margin-top:0}
 #homeCleaning .home-cleaning-more{position:absolute;grid-column:auto;grid-row:auto;justify-self:auto;left:8px;bottom:1px;width:38px;height:14px;display:grid;place-items:center;margin:0;padding:0;line-height:1}
@@ -89,3 +89,12 @@ body:not(:has(#appShell.ready)) .home-bottom{display:none}
 
 #homeSections .today-overview[data-summary-rows="1"] .today-overview-empty{height:26px}
 
+
+/* Loading placeholders use the same cards; ready changes paint, never spacing. */
+#mainMenu[data-loading] .quick-card:not([hidden]){visibility:visible;background:#fff;pointer-events:none}
+#mainMenu[data-loading] .quick-card>*{visibility:hidden}
+#mainMenu[data-loading] .quick-card::after{content:"";position:absolute;inset:17px 14px;border-radius:5px;background:linear-gradient(90deg,#e7ecf2 0 20px,transparent 20px 30px,#e7ecf2 30px 78%,transparent 78%)}
+#homeServiceStatus{position:fixed;z-index:45;left:50%;bottom:calc(var(--oms-bottom-height,var(--home-bottom-height,52px)) + 8px);transform:translateX(-50%);width:min(560px,calc(100vw - 24px));max-height:30dvh;overflow:auto;box-sizing:border-box;margin:0}
+/* Placeholder text occupies its existing line until the data replaces it. */
+.oms-data-placeholder{display:block;width:min(78%,190px);height:16px;max-height:100%;align-self:center;border-radius:4px;background:#e7ecf2;color:transparent!important;overflow:hidden}
+.home-stat strong{min-width:2ch;text-align:center}

@@ -109,5 +109,7 @@ jobs:
         if: always()
         with:
           name: OMS-online-compact-multi-preview
-          path: /tmp/online-*.png
-
+          path: |
+            /tmp/online-*.png
+            /tmp/oms-shell-*.png
+            /tmp/oms-metric-menu-*.png

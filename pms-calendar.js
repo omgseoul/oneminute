@@ -31,7 +31,7 @@ async function loadBranches(config){
    write(settingsKey+'-branches',selected);
    const version=++branchVersion;showOrder();$('viewport').scrollTop=0;
    $('syncState').hidden=false;$('syncState').textContent='선택한 지점 불러오는 중…';$('viewport').inert=true;
-   await fetchSpaces();if(version!==branchVersion)return;const previous=bookings;const known=new Set(previous.map(b=>b.branch));loadBookings();bookings=bookings.filter(b=>!known.has(b.branch)).concat(previous);render();$('viewport').inert=false;$('syncState').hidden=!unavailable.size;
+   await fetchSpaces();if(version!==branchVersion)return;const previous=bookings;const known=new Set(previous.map(b=>b.branch));loadBookings();bookings=bookings.filter(b=>!known.has(b.branch)).concat(previous);render();$('viewport').inert=false;const failed=selected.some(id=>unavailable.has(id));$('syncState').hidden=!failed&&!writes.size;$('syncState').textContent=failed?'지점 정보를 불러오지 못했습니다. 새로고침해 주세요.':writes.size?'서버 저장 중…':'';
   }
  });
  control.setSelectedIds(selected,false);

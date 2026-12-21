@@ -14,3 +14,21 @@ const tick=()=>new Promise(r=>setTimeout(r,20));
  w.document.querySelector('.attendance-settings-menu').open=true;await tick();assert(calls.some(x=>x[0]==='attendance'&&x[1]==='two'));assert(calls.some(x=>x[0]==='holiday'&&x[1]==='two'));
  w.close();console.log('PASS lazy settings: closed sections, loading edit guard, reuse, and new branch reload');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{
+ for(const kind of ['staff','owner']){
+  const html=fs.readFileSync('messages.html','utf8'),w=new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://oms.test/messages.html',runScripts:'outside-only',pretendToBeVisual:true}).window;
+  if(!w.document.querySelector('.mail-tabs')){const tabs=w.document.createElement('div');tabs.className='mail-tabs';w.document.body.append(tabs);}
+  let guestCalls=0,shareCalls=0;const selections=[];
+  w.StaffConversations={init(){},show(){},setQuery(){},setProperties:ids=>selections.push([...ids]),load(){}};
+  w.ReportInbox={init(){},show(){},search(){},setProperties(){},load(){}};w.NotificationBot={init(){},search(){}};
+  w.GuestSupport={call:async()=>{guestCalls++;return {properties:[{id:'one',name:'One'},{id:'two',name:'Two'}],rooms:[]};}};
+  w.omgSupabase={rpc:async()=>{shareCalls++;if(kind!=='owner')throw Error('owner-only endpoint');return {data:{ok:true,properties:[{property_id:'one',property_name:'One',is_own:true},{property_id:'two',property_name:'Two',permissions:['messages']}]}};}};
+  w.eval(fs.readFileSync('property-selector.js','utf8'));w.eval(fs.readFileSync('message-hub.js','utf8'));
+  await w.MessageHub.init({accessToken:'fixture',propertyId:'one',sessionKind:kind},{render(){},mailbox(){},clearSearch(){},load(){}});
+  assert.deepEqual(selections.at(-1),['one','two']);
+  w.document.querySelector('[data-hub=reports]').click();w.document.querySelector('[data-hub=staff]').click();
+  const box=w.document.querySelector('#hubProperty input[data-id=two]');box.checked=false;box.dispatchEvent(new w.Event('change'));await tick();assert.deepEqual(selections.at(-1),['one']);
+  assert.equal(guestCalls,kind==='staff'?1:0,'no QR reload on tab or property changes');assert.equal(shareCalls,kind==='owner'?1:0,'staff never call owner-only branch discovery');w.close();
+ }
+ console.log('PASS staff/owner messenger branch filters without QR polling');
+})().catch(e=>{console.error(e);process.exitCode=1;});

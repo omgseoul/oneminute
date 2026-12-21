@@ -17,6 +17,7 @@ export function draftFailureReason(error,stage,httpStatus){
  if(httpStatus)return `AI 서비스 요청 실패 (HTTP ${httpStatus}) · 직접 답변해주세요.`;
  if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'AI 응답 대기 시간 초과 · 직접 답변해주세요.';
  if(reasons[error?.message])return reasons[error.message];
+ if(/^(reply_context|invalid_acknowledgment|invalid_response_type)/.test(error?.message||''))return '대화 맥락 또는 반복 안내 검증에 실패해 발송을 보류했습니다. 직원 확인이 필요합니다.';
  if(stage==='language_validation')return '게스트 회신 언어를 확인하지 못해 발송을 보류했습니다. 직원 확인이 필요합니다.';
  if(stage==='parse'||stage==='response')return 'AI 응답을 정해진 형식으로 읽을 수 없습니다. · 직접 답변해주세요.';
  if(stage==='request')return 'AI 서비스 연결 실패 · 직접 답변해주세요.';

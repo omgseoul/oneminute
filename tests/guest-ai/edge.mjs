@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createGuestAIHandler,buildRequest,validateAnswer,emergencyHint,MODEL,SERVICE_DATA} from '../../supabase/functions/guest-ai/handler.mjs';
 const job={id:'fixture-job',lease_id:'fixture-lease',prompt:'정중한 말투',data:[{id:'1',title:'위치',answer:'종로8길15 4층'},{id:'2',title:'체크인',answer:'15시'}],history:[{role:'user',content:'거기가 어디예요? 체크인은 언제 가능한가요?'}]};
-const answer={reply:'종로8길15 4층에 있으며, 체크인은 오후 3시부터 가능합니다.',disposition:'answer',reason:'위치와 체크인 안내',parts:[{question:'위치',sources:['1'],needs_human:false},{question:'체크인',sources:['2'],needs_human:false}]};
+const answer={response_type:'new_question',acknowledgment_of:[],reply:'종로8길15 4층에 있으며, 체크인은 오후 3시부터 가능합니다.',disposition:'answer',reason:'위치와 체크인 안내',parts:[{question:'위치',sources:['1'],needs_human:false},{question:'체크인',sources:['2'],needs_human:false}]};
 const request=buildRequest(job);assert.equal(request.model,MODEL);assert.equal(request.store,false);assert.equal(request.text.format.strict,true);assert(request.input[0].content.includes('EACH question'));assert(request.input[1].content[0].text.includes('체크인'));assert.equal(validateAnswer(answer,job).reply,answer.reply);
 assert.deepEqual(request.prompt_cache_options,{mode:'explicit',ttl:'30m'});
 assert.deepEqual(request.input[1].content[0].prompt_cache_breakpoint,{mode:'explicit'});
@@ -14,7 +14,7 @@ const changedData=buildRequest({...job,data:job.data.map(r=>r.id==='2'?{...r,ans
 assert.equal(buildRequest({...job,data:job.data.map(r=>({answer:r.answer,id:r.id,title:r.title}))}).input[1].content[0].text,request.input[1].content[0].text,'object key order cannot invalidate cache');
 const removed=buildRequest({...job,data:[job.data[0]]});assert(!removed.input[1].content[0].text.includes('15시'),'deleted DATA does not linger');
 assert.notEqual(buildRequest({...job,data:[{id:'1',title:'위치',answer:'다른 지점 주소'}]}).input[1].content[0].text,request.input[1].content[0].text,'different branch facts never reuse a mismatched prefix');
-const identity={reply:'저는 이 숙소의 AI 안내 도우미입니다. 궁금한 숙소 정보를 물어보세요.',disposition:'answer',reason:'AI 자기소개',parts:[{question:'넌 누구냐',sources:['service:identity'],needs_human:false}]};
+const identity={response_type:'new_question',acknowledgment_of:[],reply:'저는 이 숙소의 AI 안내 도우미입니다. 궁금한 숙소 정보를 물어보세요.',disposition:'answer',reason:'AI 자기소개',parts:[{question:'넌 누구냐',sources:['service:identity'],needs_human:false}]};
 assert.equal(validateAnswer(identity,{...job,data:[],history:[{role:'user',content:'넌 누구냐'}]}).disposition,'answer');
 for(const source of SERVICE_DATA){assert(request.input[0].content.includes(source.id));assert.equal(validateAnswer({...identity,parts:[{question:'기본 대화',sources:[source.id],needs_human:false}]},{...job,data:[]}).disposition,'answer');}
 assert.equal(validateAnswer({...answer,parts:[...identity.parts,...answer.parts]},job).disposition,'answer','identity can be combined with several property questions');
@@ -22,14 +22,14 @@ assert.throws(()=>validateAnswer({...answer,parts:[...identity.parts,{question:'
 assert.throws(()=>validateAnswer({...identity,parts:[{question:'넌 누구냐',sources:['service:invented'],needs_human:false}]},job),/invalid_source/);
 const partial={...answer,disposition:'handoff',reply:'위치는 종로8길15 4층입니다. 주차는 직원 확인이 필요합니다.',parts:[answer.parts[0],{question:'주차',sources:[],needs_human:true}]};assert.equal(validateAnswer(partial,job).disposition,'handoff');assert.throws(()=>validateAnswer({...partial,disposition:'answer'},job));assert.throws(()=>validateAnswer({...answer,parts:[{question:'위치',sources:['other-property'],needs_human:false}]},job));assert.throws(()=>validateAnswer(answer,{...job,has_attachment:true}));assert(emergencyHint('가스 냄새가 나요'));assert(!emergencyHint('체크인은 몇 시인가요?'));
 const env=n=>({SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'server-only-fixture',PUSH_ADMIN_SECRET:'internal-fixture'}[n]);
-function setup({provider='ok',jobOverride={},output=answer,operator=true}={}){let claimed=false,calls=[],settled,background;const fetcher=async(url,options={})=>{calls.push({url,options});const body=options.body?JSON.parse(options.body):{};const res=(v,status=200)=>new Response(JSON.stringify(v),{status});
+function setup({provider='ok',jobOverride={},output=answer,operator=true,contractValid=true}={}){let claimed=false,calls=[],settled,background;const fetcher=async(url,options={})=>{calls.push({url,options});const body=options.body?JSON.parse(options.body):{};const res=(v,status=200)=>new Response(JSON.stringify(v),{status});
  if(url.endsWith('/auth/v1/user'))return res({id:'00000000-0000-0000-0000-000000000001'});
  if(url.endsWith('/guest_ai_platform'))return operator?res({ok:true,provider:{ready:true}}):res({code:'P0001',message:'운영센터 권한이 필요합니다.'},400);
  if(url.includes('/v1/models/'))return res({id:MODEL});
  if(url.endsWith('/guest_reply_review_claim'))return res({empty:true});
  if(url.endsWith('/guest_ai_claim')){if(claimed)return res({empty:true});claimed=true;return res({...job,...jobOverride});}
  if(url.endsWith('/guest_ai_credentials'))return res({enabled:true,key:'sk-fixture_not_real_secret'});
- if(url==='https://api.openai.com/v1/responses'){if(body.text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:20,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({target_language:'ko',matches:true,confident:true})}]}]});if(provider==='timeout')throw Error('network timeout');if(provider==='rejected')return res({},429);if(provider==='truncated')return new Response('{',{status:200});return res({id:'resp-fixture',status:'completed',usage:{input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:100,cache_write_tokens:200}},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(output)}]}]});}
+ if(url==='https://api.openai.com/v1/responses'){if(body.text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:20,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({response_contract_valid:contractValid,no_repeated_guidance:true,target_language:'ko',matches:true,confident:true})}]}]});if(provider==='timeout')throw Error('network timeout');if(provider==='rejected')return res({},429);if(provider==='truncated')return new Response('{',{status:200});return res({id:'resp-fixture',status:'completed',usage:{input_tokens:1000,output_tokens:100,input_tokens_details:{cached_tokens:100,cache_write_tokens:200}},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(output)}]}]});}
  if(url.endsWith('/guest_ai_finish')){settled=body.p_result;return res({ok:true,event_id:body.p_result.disposition==='answer'?null:'event-fixture'});}
  if(url.endsWith('/guest_ai_pending_alerts'))return res([]);
  if(url.includes('/dispatch-notification/'))return res({ok:true});
@@ -69,6 +69,8 @@ console.log('PASS ordinary conversation cannot trigger emergency escalation; act
 
 const blankJob={...job,room_number:'401',data:[{id:'1',title:'난방',rooms:'전체',answer:'공통 난방'},{id:'2',title:'난방',rooms:'401',answer:'  '}]};
 assert(!buildRequest(blankJob).input[1].content[0].text.includes('공통 난방'));
-assert.equal(validateAnswer({reply:'직원에게 문의해주세요.',disposition:'handoff',reason:'미등록',parts:[{question:'미등록',sources:[],needs_human:true}]},blankJob).reply,'');
-assert.equal(validateAnswer({reply:'',disposition:'handoff',reason:'공란',parts:[{question:'난방',sources:[],needs_human:true}]},blankJob).reply,'');
+assert.equal(validateAnswer({response_type:'new_question',acknowledgment_of:[],reply:'직원에게 문의해주세요.',disposition:'handoff',reason:'미등록',parts:[{question:'미등록',sources:[],needs_human:true}]},blankJob).reply,'');
+assert.equal(validateAnswer({response_type:'new_question',acknowledgment_of:[],reply:'',disposition:'handoff',reason:'공란',parts:[{question:'난방',sources:[],needs_human:true}]},blankJob).reply,'');
 assert.throws(()=>validateAnswer({...answer,parts:[{question:'난방',sources:['2'],needs_human:false}]},blankJob),/invalid_source/);
+
+t=setup({contractValid:false});await t.run();assert.equal(t.settled.disposition,'handoff');assert.equal(t.settled.reply,'');assert.match(t.settled.reason,/대화 맥락/);console.log('PASS failed conversation review cannot send an AI reply');

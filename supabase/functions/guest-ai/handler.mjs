@@ -4,6 +4,7 @@ import {checkReplyLanguage,addUsage} from './language-check.mjs';
 import {scopedData,ROOM_RULES} from './room-policy.mjs';
 import {combinedInstructions,deliveryEnabled,unavailableReply} from './alert-rules.mjs';
 import {propertyRules,enforcePropertyRouting,fallbackReply} from './property-policy.mjs';
+import {CONVERSATION_FIELDS,CONVERSATION_RULES,validateConversation} from './conversation-policy.mjs';
 // No credentials or guest text are logged. Workers use server credentials only.
 export const MODEL='gpt-6-luna';
 // Server-owned references cover conversation basics without inventing property facts.
@@ -20,7 +21,7 @@ Identify EACH question in the latest guest message, including paraphrases and fo
 If the guest requests a human, use handoff. If there is plausible immediate danger (fire, gas leak, serious injury, violence, entrapment), use urgent and a short concrete reason. Do not confuse routine inconvenience with immediate danger. Give brief safe action guidance, including contacting local emergency services when appropriate; do not invent emergency phone numbers. Do not claim that a person has received or read an alert. Server will perform escalation separately.
 Greetings, thanks, questions about what the assistant is doing (including "뭐하냐"), impatience, rude tone and requests for a faster reply are not evidence of an emergency. Never infer danger from tone alone. Use handoff for an explicit human request unless the conversation actually reports an incident.
 Return structured JSON. parts describes question coverage and source IDs; reply is the guest-facing combined answer. reason is a short Korean staff explanation. No raw DATA IDs in reply.`;
-export const FORMAT={type:'json_schema',name:'guest_reply',strict:true,schema:{type:'object',additionalProperties:false,properties:{alert_kind:{type:'string',enum:['none','handoff','emergency']},reply:{type:'string'},disposition:{type:'string',enum:['answer','handoff','urgent']},reason:{type:'string'},parts:{type:'array',items:{type:'object',additionalProperties:false,properties:{question:{type:'string'},sources:{type:'array',items:{type:'string'}},needs_human:{type:'boolean'}},required:['question','sources','needs_human']}}},required:['reply','disposition','reason','parts','alert_kind']}};
+export const FORMAT={type:'json_schema',name:'guest_reply',strict:true,schema:{type:'object',additionalProperties:false,properties:{...CONVERSATION_FIELDS,alert_kind:{type:'string',enum:['none','handoff','emergency']},reply:{type:'string'},disposition:{type:'string',enum:['answer','handoff','urgent']},reason:{type:'string'},parts:{type:'array',items:{type:'object',additionalProperties:false,properties:{question:{type:'string'},sources:{type:'array',items:{type:'string'}},needs_human:{type:'boolean'}},required:['question','sources','needs_human']}}},required:['reply','disposition','reason','parts','alert_kind','response_type','acknowledgment_of']}};
 const FALLBACK='정확한 안내를 위해 직원 확인이 필요합니다. 숙소 관리자의 답변을 기다려주세요. / A staff member needs to check this. Please wait for their reply.';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function emergencyHint(text){return /불이\s*났|화재가|가스\s*(냄새|누출)|의식이\s*없|숨을?\s*(못\s*쉬|안\s*쉬)|폭행당|갇혔|\bon fire\b|\bgas (leak|smell)\b|\b(can.?t|cannot) breathe\b|\bunconscious\b|\bbeing attacked\b/i.test(text);}
@@ -52,13 +53,14 @@ export function buildRequest(job){
  const data=scopedData(job).map(row=>({id:String(row.id),number:row.number,category:row.category,rooms:row.rooms||'전체',action:row.action||'답변만',title:row.title,answer:row.answer}));
  return {model:MODEL,store:false,service_tier:'default',reasoning:{effort:'low'},max_output_tokens:2048,
   prompt_cache_options:{mode:'explicit',ttl:'30m'},
-  input:[{role:'developer',content:combinedInstructions(job,RULES+(job.reply_language?'\nVerified target language for the guest-facing reply: '+job.reply_language+'. Keep staff reason in Korean.':'')+'\n'+ROOM_RULES+(actionFormat(job)===FORMAT?'':'\n'+ACTION_RULES),propertyRules(job))},{role:'user',content:[
+  input:[{role:'developer',content:combinedInstructions(job,RULES+(job.reply_language?'\nVerified target language for the guest-facing reply: '+job.reply_language+'. Keep staff reason in Korean.':'')+'\n'+ROOM_RULES+'\n'+CONVERSATION_RULES+(job.response_correction?'\nREGENERATE: Reassess the latest speech act and earlier unanswered messages. The previous answer violated the response contract or repeated unrequested guidance. Use acknowledgment for an unchanged agreed plan; otherwise answer the actual new question or changed condition.':'')+(actionFormat(job)===FORMAT?'':'\n'+ACTION_RULES),propertyRules(job))},{role:'user',content:[
    {type:'input_text',text:JSON.stringify({DATA:data}),prompt_cache_breakpoint:{mode:'explicit'}},
    {type:'input_text',text:JSON.stringify({room_number:job.room_number||null,room_topics:job.room_topics||[],conversation:job.history,attachment_requires_staff:!!job.has_attachment,reply_language:job.reply_language||'Use the latest guest message language. Korean DATA and Korean staff reasons NEVER determine the guest reply language.'})}
   ]}],text:{format:actionFormat(job)}};
 }
 export function validateAnswer(value,job){
  if(!value||!['answer','handoff','urgent'].includes(value.disposition)||typeof value.reply!=='string'||(value.disposition==='answer'&&!value.reply.trim())||value.reply.length>4000||!Array.isArray(value.parts)||!value.parts.length)throw Error('invalid_output');
+ validateConversation(value,job);
  const ids=new Set([...scopedData(job),...SERVICE_DATA].map(r=>String(r.id)));const facts=new Set([...scopedData(job).filter(r=>String(r.answer||'').trim()),...SERVICE_DATA].map(r=>String(r.id)));const followups=validatedFollowups(value,job);let unknown=false;
  for(const part of value.parts){if(typeof part.question!=='string'||!part.question.trim()||typeof part.needs_human!=='boolean'||!Array.isArray(part.sources)||part.sources.some(id=>!ids.has(id)))throw Error('invalid_source');if(part.needs_human)unknown=true;if(value.disposition==='answer'&&(!part.sources.length||part.sources.some(id=>!facts.has(id))))throw Error('ungrounded_answer');}
  if(value.disposition==='answer'&&unknown)throw Error('unsupported_answer');
@@ -67,7 +69,7 @@ export function validateAnswer(value,job){
  let routed=enforcePropertyRouting(value,job);
  if(job.alert_rules){if(value.alert_kind==='emergency')routed.disposition='urgent';else if(value.alert_kind==='handoff')routed.disposition='handoff';}
  routed=ordinaryEscalation(routed,job);
- return {...(followups.length?{followups}:{}),reply:routed.disposition==='handoff'?'':routed.reply.trim(),disposition:routed.disposition,reason:String(routed.reason||'').slice(0,500),...(job.alert_rules?{alert_kind:routed.alert_kind}:{})};
+ return {response_type:value.response_type,acknowledgment_of:value.acknowledgment_of,...(followups.length?{followups}:{}),reply:routed.disposition==='handoff'?'':routed.reply.trim(),disposition:routed.disposition,reason:String(routed.reason||'').slice(0,500),...(job.alert_rules?{alert_kind:routed.alert_kind}:{})};
 }
 export function replyTopic(value, job) {
  const rows = new Map(scopedData(job).map(row => [String(row.id), row]));
@@ -108,7 +110,7 @@ export function createGuestAIHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=
      const {parsed,validated}=checked;
      result={...result,...validated,parts:parsed.parts,sources:scopedData(job).filter(x=>parsed.parts.some(p=>p.sources.includes(String(x.id)))).map(x=>({id:x.id,number:x.number,title:x.title})),reply_topic:validated.disposition==='answer'?replyTopic(parsed,job):null};
     }
-   }catch(e){result.reason=String(e?.message||'').startsWith('reply_language')?'게스트 회신 언어 확인 실패 · 직원 확인 필요':'자동답변 검증 또는 연결 실패 · 직원 확인 필요';if(attempted&&!received)result.estimated=true;}
+   }catch(e){result.reason=/^(reply_context|invalid_acknowledgment|invalid_response_type)/.test(e?.message||'')?'대화 맥락·반복 안내 검증 실패 · 직원 확인 필요':String(e?.message||'').startsWith('reply_language')?'게스트 회신 언어 확인 실패 · 직원 확인 필요':'자동답변 검증 또는 연결 실패 · 직원 확인 필요';if(attempted&&!received)result.estimated=true;}
   }
   if(result.disposition==='handoff')result.reply='';
   const finished=await rpc('guest_ai_finish',{p_id:job.id,p_lease:job.lease_id,p_result:{...result,...usage,response_id:responseId}});

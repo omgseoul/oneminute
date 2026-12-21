@@ -73,7 +73,7 @@ assert.equal(inventory.roomTypes[0].qty,2);assert.equal(inventory.roomTypes[0].u
 let inventoryCalls=[];const inventoryHandler=createBedsHandler({env,waitUntil:()=>{},fetcher:async(url,o={})=>{const b=o.body?JSON.parse(o.body):{};inventoryCalls.push({url,b});if(url.endsWith('/rpc/online_owner'))return res(b.p_action==='auth'?{property_id:p,actor:'owner'}:{ok:true,properties:[inventory]});if(url.endsWith('/rpc/online_sync_control'))return res({lease:'00000000-0000-0000-0000-000000000099'});if(url.endsWith('/rpc/online_internal'))return res(b.p_action==='credentials'?{secret:{token:'fixture',refreshToken:'fixture',expiresAt:Date.now()+3600000}}:{ok:true});if(url.startsWith('https://beds24.com/api/v2/properties?'))return res({data:[{id:100,name:'A',roomTypes:[{id:10,name:'Double',qty:1,units:[{id:1,name:'501',name2:'Terrace',note:'private'}]}]}],pages:{nextPageExists:false}});throw Error('Unexpected inventory call');}});
 const inventoryResponse=await inventoryHandler(new Request('https://test.supabase.co/functions/v1/beds24',{method:'POST',body:JSON.stringify({action:'properties',access_token:token,data:{property_id:p}})}));assert.equal(inventoryResponse.status,200);assert(inventoryCalls.some(c=>c.url.includes('includeAllRooms=true&includeUnitDetails=true')));assert(!JSON.stringify(inventoryCalls.find(c=>c.b.p_action==='inventory').b.p_data.properties).includes('note'));console.log('Inventory edge: explicit full-unit read, minimal retained display metadata and scoped settings response passed');
 
-async function testWebhookReply({mode='automatic', disposition='answer', skipClaim=false, stale=false, timeout=false}={}){
+async function testWebhookReply({mode='automatic', disposition='answer', skipClaim=false, stale=false, timeout=false, contractValid=true}={}){
  const pending=[], writes=[], events=[];
  let claimed=false;
  const webhook=createBedsHandler({env,waitUntil:work=>pending.push(work),fetcher:async(url,options={})=>{
@@ -94,8 +94,8 @@ async function testWebhookReply({mode='automatic', disposition='answer', skipCla
    return res({ok:true});
   }
   if(url.includes('/rpc/guest_ai_credentials'))return res({enabled:true,key:'fixture'});
-  if(url.includes('/v1/responses')&&JSON.parse(options.body).text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({target_language:'en',matches:true,confident:true})}]}]});
-  if(url.includes('/v1/responses'))return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({reply:'Check-in starts at 3 PM.',disposition,reason:'',alert_kind:disposition==='answer'?'none':'handoff',parts:[{question:'Check-in time?',sources:['1'],needs_human:disposition!=='answer'}]})}]}]});
+  if(url.includes('/v1/responses')&&JSON.parse(options.body).text?.format?.name==='guest_reply_language_check')return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({response_contract_valid:contractValid,no_repeated_guidance:true,target_language:'en',matches:true,confident:true})}]}]});
+  if(url.includes('/v1/responses'))return res({status:'completed',usage:{input_tokens:10,output_tokens:10},output:[{type:'message',content:[{type:'output_text',text:JSON.stringify({response_type:'new_question',acknowledgment_of:[],reply:'Check-in starts at 3 PM.',disposition,reason:'',alert_kind:disposition==='answer'?'none':'handoff',parts:[{question:'Check-in time?',sources:['1'],needs_human:disposition!=='answer'}]})}]}]});
   if(url.includes('/bookings/messages')&&options.method==='POST'){
    writes.push(body);
    if(timeout)throw Error('timeout');
@@ -114,7 +114,7 @@ const automatic=await testWebhookReply();
 assert.deepEqual(automatic.writes,[[{bookingId:10,message:'Check-in starts at 3 PM.'}]]);
 assert(automatic.events.includes('sent'));
 assert(automatic.events.indexOf('prepare_auto_reply')>automatic.events.lastIndexOf('draft_finish'));
-for(const options of [{mode:'off'},{mode:'approval'},{skipClaim:true},{stale:true},{disposition:'handoff'}]){
+for(const options of [{mode:'off'},{mode:'approval'},{skipClaim:true},{stale:true},{disposition:'handoff'},{contractValid:false}]){
  const result=await testWebhookReply(options);
  assert(result.events.includes('ack'));assert.equal(result.writes.length,0);
 }

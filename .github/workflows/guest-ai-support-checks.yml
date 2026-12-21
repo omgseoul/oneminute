@@ -26,6 +26,7 @@ jobs:
           node tests/guest-ai/database.cjs
           node tests/guest-ai/edge.mjs
           node tests/guest-ai/language-review.mjs
+          node tests/guest-ai/conversation-policy.mjs
           node tests/guest-ai/reply-status-database.cjs
           node tests/guest-ai/reply-status-browser.cjs
           node tests/guest-ai/property-policy.mjs

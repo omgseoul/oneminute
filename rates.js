@@ -66,6 +66,16 @@ async function load(reset=false,autoLoad=true){
   const requested=range();dates(requested.from,requested.to);
   message('선택한 기간의 자료를 불러오는 중…');
   let [value,past]=await Promise.all([api('get',requested),pastHistory(requested)]),warning='';
+  let firstPaint=true;
+  function paint(){
+  state=mergeHistory(value,past);loadedRange={...requested,mode:rangeMode};
+  if(rangeAnchor<requested.from||rangeAnchor>requested.to)rangeAnchor=requested.from;
+  if(firstPaint&&reset||!dirty){config={...defaultConfig(),...state.config};renderConfig();dirty=false;}
+  const old=$('room').value;$('room').innerHTML='<option value="">전체 객실</option>'+state.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
+  if(state.rooms.some(r=>String(r.id)===old))$('room').value=old;
+  mountOccupancyPicker();render();advisorUI?.render();message(warning||(!state.rooms.length?'연결된 객실 정보를 확인할 수 없습니다. 숙소 정보에서 Beds24 연결을 확인해주세요.':''),!!warning);
+  }
+  paint();firstPaint=false;
   if(autoLoad){
     try{
       // A saved row with no price is genuinely unset; only absent rows need fetching.
@@ -83,12 +93,8 @@ async function load(reset=false,autoLoad=true){
     }catch(e){warning=e.message||'자료를 불러오지 못했습니다. 잠시 후 다시 조회해주세요.';}
   }
 
-  state=mergeHistory(value,past);loadedRange={...requested,mode:rangeMode};
-  if(rangeAnchor<requested.from||rangeAnchor>requested.to)rangeAnchor=requested.from;
-  if(reset||!dirty){config={...defaultConfig(),...state.config};renderConfig();dirty=false;}
-  const old=$('room').value;$('room').innerHTML='<option value="">전체 객실</option>'+state.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
-  if(state.rooms.some(r=>String(r.id)===old))$('room').value=old;
-  mountOccupancyPicker();render();advisorUI?.render();message(warning||(!state.rooms.length?'연결된 객실 정보를 확인할 수 없습니다. 숙소 정보에서 Beds24 연결을 확인해주세요.':''),!!warning);
+  paint();
+
 }
 async function fillHistory(period){
   let past=await pastHistory(period);if(!past)return 0;
@@ -242,3 +248,4 @@ $('rulesPanel').addEventListener('input',e=>{if(e.target.closest('.advisor-setti
 $('addSeason').onclick=()=>{dirty=true;config.seasons.push({name:'특별 기간',from:$('from').value,to:$('to').value,multiplier:200,policy:'floor'});renderEditors();$('seasons').lastElementChild.open=true;};document.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{dirty=true;const date=$('from').value.slice(0,4)+'-'+b.dataset.season;config.seasons.push({name:b.dataset.season==='12-24'?'크리스마스 이브':'연말',from:date,to:date,multiplier:200,policy:'floor'});renderEditors();});$('addRule').onclick=()=>{dirty=true;config.rules.push({name:'예약률 할인',daysFrom:0,daysTo:30,occFrom:0,occTo:30,adjust:-10});renderEditors();$('rules').lastElementChild.open=true;};$('rulesPanel').onclick=e=>{const s=e.target.closest('[data-remove-season]'),r=e.target.closest('[data-remove-rule]');if(s||r){dirty=true;if(s)config.seasons.splice(Number(s.dataset.removeSeason),1);else config.rules.splice(Number(r.dataset.removeRule),1);renderEditors();}};
 $('rateHistory').onclick=e=>{const r=e.target.closest('[data-restore]'),v=e.target.closest('[data-verify]');if(r)task(async()=>showPreview(await api('restore',{id:r.dataset.restore})));if(v)task(async()=>{const res=await api('verify',{id:v.dataset.verify});await load();message(res.message);});};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());document.querySelectorAll('dialog').forEach(d=>d.addEventListener('cancel',e=>{if(busy)e.preventDefault();}));window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});advisorUI=createAdvisorUI({api,task,getState:()=>state,getProperty:()=>property,reload:()=>load(),hasUnsavedRules:()=>dirty});chooseRange('month');await task(()=>load(true));
 })().catch(e=>{document.getElementById('rateStatus').textContent=e.message;});
+

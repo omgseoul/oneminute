@@ -256,7 +256,7 @@ await shot('LongNumber');
   workspace={...args.p_data,revision:args.p_revision+1,history:[]};
   return {data:{ok:true,revision:workspace.revision}};
  });
- await page.route('**/supabase-client.js',route=>route.fulfill({contentType:'text/javascript',body:`
+ await page.route('**/supabase-client.js*',route=>route.fulfill({contentType:'text/javascript',body:`
  window.omgSession={require:async()=>({sessionKind:'owner',ownerId:'manager',propertyId:'${id}',timezone:'Asia/Seoul'})};
  window.omgSupabase={rpc:(name,args)=>name==='pms_trial'?window.trialApi(args):{data:{ok:true,properties:[{property_id:'${id}',property_name:'테스트',is_own:true}]}}};
  `}));
@@ -294,6 +294,7 @@ await shot('LongNumber');
  await page.click('.booking');page.once('dialog',d=>d.accept());await page.click('#cancelTrial');
  await page.waitForSelector('#syncState',{state:'hidden'});
  assert.equal(workspace.stays.length,0);
- await page.unroute('**/supabase-client.js');
+ await page.unroute('**/supabase-client.js*');
 }
 role='staff';await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');role='owner';manage=false;await page.goto(origin+'/pms-calendar.html');await page.waitForURL('**/app.html');assert.ok(!remote.some(x=>/beds24|functions\/v1/.test(x)));assert.deepEqual(errors,[]);console.log('PASS: administrator gate, settings persistence, Today, status, one-shot vertical drag, collision model, desktop popup, mobile long press, mobile full screen, responsive layout, no booking APIs');}finally{await browser.close();await new Promise(r=>server.close(r))}})().catch(e=>{console.error(e);process.exitCode=1});
+

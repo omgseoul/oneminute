@@ -43,8 +43,9 @@
     host.querySelectorAll('.reminder-setting').forEach(node=>renderSchedules(node,[{offset_days:1,send_time:'09:00'}],0));
     host.onclick=event=>{const helpButton=event.target.closest('.reminder-help-button');host.querySelectorAll('.reminder-help').forEach(wrap=>{const button=wrap.querySelector('button'),content=wrap.querySelector('.reminder-help-content');if(button===helpButton){const open=content.hidden;content.hidden=!open;button.setAttribute('aria-expanded',String(open));}else{content.hidden=true;button.setAttribute('aria-expanded','false');}});};
     host.onkeydown=event=>{if(event.key==='Escape')host.querySelectorAll('.reminder-help-content').forEach(content=>content.hidden=true);};
-    rpc('get_property_reminder_settings',{p_access_token:token,p_property_id:propertyId}).then(data=>{if(version!==mountVersion)return;for(const row of data.settings||[]){const node=host.querySelector(`[data-kind="${row.kind}"]`);if(!node)continue;const schedules=Array.isArray(row.schedules)?row.schedules:legacySchedules(row);node.querySelector('[data-field=staff]').checked=row.notify_staff;node.querySelector('[data-field=owner]').checked=row.notify_owner;renderSchedules(node,schedules,schedules.length?0:-1);}settingsReady=true;}).catch(error=>{if(version===mountVersion)message.textContent=error.message;}).finally(()=>{if(version===mountVersion)host.inert=false;});
+    return rpc('get_property_reminder_settings',{p_access_token:token,p_property_id:propertyId}).then(data=>{if(version!==mountVersion)return;for(const row of data.settings||[]){const node=host.querySelector(`[data-kind="${row.kind}"]`);if(!node)continue;const schedules=Array.isArray(row.schedules)?row.schedules:legacySchedules(row);node.querySelector('[data-field=staff]').checked=row.notify_staff;node.querySelector('[data-field=owner]').checked=row.notify_owner;renderSchedules(node,schedules,schedules.length?0:-1);}settingsReady=true;return true;}).catch(error=>{if(version===mountVersion)message.textContent=error.message;return false;}).finally(()=>{if(version===mountVersion)host.inert=false;});
   }
   window.omgReminderSettings={mount,save:()=>saveCurrent()};
 })();
+
 

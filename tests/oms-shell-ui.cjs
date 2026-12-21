@@ -12,6 +12,9 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
  });
  for(const file of (process.env.OMS_SHELL_PAGES?.split(",")||files)){
   await page.goto('https://shell.test/'+file+'.html');
+  assert(await page.locator('.oms-header,#appShell>.top').isVisible(),file+' header visible before data loads');
+  assert(await page.locator('.oms-bottom,.property-bottom,.home-bottom').isVisible(),file+' footer visible before data loads');
+  if(file==='app')assert.equal(await page.locator('#appShell').evaluate(el=>getComputedStyle(el).opacity),'1');
   await page.evaluate(()=>{
    document.documentElement.classList.remove('omg-booting');document.getElementById('appShell')?.classList.add('ready');
    document.getElementById('app')?.removeAttribute('hidden');document.body.classList.add('collapsed');
@@ -72,3 +75,4 @@ const files=['app','owner-settings','staff-management','calendar','attendance','
  assert.deepEqual(errors,[]);console.log('PASS staff attendance: compact header action opens existing holiday form');
  await page.goto('https://shell.test/guest-chat.html?p=guest-property');assert.equal(await page.locator('.oms-header,.oms-bottom').count(),0,'guest-facing QR chat keeps guest navigation');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});
+

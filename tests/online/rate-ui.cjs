@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
-    let futureMissing=true,failRefresh=false;
+    let futureMissing=true,failRefresh=false,holdRefresh=false,releaseRefresh,markRefreshStarted;
     let historical=false,historyMissing=new Set(),failHistory=false;
     await page.exposeFunction('historyFixture',args=>{
       const days=[],missing_dates=[];
@@ -41,6 +41,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
         if(q.action==='rates_preview')return route.fulfill({json:{ok:true,id:'job',from:d.from,to:d.to,count:730,sample:[{room_id:1,date:d.from,field:'price1',before:80000,after:100000,reason:'기본 요금 일괄 입력'}]}});
         if(q.action==='rates_apply')return route.fulfill({json:{ok:true,message:'Beds24 반영을 확인했습니다.'}});
         if(q.action==='rates_get'&&failNextGet){failNextGet=false;return route.fulfill({status:503,json:{ok:false,message:'잠시 후 다시 조회해주세요.'}});}
+        if(q.action==='rates_refresh'&&holdRefresh){holdRefresh=false;markRefreshStarted();await new Promise(resolve=>releaseRefresh=resolve);}
         if(q.action==='rates_refresh'&&d.from==='2027-02-01')futureMissing=false;
         const days=[];
         for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)for(const room of [1,2]){
@@ -145,7 +146,9 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.equal(await page.locator('#rangeLabel').innerText(),'2027년 1월');assert.equal(await page.locator('#to').inputValue(),'2027-01-31');
     assert.match(await page.locator('#rateStatus').innerText(),/다시 조회/);
     const beforeAuto=calls.length;
-    await clickLoad('#nextRange');await period('2027-02-01','2027-02-28');
+    holdRefresh=true;const refreshStarted=new Promise(resolve=>markRefreshStarted=resolve);await page.locator('#nextRange').click();
+    await page.waitForFunction(()=>document.querySelector('#rangeLabel').textContent.includes('2027년 2월')&&document.querySelector('#chart svg'));
+    assert.equal(futureMissing,true,'period paints before external refresh completes');await refreshStarted;assert(releaseRefresh);releaseRefresh();await ready();await period('2027-02-01','2027-02-28');
     assert.equal(futureMissing,false,'moving to an uncached month imports it without refresh');
     assert.equal(calls.slice(beforeAuto).filter(c=>c.action==='rates_refresh').length,1);
     await page.locator('[data-tab=calendar]').click();assert.match(await page.locator('#rateCalendar [data-day="2027-02-01"] strong').innerText(),/만/);
@@ -238,3 +241,4 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     console.log('Rates UI: month/week/custom navigation, year/leap/week boundaries, missing-range auto loading, cached revisits, quota failure without retry, query failure rollback, dated chart and peak ties, touch/keyboard, missing data, no overlapping labels at 320–1200, annual bulk, protected rules, cached historical occupancy, no past price estimates, missing-only sequential imports and deferred stop passed');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

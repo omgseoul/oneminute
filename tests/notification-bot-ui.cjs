@@ -25,7 +25,8 @@ if(name==='staff_chat_peer_profile')v={ok:true,profile:{display_name:'문정국'
 if(name==='staff_chat_rpc'||name==='staff_chat_compact'){const a=args.p_action,d=args.p_data||{};if(a==='rooms')v={ok:true,rooms:[{peer:'employee:33333333-3333-4333-8333-333333333333',name:'문정국',property_id:pid,property_name:'One Minute',preview:'네 알겠습니다.',updated_at:'2026-10-10T12:00:00Z',unread:1}]};else if(a==='messages')v={ok:true,can_send:true,peer:{display_name:'문정국'},messages:d.before_time?[{id:'old',body:'이전 청소 안내',created_at:'2026-09-01T10:00:00Z',mine:true}]:d.after_time?[]:[{id:'now',body:'오늘 청소를 완료했습니다.',created_at:'2026-10-10T10:00:00Z',mine:true}]};}
 return {data:v};}};
 window.GuestSupport={esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),call:async()=>({rooms:[],properties:[{id:pid,name:'One Minute'},{id:pid2,name:'Seoulnest'}],accounts:[]})};
-window.omgPropertySelector={mountStatic:o=>{o.host.innerHTML='<button class="property-picker-button">All ⌄</button>';window.__setProperties=o.onChange;},mountPropertySingle:async o=>({properties:[{property_id:pid}],setItems(){}})};
+window.omgPropertySelector={mountStatic:o=>{o.host.innerHTML='<button class="property-picker-button">All ⌄</button>';window.__setProperties=o.onChange;return {selectedIds:()=>null};},mountPropertySingle:async o=>({properties:[{property_id:pid}],setItems(){}})};
+window.omgPropertySelector.mount=async o=>window.omgPropertySelector.mountStatic(o);
 window.omgWorkConfig={load:async()=>__config,loadEmployeeAttendanceSettings:async()=>({settings:[]}),loadAttendanceWarnings:async()=>({rules:[]})};
 window.omgWarningTargets={mount(){},mountConditions(){}};
 `;
@@ -108,3 +109,4 @@ await page.goto(base+'staff-chat.html?peer=employee:33333333-3333-4333-8333-3333
 await page.goto(base+'messages.html?tab=staff&stafftest=1&message_id=m1');await page.waitForSelector('#attendanceWarningResponse:visible');assert.equal(await page.locator('#detail').evaluate(e=>e.classList.contains('dc-central')),true);assert.equal(await page.locator('#announcementButton').isVisible(),false);assert.equal(await page.locator('[data-hub=approvals]').isVisible(),false);
 await page.goto(base+'messages.html?tab=staff&stafftest=1');await page.waitForSelector('.bot-room');await stableTabs(2);
 console.log(JSON.stringify({errors,result:'PASS: role tabs, bot unread count, property filtering, required acknowledgement, five-person limit, inline add, bot default/butler picker persistence, previously selected butler upgrade across list/thread/profile/settings/save, header/message profile and Escape/Back, bot settings save, historical chat search, direct alert popup'}));assert.deepEqual(errors,[]);await browser.close();})().catch(e=>{console.error(e);process.exit(1)});
+

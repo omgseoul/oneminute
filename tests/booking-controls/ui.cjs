@@ -22,7 +22,7 @@ function fixture(){
  const browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:360,height:820}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://omgworks24.com/**',route=>{const path=new URL(route.request().url()).pathname.slice(1);if(fs.existsSync(path)&&fs.statSync(path).isFile())route.fulfill({path,contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':path.endsWith('.svg')?'image/svg+xml':'text/html'});else route.fulfill({status:404,body:''});});
  await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({body:''}));await page.addInitScript(fixture);
- await page.route('**/supabase-client.js',r=>r.fulfill({body:''}));await page.route('**/supabase-config.js',r=>r.fulfill({body:''}));
+ await page.route('**/supabase-client.js*',r=>r.fulfill({body:''}));await page.route('**/supabase-config.js*',r=>r.fulfill({body:''}));
  await page.goto('https://omgworks24.com/guest-messages.html#thread/101?property=home');await page.locator('#guestMeta').filter({hasText:'Lazybear'}).waitFor();
  assert.equal(await page.locator('#threadReservation').getAttribute('open'),null);assert.equal(await page.locator('#guestName img').count(),0);
  await page.locator('#guestMeta').click();await page.locator('[data-ai=true][aria-pressed=true]').waitFor();await page.locator('.booking-pin-band strong').filter({hasText:'0799'}).waitFor();
@@ -54,3 +54,4 @@ function fixture(){
  await page.evaluate(async()=>{await OMSBookingCache.remove({token:'fixture',kind:'controls',id:'home:101'});sessionStorage.clear();window.missingBooking=false;window.failControls=true;location.hash='thread/102?property=home';});await page.locator('#guestMeta').filter({hasText:'Lazybear'}).waitFor();await page.locator('#guestMeta').click();await page.getByRole('button',{name:'도어락 정보 새로고침'}).click();await page.getByText('설정 확인 불가',{exact:true}).waitFor();assert(!(await page.locator('.booking-lock-times').textContent()).includes('미설정'));await page.evaluate(()=>window.failControls=false);await page.getByRole('button',{name:'도어락 정보 새로고침'}).click();await page.locator('[data-ai=true][aria-pressed=true]').waitFor();
  assert.deepEqual(errors,[]);await browser.close();console.log('Booking tabs: complete phone/mobile data, ON/OFF segments, cache sharing, no-op apply, completion event and mobile layouts passed');
 })().catch(e=>{console.error(e);process.exit(1)});
+

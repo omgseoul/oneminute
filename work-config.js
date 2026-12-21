@@ -107,7 +107,7 @@
   }
 
   async function rpc(name, args) {
-    const { data, error } = await window.omgSupabase.rpc(name, args);
+    const { data, error } = await (window.OMSReads?.rpc||window.omgSupabase.rpc.bind(window.omgSupabase))(name, args);
     if (error || !data?.ok) {
       // Only expose the known, user-facing quota error; keep raw database details private.
       const quotaMessage = error?.code === "23514" && /^요금제의 객실 수 한도\(\d+개\)를 초과했습니다\.$/.test(error.message || "") ? error.message : null;
@@ -117,6 +117,7 @@
     return data;
   }
 
+  const prepared = new Map();
   window.omgWorkConfig = {
     fieldGroups,
     fieldsFor,
@@ -130,7 +131,15 @@
         p_property_code: window.OMG_SUPABASE.propertyCode
       });
     },
-    async load(accessToken, propertyId, scope) {
+    preload(accessToken) {
+      if(!accessToken||prepared.has(accessToken))return;
+      const job=this.loadFresh(accessToken);prepared.set(accessToken,job);job.catch(()=>{});
+    },
+    async load(accessToken,propertyId,scope) {
+      if(!propertyId&&prepared.has(accessToken)){const job=prepared.get(accessToken);prepared.delete(accessToken);return job;}
+      return this.loadFresh(accessToken,propertyId,scope);
+    },
+    async loadFresh(accessToken, propertyId, scope) {
       const data = await rpc(propertyId ? "shared_get_work_app_config" : "get_work_app_config", { p_access_token: accessToken, ...(propertyId ? {p_property_id:propertyId,p_scope:scope} : {}) });
       data.property.business_type = ["lodging", "general", "other"].includes(data.property.business_type) ? data.property.business_type : null;
       data.property.custom_report_fields = normalizeCustomFields(data.property.custom_report_fields);
@@ -185,4 +194,5 @@
     }
   };
 })();
+
 

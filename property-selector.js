@@ -28,7 +28,7 @@
     `;
     document.head.append(style);
   }
-  async function rpc(name,args){const{data,error}=await window.omgSupabase.rpc(name,args);if(error||!data?.ok)throw new Error(data?.message||"지점 목록을 불러오지 못했습니다.");return data;}
+  async function rpc(name,args){const{data,error}=await (window.OMSReads?.rpc||window.omgSupabase.rpc.bind(window.omgSupabase))(name,args);if(error||!data?.ok)throw new Error(data?.message||"지점 목록을 불러오지 못했습니다.");return data;}
   function build({properties,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All",allowEmpty=false}){
     addStyle();
     if(properties.length<2&&!alwaysShow)return{properties,selectedIds:()=>properties.map(x=>x.property_id)};
@@ -67,7 +67,10 @@
   async function mount({accessToken,permission,host,onChange,defaultSelection="all",alwaysShow=false,allLabel="All",allowEmpty=false}){
     const data=await rpc("list_property_shares",{p_access_token:accessToken});
     const properties=(data.properties||[]).filter(item=>item.is_own||(item.permissions||[]).includes(permission));
-    return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel,allowEmpty});
+    const key='oms-picker:'+JSON.stringify([location.pathname,permission,window.omgSession?.get?.()?.sessionId]);
+    const control=build({properties,permission,host,onChange:async(ids,items)=>{try{sessionStorage.setItem(key,JSON.stringify(ids));}catch(_){}await onChange?.(ids,items);},defaultSelection,alwaysShow,allLabel,allowEmpty});
+    try{const saved=JSON.parse(sessionStorage.getItem(key));if(Array.isArray(saved)&&saved.some(id=>properties.some(p=>p.property_id===id)))control.setSelectedIds?.(saved,false);}catch(_){}
+    return control;
   }
   function mountStatic({properties,permission,host,onChange,defaultSelection="own",alwaysShow=false,allLabel="All",allowEmpty=false}){
     return build({properties,permission,host,onChange,defaultSelection,alwaysShow,allLabel,allowEmpty});
@@ -115,4 +118,5 @@
   }
   window.omgPropertySelector={mount,mountStatic,mountSingle,mountMulti,mountPropertySingle};
 })();
+
 

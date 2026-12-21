@@ -9,7 +9,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
  w.HolidaySettings={load:async()=>{},save:async()=>{},validate(){}};w.omgReminderSettings={mount(){},save:async()=>{}};w.omgPropertySelector.mountPropertySingle=async options=>{selected=options.onChange;};
  w.omgSupabase={rpc:async(name,args)=>{if(name==='attendance_clock_in_settings'){if(args.p_action==='save'){writes.push(args);state[args.p_property_id]=args.p_settings;}return {data:{ok:true,...state[args.p_property_id]}};}return {data:{ok:true,info:{},properties:[],granted_properties:[]}};}};
  for(const match of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(match[1].trim())w.eval(match[1]);
- await wait();assert.equal(w.OMSAttendanceSettings.value().report_offset_minutes,-10);
+ await wait();assert.throws(()=>w.OMSAttendanceSettings.value(),/불러오는 중/,'closed attendance section is not loaded');d.querySelector('.attendance-settings-menu summary').click();await wait();assert.equal(w.OMSAttendanceSettings.value().report_offset_minutes,-10);
  d.getElementById('attendanceOffset').value='-15';d.querySelector('[data-save-scope="attendance"]').click();await wait();assert.equal(writes[0].p_settings.report_offset_minutes,-15);assert.equal(writes[0].p_property_id,'own');
  await selected('shared');assert.equal(w.OMSAttendanceSettings.value().basis,'nfc');d.querySelector('.attendance-nfc-value button').click();d.querySelector('[data-save-scope="attendance"]').click();await wait();assert.equal(writes.length,1,'cannot save empty NFC');
  d.querySelector('[name=clockInBasis][value=report]').click();d.getElementById('attendanceOffset').value='0';d.querySelector('[data-save-scope="attendance"]').click();await wait();assert.equal(writes[1].p_property_id,'shared');assert.equal(writes[1].p_settings.basis,'report');dom.window.close();
@@ -30,3 +30,4 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
  off.eval(fs.readFileSync('attendance-nfc.js','utf8'));await off.OMSAttendanceNfc.mountWorker(session,null);await new Promise(resolve=>setTimeout(resolve,1700));assert.equal(attempts,1,'disabled/unsupported NFC does not loop every 1.5 seconds');off.close();
  console.log('PASS: real owner-page load/save and branch selection, worker server confirmation, offline retry, no device timestamp sent');
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

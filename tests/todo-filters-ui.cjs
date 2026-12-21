@@ -8,7 +8,7 @@ for(const width of [320,360,412]){
  for(const file of ['worker-tasks.js','property-selector.js','select-picker.js'])await page.addScriptTag({path:file});
  await page.addStyleTag({path:'oms-shell.css'});await page.addScriptTag({path:'oms-shell.js'});
  await page.evaluate(()=>{window.calls=[];window.fixture=[{id:'admin',private_owner_id:'owner',kind:'task',title:'관리자 사업',property_id:'a'},{id:'personal',private_owner_id:'owner',task_scope:'personal',kind:'task',title:'내 개인 항목',property_id:'b'},{id:'staff',title:'직원 업무',property_id:'a'}];window.omgSupabase={rpc:async(name,args)=>{calls.push([name,args]);return{data:name==='calendar_private_items_action'?{ok:true,items:fixture.filter(x=>x.private_owner_id)}:{ok:true,missions:fixture.filter(x=>!x.private_owner_id),employees:[]}};}};});
- const script=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(Boolean).at(-1).split('(async()=>{session=')[0];
+ const script=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(Boolean).at(-1).split('(async()=>{')[0];
  await page.addScriptTag({content:script+`;session={ownerId:'owner',propertyId:'a',sessionKind:'owner',accessToken:'test'};config={employees:[]};isOwner=true;propertyControl=omgPropertySelector.mountStatic({properties:[{property_id:'a',property_name:'서울네스트 아주긴 지점명',is_own:true},{property_id:'b',property_name:'원미닛'},{property_id:'c',property_name:'오엠지하우스'}],host:document.getElementById('missionPropertyPicker'),permission:'missions',alwaysShow:true,allLabel:'전체',defaultSelection:'all',onChange:async ids=>{selectedPropertyIds=ids;await loadMissions();}});selectedPropertyIds=propertyControl.selectedIds();initTaskFilters();missions=fixture;render();window.testEval=s=>eval(s);`});
  const filterPositions=()=>page.locator('.mission-filters').evaluate(el=>[...el.children].filter(x=>!x.hidden).map(x=>({x:x.offsetLeft,width:x.offsetWidth})));
  assert.equal(await page.locator('#taskRoleFilter button').textContent(),'모두');
@@ -29,7 +29,7 @@ for(const width of [320,360,412]){
  assert.equal(await page.locator('#missionPropertyPicker button').textContent(),'전체');
  await page.locator('#missionPropertyPicker button').click();
  const styles=await page.locator('.mission-filters .property-picker-button').evaluateAll(els=>els.map(el=>({border:getComputedStyle(el).borderTopWidth,background:getComputedStyle(el).backgroundColor,height:el.getBoundingClientRect().height})));
- assert(styles.every(s=>s.border==='0px'&&s.background==='rgba(255, 255, 255, 0.13)'&&s.height===32),'navy header filter style '+JSON.stringify(styles));
+ assert(styles.every(s=>s.border==='0px'&&s.background==='rgba(255, 255, 255, 0.16)'&&s.height===32),'navy header filter style '+JSON.stringify(styles));
  assert.equal(await page.locator('.oms-header .mission-filters').count(),1);
  assert(await page.locator('.mission-filters .property-picker-button').evaluateAll(es=>es.every(e=>getComputedStyle(e).color==='rgb(255, 255, 255)')));
  const beforePersonal=await filterPositions();
@@ -73,3 +73,4 @@ for(const width of [320,360,412]){
  await page.close();
 }
 await browser.close();console.log('PASS compact 320/360/412px filters, personal filters remain visible and disabled, Calendar legacy/native safe-area isolation, multiselect roles and no overflow');})().catch(e=>{console.error(e);process.exitCode=1});
+

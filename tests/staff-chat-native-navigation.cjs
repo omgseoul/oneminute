@@ -11,7 +11,7 @@ async function checkHub(native){
  const room={peer:'employee:11111111-1111-4111-8111-111111111111',name:'직원',preview:'확인했습니다',property_id:'remote',property_name:'타지점',updated_at:'2026-10-18T00:00:00Z',unread:1};
  const notice={message_id:'notice',property_id:'home',created_at:'2026-10-18T01:00:00Z',message:'공지 내용',message_type:'announcement',require_signature:false,require_understanding:false};
  w.omgSupabase={rpc:async(name)=>({data:{ok:true,rooms:[room],properties:[],bots:[{property_id:'home',display_name:'OMS 알림',property_name:'본점'}],messages:[notice],unread_by_property:{home:1}}})};
- w.omgPropertySelector={mountStatic:options=>{selected=options.onChange;}};
+ w.omgPropertySelector={mountStatic:options=>{selected=options.onChange;return {selectedIds:()=>null};}};
  w.ReportInbox={init(){},show(value){reportVisible=value;},setProperties(){},search(){},refreshCount(){},load(){}};
  w.eval(read('staff-chat-client.js'));w.eval(read('notification-bot.js'));w.eval(read('message-hub.js'));
  await w.MessageHub.init({propertyId:'home',accessToken:'fake'},{mailbox(){},clearSearch(){},render(){},compose(){},load(){},openDetail:item=>details.push(item)});
@@ -34,3 +34,4 @@ async function checkHub(native){
  dom.window.close();
 }
 (async()=>{await checkHub(true);await checkHub(false);console.log('PASS: Android/browser share hub tabs, branch filter, actual bot list/detail actions; selected conversations hand off to native');})().catch(error=>{console.error(error);process.exitCode=1;});
+

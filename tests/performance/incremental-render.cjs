@@ -43,3 +43,20 @@ test('calendar returns to the visited date only for the same verified session',a
  const same=await calendar(storage);assert.equal(same.w.document.getElementById('rangeTitle').textContent,'2027년 1월');same.w.close();
  const other=await calendar(storage,'b');assert.equal(other.w.document.getElementById('rangeTitle').textContent,'2026년 12월');other.w.close();
 });
+test('task refresh preserves row focus and binds the current detail and expand actions',async()=>{
+ const raw=source('mission.html'),html=raw.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,''),{w,session}=setup(html);
+ w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=function(){};
+ w.omgWorkConfig={load:async()=>({can_manage:false,employees:[],property:{property_id:'one'}})};
+ w.OMSTargetPicker={mount:()=>({destroy(){},setValue(){}})};w.omgTransition={ready(){}};
+ w.omgSupabase={rpc:async()=>({data:{ok:true}})};
+ for(const name of ['property-selector.js','select-picker.js','worker-tasks.js'])w.eval(source(name));
+ const missions=[1,2,3].map(i=>({id:'task-'+i,title:'업무 '+i,timing:'today',priority:'normal',created_at:new Date().toISOString()}));
+ w.OMSMissionTasks.load=async()=>({missions,employees:[]});
+ const script=[...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).filter(Boolean).at(-1);
+ w.eval(script+'\nwindow.refreshTasks=loadMissions;');await tick();
+ const d=w.document,row=d.querySelector('.mission');assert(row);row.focus();missions[0].title='변경 업무';await w.refreshTasks();
+ assert.equal(d.querySelector('.mission'),row);assert.equal(d.activeElement,row);row.click();assert.equal(d.getElementById('detailHeading').textContent,'변경 업무');
+ d.getElementById('detailOverlay').hidden=true;const toggle=d.querySelector('#section-today .toggle');toggle.click();assert.equal(d.querySelectorAll('#section-today .mission').length,3);
+ assert.equal(w.OMSPageState.open(session,null).read('expanded').today,true);await w.refreshTasks();assert.equal(d.querySelectorAll('#section-today .mission').length,3);assert.equal(d.querySelector('#section-today .toggle'),toggle);
+ w.close();
+});

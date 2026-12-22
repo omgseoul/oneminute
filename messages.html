@@ -59,7 +59,7 @@ function avatarMarkup(name,image){const initial=String(name||"메").trim().charA
 function clean(value){return window.StaffChat.cleanText(String(value??"").replace(/\\n/g,"\n")).trim();}
 function fmt(value){return new Date(value).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});}
 function hm(value){return value?new Date(value).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",hour12:false}):"-";}
-async function rpc(name,args){const{data,error}=await window.omgSupabase.rpc(name,args);if(error||!data?.ok)throw new Error(data?.message||"메세지를 처리하지 못했습니다.");return data;}
+async function rpc(name,args){const{data,error}=await (window.OMSReads||window.omgSupabase).rpc(name,args);if(error||!data?.ok)throw new Error(data?.message||"메세지를 처리하지 못했습니다.");return data;}
 function syncRecipientDropdowns(){noticeTargetPicker?.setValue([...selected]);}
 function renderRecipients(items){recipientItems=items||[];const valid=new Set(recipientItems.map(i=>i.recipient_key));for(const key of selected)if(!valid.has(key))selected.delete(key);if(noticeTargetPicker){noticeTargetPicker.setItems(recipientItems);noticeTargetPicker.setValue([...selected]);}else noticeTargetPicker=OMSTargetPicker.mount({host:document.getElementById('noticeRecipients'),items:recipientItems,ownPropertyId:session.propertyId,title:'받는 사람',selected:[...selected],onChange:keys=>{selected.clear();keys.forEach(k=>selected.add(k));}});}
 function isAttendanceWarning(item){return !!window.StaffChat?.contractId(item?.message)||item?.message_type==="holiday_notice"||item?.message_type==="attendance_warning"||(item?.message_type==="announcement"&&item?.sender_type==="system");}

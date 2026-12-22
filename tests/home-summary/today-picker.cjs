@@ -42,7 +42,7 @@ const read=f=>fs.readFileSync(f,'utf8');
  assert.equal(await btn.locator('svg').count(),1);assert.equal(await btn.locator('rect').count(),0,'checklist has no clipboard frame');
  assert((await items.textContent()).includes('One Minute 업무'));assert(!(await items.textContent()).includes('One Minute 일정'));
  assert((await schedule.textContent()).includes('One Minute 일정'));assert(!(await schedule.textContent()).includes('One Minute 업무'));assert.equal(await schedule.getAttribute('data-schedule-count'),'1');
- // Count-driven height is independent of saved layout visibility and preserves typography.
+ // Data changes retain a fixed two-row viewport; explicit display preferences still hide it.
  for(const width of [320,390,412])for(const scale of [1,1.3,1.5]){
   await page.setViewportSize({width,height:850});await page.evaluate(scale=>document.documentElement.style.webkitTextSizeAdjust=scale*100+'%',scale);
   for(const count of [2,1,0,1,5]){
@@ -53,10 +53,10 @@ const read=f=>fs.readFileSync(f,'utf8');
    }));
    for(const card of cards){
     assert.equal(card.labels,count,'each row starts with its task/schedule label');
-    if(count===0){assert.equal(card.height,0,'empty summaries occupy no space');continue;}
+    assert.equal(card.height,66,'summary height is independent of the response count');assert.equal(card.list,52);if(count===0)continue;
     assert.equal(card.icon,30);assert.equal(card.glyph,20,'icon size is unchanged');assert(Math.abs(card.font-12*scale)<.05,'content font is unchanged: '+JSON.stringify({width,scale,count,card}));assert.equal(card.row,26);
-    if(count===1){assert.equal(card.height,38,'icon height with modest vertical breathing room');assert.equal(card.padding,3);assert.equal(card.list,30);assert.equal(card.scroll,30,'one row has no scrollbar');}
-    else {assert(Math.abs(card.height-65.4)<.05,'multiple items retain the previous height');assert.equal(card.list,52);if(count>2)assert(card.scroll>52,'extra items remain scrollable');}
+    if(count===1){assert.equal(card.scroll,52,'one row stays inside the fixed viewport');}
+    else if(count>2)assert(card.scroll>52,'extra items remain scrollable');
    }
    if(count===1){
     for(const [id,pickerId] of [['todayOverview','homeTodayPicker'],['homeSchedule','homeSchedulePicker']]){
@@ -74,17 +74,17 @@ const read=f=>fs.readFileSync(f,'utf8');
  assert(await page.locator('#todayOverview').isHidden(),'refresh cannot override an explicit hidden preference');
  await page.evaluate(async()=>{document.getElementById('todayOverview').hidden=false;await refreshToday();});await page.setViewportSize({width:360,height:850});
  // Choosing a branch must keep the old row height until new counts arrive.
- await scheduleBtn.click();assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38);
+ await scheduleBtn.click();assert.equal((await page.locator('#homeSchedule').boundingBox()).height,66);
  await page.evaluate(()=>{holdCalendar=true;});await schedulePanel.locator('[data-value="p2"]').check();await page.waitForFunction(()=>pending.length===1);
- assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'loading a selection does not add a blank row');
- assert.equal((await schedule.locator('.today-overview-empty').boundingBox()).height,26,'single-row loading text stays inside the card');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,66,'loading a selection does not add a blank row');
+ assert.equal((await schedule.locator('.today-overview-empty').boundingBox()).height,52,'loading text stays inside the reserved viewport');
  await page.evaluate(()=>{holdCalendar=false;pending.splice(0).forEach(resolve=>resolve());});await waitText('Seoul Nest 일정','homeScheduleItems');
- assert(Math.abs((await page.locator('#homeSchedule').boundingBox()).height-65.4)<.05,'real additional items may expand the card');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,66,'additional items update inside the same card');
  await page.waitForFunction(()=>{const button=document.querySelector('#homeSchedulePicker button').getBoundingClientRect(),panel=document.querySelector('#homeSchedulePicker .property-picker-panel').getBoundingClientRect();return Math.abs(panel.top-button.bottom-4)<1;});
  await schedulePanel.locator('[data-value="p2"]').uncheck();await page.waitForFunction(()=>document.getElementById('homeScheduleItems').dataset.scheduleCount==='1');
- assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'returning to one item stays compact while open');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,66,'returning to one item stays compact while open');
  await schedulePanel.locator('[data-value="p1"]').uncheck();await waitText('선택한 지점이 없습니다.','homeScheduleItems');
- assert.equal((await page.locator('#homeSchedule').boundingBox()).height,38,'a temporary empty choice preserves the picker anchor height');
+ assert.equal((await page.locator('#homeSchedule').boundingBox()).height,66,'a temporary empty choice preserves the picker anchor height');
  await schedulePanel.locator('[data-value="p1"]').check();await waitText('One Minute 일정','homeScheduleItems');await page.keyboard.press('Escape');
  await btn.click();assert.equal(await panel.locator('[data-value]').count(),2,'missions permission is required');
  await panel.locator('[data-value="p2"]').check();await waitText('Seoul Nest 업무');assert(await panel.isVisible());assert(!(await schedule.textContent()).includes('Seoul Nest'),'task selection does not change schedule');
@@ -98,7 +98,7 @@ const read=f=>fs.readFileSync(f,'utf8');
  await schedulePanel.locator('[data-value="p1"]').check();await waitText('One Minute 일정','homeScheduleItems');await page.keyboard.press('Escape');
  await boot();assert((await items.textContent()).includes('Seoul Nest 업무'));assert((await schedule.textContent()).includes('One Minute 일정'),'both selections survive reload independently');
  await btn.click();await panel.locator('[data-value="p2"]').uncheck();await waitText('선택한 지점이 없습니다.');assert(await panel.isVisible(),'can reselect a branch before closing an empty picker');
- await page.keyboard.press('Escape');assert(await page.locator('#todayOverview').isHidden());
+ await page.keyboard.press('Escape');assert(await page.locator('#todayOverview').isVisible(),'an empty result does not move later menus');
  // A later update with new visible items brings the summary back without changing saved layout.
  await page.evaluate(()=>{localStorage.setItem('oms:home-today-branches:owner:a:p1:tasks',JSON.stringify(['p2']));});await boot();
 

@@ -69,6 +69,9 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     };
     await page.goto('http://127.0.0.1:'+server.address().port+'/rates.html');await ready();
     assert.match(await page.locator('#rateProperty').innerText(),/Seoulnest/);
+    assert.equal(await page.locator('.rate-title').isVisible(),false,'removed intro must leave no empty header row');
+    assert.equal(await page.locator('#refresh').evaluate(e=>e.parentElement.className),'rate-filter');
+    assert(!await page.getByText('예약 흐름에 맞춰, 날짜별로.',{exact:true}).count());
     assert.deepEqual(await page.locator('[data-tab]').allTextContents(),['예약률','요금 설정','AI 요금 조정','변경 이력']);
     assert(await page.locator('#occupancyPanel').isVisible());assert(!await page.locator('#rateCalendar').isVisible());
     assert.equal(await page.locator('#occupancyDates').evaluate(e=>e.open),false);
@@ -79,6 +82,9 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     for(const width of [320,360,390,412,768]){
       await page.setViewportSize({width,height:844});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'price calendar overflow at '+width);
+      const filterBoxes=await page.locator('.rate-filter>#room,.rate-filter>#query,.rate-filter>#refresh').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right};}));
+      assert(filterBoxes.every(b=>Math.abs(b.y-filterBoxes[0].y)<1&&Math.abs(b.height-filterBoxes[0].height)<1),'room filter, query and refresh share a row and height');
+      assert(filterBoxes[1].right<=filterBoxes[2].x&&filterBoxes[2].right<=width,'refresh fits after query at '+width);
       assert(await page.locator('#rateCalendar .day-cell').evaluateAll(cells=>cells.every(c=>c.scrollWidth<=c.clientWidth+1)),'calendar content overflow at '+width);
     }
     await page.setViewportSize({width:390,height:844});
@@ -191,7 +197,24 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.locator('#rateCalendar [data-month="2027-06"]').click();await ready();await period('2027-06-01','2027-06-30');
     assert.equal(await page.locator('[data-range=month]').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#rangeLabel').innerText(),'2027년 6월');
-    await page.locator('#openBase').click();await page.locator('#baseNextYear').click();
+    await page.locator('#openBase').click();
+    assert.equal(await page.locator('[data-price-id="1"]').inputValue(),'80000','start-day base price is prefilled, without multiplier');
+    assert.equal(await page.locator('[data-price-id="2"]').inputValue(),'120000');
+    await page.locator('#priceSlot').selectOption('2');assert.equal(await page.locator('[data-price-id="1"]').inputValue(),'','unset price slot remains blank');
+    await page.locator('#priceSlot').selectOption('1');assert.equal(await page.locator('[data-price-id="1"]').inputValue(),'80000');
+    await page.locator('[data-price-id="1"]').fill('95000');await page.locator('#baseTo').fill('2027-06-29');
+    await page.locator('[data-days="weekend"]').click();assert.equal(await page.locator('[data-price-id="1"]').inputValue(),'95000','end date and weekday choices keep edited amounts');
+    await page.locator('[data-days="all"]').click();
+    await page.locator('#baseNextYear').click();
+    await page.waitForFunction(()=>document.querySelector('#baseReference').textContent==='2027-01-01 기준 · Daily Price 1');
+    assert.equal(await page.locator('[data-price-id="1"]').inputValue(),'80000','next-year preset loads its start-day values');
+    const beforeBaseInvalid=calls.filter(c=>c.action==='rates_preview').length;
+    await page.locator('#baseTo').fill('2028-01-02');await page.locator('#baseForm button[type=submit]').click();
+    assert(await page.locator('#baseTo').evaluate(e=>!e.checkValidity()));
+    assert.equal(calls.filter(c=>c.action==='rates_preview').length,beforeBaseInvalid,'over-limit period cannot reach preview');
+    await page.locator('#baseTo').fill('2027-12-31');
+    assert(await page.locator('#baseTo').evaluate(e=>e.checkValidity()));
+
     assert.equal(await page.locator('#baseFrom').inputValue(),'2027-01-01');assert.equal(await page.locator('#baseTo').inputValue(),'2027-12-31');
     await page.locator('[data-price-id="1"]').fill('100000');await page.locator('[data-price-id="2"]').fill('150000');
     await page.screenshot({path:'/tmp/oms-rates-annual.png'});await page.locator('#baseForm button[type=submit]').click();await page.locator('#previewDialog').waitFor();await ready();

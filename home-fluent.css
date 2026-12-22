@@ -81,13 +81,11 @@ html.oms-shell-page #appShell>.top{margin-bottom:6px!important;background:#304d7
 
 #homeSections .today-overview[hidden]{display:none!important}
 
-/* Only confirmed empty summaries disappear; an open branch picker stays usable. */
-#homeSections .today-overview[data-item-count="0"]:not(:has(.property-picker-panel:not([hidden]))){display:none!important}
-#homeSections .today-overview[data-summary-rows="1"]{min-height:0;height:38px;padding-block:3px}
-#homeSections .today-overview[data-summary-rows="1"] .today-overview-items{height:30px;align-content:center;overflow-y:hidden}
-#homeSections .today-overview[data-summary-rows="1"] .today-overview-item{border-bottom:0}
-
-#homeSections .today-overview[data-summary-rows="1"] .today-overview-empty{height:26px}
+/* Data changes never collapse a displayed summary. Explicit display preferences
+   still use [hidden]; the two-row viewport also bounds longer task lists. */
+#homeSections .today-overview{height:66px;min-height:66px;box-sizing:border-box}
+#homeSections .today-overview-items{height:52px;align-content:start}
+#homeSections .today-overview-empty{height:52px;display:flex;align-items:center}
 
 
 /* Loading placeholders use the same cards; ready changes paint, never spacing. */

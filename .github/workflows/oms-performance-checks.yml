@@ -17,6 +17,7 @@ jobs:
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
           node --test tests/performance/loading.cjs
+          node --test tests/performance/incremental-render.cjs
           node tests/performance/loading-brand.cjs
           node tests/home-summary/recovery.cjs
           node tests/home-summary/navigation.cjs

@@ -1,5 +1,6 @@
 (function(){
   const $=id=>document.getElementById(id);
+  const paint=(host,markup)=>window.OMSPageState?.paint?OMSPageState.paint(host,markup):host.innerHTML=markup;
   const companion=new URLSearchParams(location.search).get('app')==='calendar';
   const dateParameter=new URLSearchParams(location.search).get('date')||'';
   const dayPage=companion&&/^\d{4}-\d{2}-\d{2}$/.test(dateParameter);
@@ -82,7 +83,7 @@
       for(const item of timed){if(group.length&&item.start>=groupEnd)layout();if(!group.length)groupEnd=item.end;else groupEnd=Math.max(groupEnd,item.end);group.push(item);}layout();
       return `<div class="companion-week-column${key(d)===selected?' selected':''}" data-date="${key(d)}">${timed.map(i=>{const top=(i.start-start)/3600000*32,height=Math.max(16,(i.end-i.start)/3600000*32);return `<button type="button" class="companion-time-event" data-kind="event" data-id="${escape(i.id)}" style="top:${top}px;height:${height}px;left:${i.lane/i.lanes*100}%;width:${100/i.lanes}%" title="${escape(calendarTitle(i))}">${escape(calendarTitle(i))}</button>`;}).join('')}</div>`;
     }).join('');
-    $('calendarBoard').innerHTML=`<div class="companion-week"><div class="companion-week-heading"><span></span>${headers}</div><div class="companion-week-all"><span>종일</span>${allDay}</div><div class="companion-week-scroll" tabindex="0" aria-label="주간 시간표 · 위아래로 스크롤"><div class="companion-week-times"><div class="companion-hour-labels">${Array.from({length:24},(_,h)=>`<span style="top:${h*32}px">${pad(h)}:00</span>`).join('')}</div>${columns}</div></div></div>`;
+    paint($('calendarBoard'),`<div class="companion-week"><div class="companion-week-heading"><span></span>${headers}</div><div class="companion-week-all"><span>종일</span>${allDay}</div><div class="companion-week-scroll" tabindex="0" aria-label="주간 시간표 · 위아래로 스크롤"><div class="companion-week-times"><div class="companion-hour-labels">${Array.from({length:24},(_,h)=>`<span style="top:${h*32}px">${pad(h)}:00</span>`).join('')}</div>${columns}</div></div></div>`);
     const scroll=$('calendarBoard').querySelector('.companion-week-scroll');scroll.scrollTop=weekScrollTop;scroll.onscroll=()=>weekScrollTop=scroll.scrollTop;
   }
   function calendarTitle(item){
@@ -110,6 +111,7 @@
     return `<button type="button" class="calendar-week-entry ${task?'task':''}${late?' late':''}" data-kind="${item.kind}" data-id="${escape(item.id)}" title="${escape(title)}"><span class="calendar-week-bullet" aria-hidden="true">•</span><span class="calendar-week-type">${task?'To do':'일정'}</span>${late?'<span class="calendar-late-badge">지연</span>':''}${task?OMSMissionTasks.propertyTag(item,ownPropertyId):''}<span class="calendar-week-title">${escape(title)}</span></button>`;
   }
   function renderHeader(){
+    window.OMSPageState?.open(session,companion?'calendar-app-view':'calendar-oms-view').write('position',{date:key(focusDate),view});
     $('rangeTitle').textContent=view==='month'?`${focusDate.getFullYear()}년 ${focusDate.getMonth()+1}월`:view==='week'?(companion?`${range()[0].getMonth()+1}월 ${range()[0].getDate()}–${addDays(range()[0],6).getMonth()!==range()[0].getMonth()?(addDays(range()[0],6).getMonth()+1)+'월 ':''}${addDays(range()[0],6).getDate()}일`:'이번 주 일정'):`${focusDate.getMonth()+1}월 ${focusDate.getDate()}일 ${dayNames[focusDate.getDay()]}요일`;
     document.querySelector('.calendar-toolbar').classList.toggle('week-mode',view==='week');
     $('calendarBoard').dataset.calendarView=view;
@@ -123,7 +125,7 @@
       const items=boardItems(date),outside=date.getMonth()!==focusDate.getMonth();
       cells.push(`<div class="calendar-day${outside?' other':''}${sameDay(date,now)?' today':''}" data-date="${key(date)}"><button class="calendar-day-number" type="button" aria-label="${key(date)} ${companion?'선택':'일정 추가'}">${date.getDate()}</button>${items.slice(0,2).map(item=>itemMarkup(item)).join('')}${items.length>2?`<span class="calendar-more">+${items.length-2}건</span>`:''}</div>`);
     }
-    $('calendarBoard').innerHTML=`<div class="calendar-weekdays">${dayNames.map(day=>`<span>${day}</span>`).join('')}</div><div class="calendar-month">${cells.join('')}</div>`;
+    paint($('calendarBoard'),`<div class="calendar-weekdays">${dayNames.map(day=>`<span>${day}</span>`).join('')}</div><div class="calendar-month">${cells.join('')}</div>`);
   }
   function renderWeek(){
     if(companion){renderCompanionWeek();return;}
@@ -133,11 +135,11 @@
       const heading=`<h2>${isToday?'<span class="calendar-today-label">Today</span>':''}<span>${date.getMonth()+1}월 ${date.getDate()}일 ${dayNames[date.getDay()]}요일</span></h2>`;
       cards.push(`<div class="calendar-week-card${isToday?' today':''}" data-date="${key(date)}">${heading}${items.length?`<div class="calendar-week-items">${items.map(weekItemMarkup).join('')}</div>`:'<span class="calendar-empty">일정 없음 · 눌러서 추가</span>'}</div>`);
     }
-    $('calendarBoard').innerHTML=`<div class="calendar-week-grid">${cards.join('')}</div>`;
+    paint($('calendarBoard'),`<div class="calendar-week-grid">${cards.join('')}</div>`);
   }
   function renderDay(){
     const items=boardItems(focusDate);
-    $('calendarBoard').innerHTML=`<div class="calendar-day-view" data-date="${key(focusDate)}">${items.length?items.map(dayItemMarkup).join(''):'<div class="calendar-empty">일정이 없습니다.</div>'}</div>`;
+    paint($('calendarBoard'),`<div class="calendar-day-view" data-date="${key(focusDate)}">${items.length?items.map(dayItemMarkup).join(''):'<div class="calendar-empty">일정이 없습니다.</div>'}</div>`);
   }
   function render(){
     renderHeader();if(dayPage)$('calendarBoard').replaceChildren();else if(view==='month')renderMonth();else if(view==='week')renderWeek();else renderDay();
@@ -146,16 +148,16 @@
     $('companionTodoLink').href=todoUrl();
     const items=itemsFor(date),priority={urgent:2,important:1,normal:0};
     const due=items.filter(i=>i.kind==='task').sort((a,b)=>Number(b.late)-Number(a.late)||(priority[b.priority]||0)-(priority[a.priority]||0)||a.sort-b.sort);
-    $('companionTasks').innerHTML=due.map(companionItemMarkup).join('')||'<p class="calendar-empty">할 일이 없습니다.</p>';
+    paint($('companionTasks'),due.map(companionItemMarkup).join('')||'<p class="calendar-empty">할 일이 없습니다.</p>');
     const dayEvents=items.filter(i=>i.kind==='event').sort((a,b)=>Number(!!a.all_day)-Number(!!b.all_day)
       ||(a.all_day?String(a.created_at||'').localeCompare(String(b.created_at||'')):a.sort-b.sort));
-    $('companionEvents').innerHTML=dayEvents.map(companionItemMarkup).join('')||'<p class="calendar-empty">일정이 없습니다.</p>';
+    paint($('companionEvents'),dayEvents.map(companionItemMarkup).join('')||'<p class="calendar-empty">일정이 없습니다.</p>');
     $('companionEventCount').textContent=items.filter(i=>i.kind==='event').length;
     $('companionTaskCount').textContent=due.length;
     $('calendarBoard').querySelectorAll('[data-date]').forEach(node=>node.classList.toggle('companion-selected',node.dataset.date===key(date)));
   }
   async function rpc(action,event){
-    const {data,error}=await window.omgSupabase.rpc('calendar_event_action',{p_access_token:session.accessToken,p_action:action,p_event:event});
+    const {data,error}=await (window.OMSReads||window.omgSupabase).rpc('calendar_event_action',{p_access_token:session.accessToken,p_action:action,p_event:event});
     if(error||!data?.ok)throw new Error(data?.message||error?.message||'캘린더를 불러오지 못했습니다.');
     return data;
   }
@@ -167,7 +169,7 @@
     const cached=store?.read(cacheKey);
     if(cached){events=cached.events;tasks=cached.tasks;employees=cached.employees;render();$('calendarMessage').textContent='이전 내역 · 최신 정보 확인 중…';}
     try{
-      const shared=async()=>{const {data,error}=await window.omgSupabase.rpc('list_shared_calendar_board',{p_access_token:session.accessToken,p_property_ids:selectedPropertyIds,p_from:dayStart(start),p_to:dayStart(end)});if(error||!data?.ok)throw Error(data?.message||error?.message||'캘린더를 불러오지 못했습니다.');return data;};
+      const shared=async()=>{const {data,error}=await (window.OMSReads||window.omgSupabase).rpc('list_shared_calendar_board',{p_access_token:session.accessToken,p_property_ids:selectedPropertyIds,p_from:dayStart(start),p_to:dayStart(end)});if(error||!data?.ok)throw Error(data?.message||error?.message||'캘린더를 불러오지 못했습니다.');return data;};
       const [board,missionData,privateItems,directory]=await Promise.all([
         isOwner&&selectedPropertyIds.length?shared():rpc('list',{range_start:dayStart(start),range_end:dayStart(end)}),
         OMSMissionTasks.load(session,{isOwner,propertyIds:isOwner?selectedPropertyIds:undefined}),
@@ -311,7 +313,7 @@
   $('deleteEvent').onclick=async()=>{if(!confirm('이 일정을 삭제할까요?'))return;const button=$('deleteEvent');button.disabled=true;try{const id=$('eventId').value;if(events.find(i=>i.id===id)?.private_owner_id)await OMSMissionTasks.privateAction(session,'delete',{id});else await rpc('delete',{id});closeEditor();await refresh();}catch(error){$('eventFormMessage').textContent=error.message;}finally{button.disabled=false;}};
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&session)refresh();});
   (async()=>{session=await window.omgSession.require({allowCompleted:true});if(!session)return;
-    isOwner=session.sessionKind==='owner';if(companion)$('companionControls').hidden=!isOwner;timezone=session.timezone||'Asia/Seoul';focusDate=today();restoreView();if(dayPage){view='day';const requested=parseKey(dateParameter);if(key(requested)===dateParameter)focusDate=requested;}
+    isOwner=session.sessionKind==='owner';if(companion)$('companionControls').hidden=!isOwner;timezone=session.timezone||'Asia/Seoul';focusDate=today();restoreView();const position=window.OMSPageState?.open(session,companion?'calendar-app-view':'calendar-oms-view').read('position');if(position&&/^\d{4}-\d{2}-\d{2}$/.test(position.date)&&key(parseKey(position.date))===position.date)focusDate=parseKey(position.date);if(dayPage){view='day';const requested=parseKey(dateParameter);if(key(requested)===dateParameter)focusDate=requested;}
     try{const saved=JSON.parse(localStorage.getItem(viewKey()+':visibility'));if(saved&&typeof saved.event==='boolean'&&typeof saved.task==='boolean')visibleKinds=saved;}catch(_){}$('showCalendarEvents').checked=visibleKinds.event;$('showCalendarTasks').checked=visibleKinds.task;
     $('targetFieldset').hidden=!isOwner;
     if(isOwner){const own=await window.omgWorkConfig.load(session.accessToken);ownPropertyId=own.property.property_id;const control=await window.omgPropertySelector.mount({accessToken:session.accessToken,permission:'missions',alwaysShow:companion,allLabel:companion?'전체':'All',host:$('calendarPropertyPicker'),onChange:async ids=>{selectedPropertyIds=ids;await refresh();}});selectedPropertyIds=control.selectedIds();}

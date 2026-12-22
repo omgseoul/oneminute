@@ -123,7 +123,7 @@ const read=f=>fs.readFileSync(f,'utf8');
     const counts=[...document.querySelectorAll('#homeCleaning .home-cleaning-count')];
     return {heights:['todayOverview','homeSchedule','homeCleaning','homeEventsDisplay'].map(id=>document.getElementById(id).getBoundingClientRect().height),fonts:counts.map(e=>parseFloat(getComputedStyle(e).fontSize)),cellsFit:counts.every(e=>{const r=e.getBoundingClientRect();return r.top>=card.top&&r.bottom<=card.bottom;}),more:!!document.querySelector('#homeCleaning .home-cleaning-more'),overflow:document.documentElement.scrollWidth>innerWidth};
    });
-   assert.equal(sizing.heights[2],66,'cleaning height is unchanged');for(const index of [0,1,3])assert(Math.abs(sizing.heights[index]-65.4)<.04,'5% padding reduction only: '+sizing.heights);
+   assert.equal(sizing.heights[2],66,'cleaning height is unchanged');for(const index of [0,1])assert.equal(sizing.heights[index],66,'fixed task and schedule viewport');assert(Math.abs(sizing.heights[3]-65.4)<.04,'feed height is unchanged');
    assert(sizing.fonts.every(n=>Math.abs(n-13*scale)<.02),'mobile font enlargement is preserved');
    assert(sizing.cellsFit,'all cleaning counts remain inside the card');
    assert.equal(sizing.more,branches>5);assert(!sizing.overflow);

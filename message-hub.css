@@ -249,5 +249,13 @@ html:has(body.bot-open){scrollbar-gutter:auto}
 
 
 /* Reserve the tab row until the server returns the permitted tab set. */
-.hub-tabs{min-height:54px}
+.hub-tabs,.hub-tabs.owner-hub{height:40px;min-height:40px;grid-template-columns:repeat(2,minmax(0,1fr)) 40px}
+.hub-tabs.owner-hub{grid-template-columns:repeat(3,minmax(0,1fr)) 40px}
+.hub-tabs>[data-hub],.hub-tabs.owner-hub>[data-hub]{padding:4px 1px;line-height:1.25;min-height:0}
+.hub-tabs>[data-hub].active{padding-bottom:4px}
+.hub-tabs .hub-actions{margin-left:2px}
+.hub-tabs .hub-actions #searchToggle{width:38px!important;height:38px!important;min-height:0;padding:7px!important}
+.hub-tabs>[data-hub],.hub-tabs.owner-hub>[data-hub]{display:flex;align-items:center;justify-content:center;gap:4px}
+.hub-tabs>[data-hub] small:not(:empty){position:static;flex:none;height:16px;min-width:16px;padding:0 4px;box-shadow:none}
+.oms-shell-page[data-oms-page=messages] .shell>.top{margin-bottom:4px!important}
 .hub-tabs[aria-busy="true"]{visibility:hidden}

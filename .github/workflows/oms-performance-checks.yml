@@ -23,6 +23,7 @@ jobs:
           node tests/home-summary/navigation.cjs
           node tests/performance/settings.cjs
           node tests/performance/layout-stability.cjs
+          node tests/performance/messenger-startup.cjs
           node tests/performance/status-notices.cjs
           node tests/calendar-controls-ui.cjs
           node tests/calendar-filters-browser.cjs

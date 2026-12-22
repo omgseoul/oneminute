@@ -69,3 +69,14 @@
 .month-grid,.month-grid>.day-cell{min-width:0;max-width:100%;box-sizing:border-box}
 .day-cell>strong,.day-cell>small,.day-cell>b{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .price-grid .day-cell small{white-space:normal;line-height:1.3}
+
+/* Fit the branch room filter, query and refresh on one mobile row. */
+.rate-title:empty{display:none}
+.rate-filter{align-items:center;gap:6px}
+.rate-filter>#room,.rate-filter>#occupancyRooms{flex:1 1 0;min-width:0;width:0}
+.rate-filter>#room{padding-inline:9px;font-size:13px}
+.rate-filter>#query{flex:0 0 auto;height:40px;min-height:40px;padding:0 12px;white-space:nowrap}
+.rate-filter>#refresh{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:8px;border:0;background:transparent}
+.rate-filter>#refresh svg{width:24px;height:24px}
+#baseReference{min-height:18px;margin:6px 0;font-size:11px}
+#baseReference.error{color:#b24350}

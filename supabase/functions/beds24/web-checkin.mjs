@@ -15,9 +15,11 @@ export const cleanGuestName=value=>String(value??'').normalize('NFC').replace(/\
 export const nameScore=(name,b)=>Math.max(similarity(cleanGuestName(name),cleanGuestName([b.firstName,b.lastName].filter(Boolean).join(' '))),similarity(cleanGuestName(name),cleanGuestName([b.lastName,b.firstName].filter(Boolean).join(' '))));
 export function referenceScore(value,b){
  const ref=reference(value),ota=reference(b.apiReference);
- // Sequential internal IDs are never fuzzy matched.
- if(ref===reference(b.id))return 1;
- if(!ota||ref.length<6)return 0;
+ // Guests use the reservation site's confirmation number only.
+ if(!ota||ref.length<5)return 0;
+ if(ref===ota)return 1;
+ // An internal ID must not pass even when it happens to resemble the OTA reference.
+ if(ref===reference(b.id)||ref.length<6)return 0;
  return similarity(ref,ota);
 }
 export function matchingBookings(rows,input,property,today,additional=false){
@@ -71,7 +73,8 @@ export function diagnostic(rows,property,day){
 export function documentAssessment(document,booking){
  const readable=document?.readable===true,score=nameScore(document?.guest_name,booking),name=score>=.9;
  const dates=validDate(document?.check_in)&&validDate(document?.check_out)&&document.check_in===booking.arrival&&document.check_out===booking.departure;
- const number=!!reference(document?.booking_reference)&&[booking.id,booking.apiReference].filter(x=>x!=null&&String(x).length>=5).some(x=>reference(x)===reference(document?.booking_reference));
+ const ota=reference(booking.apiReference);
+ const number=ota.length>=5&&reference(document?.booking_reference)===ota;
  return {matched:readable&&dates&&(name||number),diagnostics:[`확정서 판독: ${readable?'판독 가능':'판독 불가 또는 사진 간 정보 충돌'}`,`확정서 체크인·체크아웃 날짜: ${dates?'일치':'불일치 또는 판독되지 않음'}`,`확정서 이름: 일치율 ${Math.floor(score*1000)/10}% · ${name?'90% 이상':'90% 미만 또는 판독되지 않음'}`,`확정서 예약번호: ${number?'일치':'불일치 또는 판독되지 않음'}`,`통과 조건: 날짜 일치 + (이름 90% 이상 또는 예약번호 일치)`]};
 }
 export function documentMatches(document,booking){return documentAssessment(document,booking).matched;}

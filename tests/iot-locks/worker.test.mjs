@@ -25,7 +25,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
 }
 test('Korean local schedule uses exact time and PIN strategies preserve zeros',()=>{
  assert.equal(localTime('2026-11-26','09:00','Asia/Seoul'),Date.parse('2026-11-26T00:00Z'));
- assert.equal(choosePin({phone:'010-1234-0056'},new Set()),'0056');assert.equal(choosePin({apiReference:'OTA-123456'},new Set(),{pin_strategy:'booking'}),'3456');assert.equal(choosePin({id:987654},new Set(),{pin_strategy:'beds_booking'}),'7654');assert.equal(choosePin({},new Set(),{pin_strategy:'random_1_6'},()=>5),'6666');assert.equal(choosePin({phone:'000000000',mobile:'010-7654-9876'},new Set()),'9876');assert.equal(choosePin({phone:'010-1234-6789'},new Set(['6789']),{},()=>2),'2222');
+ assert.equal(choosePin({phone:'010-1234-0056'},new Set()),'0056');assert.equal(choosePin({apiReference:'OTA-123456'},new Set(),{pin_strategy:'booking'}),'3456');assert.equal(choosePin({id:987654,apiReference:'OTA-123456'},new Set(),{pin_strategy:'beds_booking'}),'3456');assert.equal(choosePin({},new Set(),{pin_strategy:'random_1_6'},()=>5),'6666');assert.equal(choosePin({phone:'000000000',mobile:'010-7654-9876'},new Set()),'9876');assert.equal(choosePin({phone:'010-1234-6789'},new Set(['6789']),{},()=>2),'2222');
 });
 for(const info of [[{code:'LOCK_PIN',text:'2468'}],[{code:'LOCK_PIN',text:''}],[{code:'LOCK_PIN',text:'1'},{code:'LOCK_PIN',text:'2'}]])test('any existing Lock info stops before TTLock and preserves values: '+JSON.stringify(info),async()=>{const f=fixture({info});await f.run();assert.equal(f.finishes[0].status,'failed');assert.match(f.finishes[0].error,/기존 Lock info.*삭제한 뒤/);assert(!f.calls.some(x=>x[0].startsWith('euapi.')));assert(!f.calls.some(x=>x[1]?.p_action==='api_reserve'));assert.deepEqual(f.book.infoItems,info);assert.throws(()=>pinUpdate(f.book,'1234'),/기존 Lock info/);});
 test('creates room and common door then writes exactly one LOCK_PIN',async()=>{const f=fixture();await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.book.infoItems[0].text,'6789');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8).length,1);assert(f.state.beds_write_intent);});
@@ -148,4 +148,38 @@ test('reservation offsets persist across retries, booking changes and original c
  await f.run(1,{early_hours:0,late_hours:0});assert.equal(f.state.applied_from,original,'zero restores baseline');
  const extended=fixture({booking:{arrival:'2026-11-25',departure:'2026-11-26'}});await extended.run(1,{late_hours:3});assert.equal(extended.finishes.at(-1).status,'done','12:00 now is after original 11:00 checkout but before extended 14:00');
  extended.book.status='cancelled';await extended.run(1,{late_hours:3});assert.equal(extended.finishes.at(-1).status,'revoked','cancellation still revokes extended code');
+});
+
+
+// OTA IDs and internal provider IDs must never be interchangeable.
+test('reservation PIN methods use the OTA reference, including legacy primary and secondary settings',()=>{
+ for(const method of ['booking','beds_booking']){
+  const b={id:987654,apiReference:'AB-001234',mobile:'12'};
+  assert.equal(choosePin(b,new Set(),{pin_strategy:method,pin_length:6}),'001234');
+  assert.equal(choosePin(b,new Set(),{pin_strategy:'mobile',pin_strategy_secondary:method,pin_length:4}),'1234');
+  for(const apiReference of [null,'','AB','12'])assert.equal(choosePin({...b,apiReference},new Set(),{pin_strategy:method},()=>3),'3333','missing OTA never falls back to internal ID');
+  assert.equal(choosePin(b,new Set(['1234']),{pin_strategy:method},()=>2),'2222','OTA collision keeps existing random fallback');
+ }
+});
+test('already issued internal-derived PIN is preserved when the strategy is corrected',async()=>{
+ const f=fixture({state:{pin:'2345'},booking:{apiReference:'OTA-008866'}});
+ Object.assign(f.settings,{pin_strategy:'beds_booking',pin_strategy_secondary:'none'});
+ await f.run();assert.equal(f.state.pin,'2345');assert.equal(f.finishes.at(-1).status,'done');
+ const before=structuredClone({pin:f.state.pin,info:f.book.infoItems,locks:[...f.locks]});
+ f.settings.pin_strategy='booking';f.book.apiReference='OTA-009977';f.calls.length=0;
+ await f.run();assert.deepEqual({pin:f.state.pin,info:f.book.infoItems,locks:[...f.locks]},before);
+ assert(!f.calls.some(x=>x[0].endsWith('/add')||x[0].endsWith('/change')||x[0].endsWith('/delete')||(x[0]==='beds24.com/api/v2/bookings'&&x[1]==='POST')));
+ assert(!f.calls.some(x=>x[0].includes('/messages')));
+});
+test('partial issuance retries retain the old PIN after changing to the OTA strategy',async()=>{
+ const f=fixture({state:{pin:'2345'},booking:{apiReference:'OTA-008866'},failAdd:true});f.settings.pin_strategy='beds_booking';
+ await f.run();assert.equal(f.finishes.at(-1).status,'waiting');
+ f.settings.pin_strategy='booking';await f.run(2);assert.equal(f.finishes.at(-1).status,'done');
+ assert.equal(f.state.pin,'2345');for(const rows of f.locks.values())assert.equal(rows[0].keyboardPwd,'2345');
+});
+test('old clients cannot save an internal-ID PIN method',async()=>{
+ const actions=[];const handler=createIotHandler({env:k=>({SUPABASE_URL:'https://db.test',SUPABASE_SERVICE_ROLE_KEY:'service'})[k],fetcher:async(url,opt)=>{const b=JSON.parse(opt.body);actions.push(b);return Response.json({ok:true,property_id:id});}});
+ const r=await handler(new Request('https://edge.test/iot-locks',{method:'POST',body:JSON.stringify({access_token:id,action:'save',data:{pin_strategy:'beds_booking',pin_strategy_secondary:'beds_booking'}})}));
+ assert.equal(r.status,200);assert.equal(actions.at(-1).p_data.pin_strategy,'booking');assert.equal(actions.at(-1).p_data.pin_strategy_secondary,'booking');
+ assert.deepEqual(actions.map(x=>x.p_action),['auth','save'],'no job retries or message actions');
 });

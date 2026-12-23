@@ -89,5 +89,15 @@ const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
  await db.exec('update omg_private.iot_platform_config set monthly_limit=2');await ctl('api_reserve');await ctl('api_reserve',{},id(2));await assert.rejects(()=>ctl('api_reserve'),/호출 한도/);const usage=await platform('status');assert.equal(usage.usage.used,2);assert.equal(usage.usage.remaining,0);assert.equal(usage.properties.length,2);
  for(const role of ['anon','authenticated'])for(const signature of ['public.iot_platform(uuid,text,jsonb)','public.iot_owner(uuid,text,jsonb)','public.iot_internal(text,uuid,jsonb)','omg_private.iot_scan()'])assert.equal((await query('select has_function_privilege($1,$2,\'EXECUTE\') b',[role,signature]))[0].b,false);
  for(const table of ['iot_jobs','iot_connections','iot_platform_config','iot_api_usage'])assert((await query('select relrowsecurity b from pg_class where oid=$1::regclass',['omg_private.'+table]))[0].b);
+ // Data correction changes neither job state, sent notices nor requeue fingerprints.
+ await db.query("update omg_private.iot_connections set pin_strategy='beds_booking',pin_strategy_secondary='beds_booking' where property_id=$1",[id(1)]);
+ const connectionsBefore=await query('select * from omg_private.iot_connections order by property_id');
+ const jobsBefore=await query('select * from omg_private.iot_jobs order by id'),messagesBefore=await query('select * from public.property_messages order by id');
+ const correction=fs.readFileSync('supabase/maintenance/iot_ota_reference_settings.sql','utf8');await db.exec(correction);
+ const expectedConnections=connectionsBefore.map(c=>({...c,pin_strategy:c.pin_strategy==='beds_booking'?'booking':c.pin_strategy,pin_strategy_secondary:c.pin_strategy_secondary==='beds_booking'?'booking':c.pin_strategy_secondary}));
+ assert.deepEqual(await query('select * from omg_private.iot_connections order by property_id'),expectedConnections,'only the selected number source changes; revision and dates stay identical');
+ assert.deepEqual(await query('select * from omg_private.iot_jobs order by id'),jobsBefore);assert.deepEqual(await query('select * from public.property_messages order by id'),messagesBefore);
+ await db.exec(correction);assert.deepEqual(await query('select * from omg_private.iot_connections order by property_id'),expectedConnections,'correction is idempotent');
  console.log('IOT database: authorization, isolated mapping, jobs, bot recipients, retries, live reconciliation, quota and RLS passed');
  }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

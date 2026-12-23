@@ -47,10 +47,24 @@ const proof={readable:true,guest_name:'ABCDEFGHIX',booking_reference:'',check_in
 assert.equal(nameScore(proof.guest_name,identity),.9);assert(documentMatches(proof,identity));
 assert(!documentMatches({...proof,guest_name:'ABCDEFGHXY'},identity));
 assert(documentMatches({...proof,guest_name:'',booking_reference:'REF123456'},identity));
-assert(documentMatches({...proof,guest_name:'Different Name',booking_reference:'987654'},identity));
+assert(!documentMatches({...proof,guest_name:'Different Name',booking_reference:'987654'},identity));
 assert(!documentMatches({...proof,check_out:'2026-11-20',booking_reference:'REF123456'},identity));
 assert(!documentMatches({...proof,readable:false,booking_reference:'REF123456'},identity));
 assert(!documentMatches({...proof,guest_name:'',booking_reference:''},identity));
 
 const {displayAccessCode}=await import('../../supabase/functions/beds24/web-checkin.mjs');
 for(const [code,suffix,expected] of [['0123','','0123'],['0123','#','0123#'],['0123','*','0123*'],['0123#','#','0123#'],['0123#','*','0123*'],['0123','invalid','0123']])assert.equal(displayAccessCode(code,suffix),expected);
+
+
+// Site reservation numbers only, including the OCR/document route.
+for(const apiReference of [b.apiReference,null,'', '12345679']){
+ const booking={...b,apiReference};
+ assert.equal(referenceScore(String(b.id),booking),0);
+ assert.equal(matchingBookings([booking],{...input,reference:String(b.id)},b.propertyId,day).length,0);
+ assert(!documentMatches({readable:true,guest_name:'Wrong Name',booking_reference:String(b.id),check_in:day,check_out:b.departure},booking));
+}
+assert.equal(referenceScore('00123',{...b,apiReference:'00123'}),1);
+assert.equal(referenceScore(String(b.id),{...b,apiReference:String(b.id)}),1,'an actual OTA reference remains valid even if numerically identical');
+assert(documentMatches({readable:true,guest_name:'Wrong Name',booking_reference:b.apiReference,check_in:day,check_out:b.departure},b));
+assert(documentMatches({readable:true,guest_name:input.name,booking_reference:String(b.id),check_in:day,check_out:b.departure},b),'correct name and dates still satisfy the separate identity route');
+console.log('OTA-only reference and document checks passed; existing stored access-code reads preserved');

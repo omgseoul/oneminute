@@ -5,7 +5,7 @@
 1. Operations center → TTLock: enter the **EU** Open Platform approved Client ID/Secret. Credentials go to Supabase Vault. Saving is not a live credential validation; the first property account connection validates them.
 2. Property → IOT 도어락 연동: connect the ordinary TTLock administrator account. Its password and mandated MD5 wire hash are never persisted. Only access/refresh tokens are stored in Vault.
 3. Map each OMS room to a Beds24 room type **and unit** and one TTLock lock. Optional common entrances receive the same booking PIN. Cross-property lock assignment is rejected.
-4. Choose primary and secondary methods: phone/mobile/OTA reference/Beds24 ID suffix or random digits. Both methods have independent digit lengths (4–9). Missing/short/placeholder primary values try the secondary; a duplicate on any mapped lock, or failure of both methods, falls back to random using the primary digit length. Explicit random methods use their own selected length. Set creation day/time and validity times. Late bookings remain eligible.
+4. Choose primary and secondary methods: phone/mobile/OTA reference suffix or random digits. Both methods have independent digit lengths (4–9). Missing/short/placeholder primary values try the secondary; a duplicate on any mapped lock, or failure of both methods, falls back to random using the primary digit length. Explicit random methods use their own selected length. Set creation day/time and validity times. Late bookings remain eligible.
 5. Stop Beds24 TTLock automatic issuance for these rooms, then turn OMS issuance ON. Enabling requires the existing owner secondary password. Reservations are refreshed before enabling.
 
 Existing hardware must support remote custom passcodes through a gateway or WiFi (`addType=2`). No Bluetooth SDK calls or physical unlock operations are exposed. Each property starts OFF.
@@ -45,3 +45,10 @@ Live account authentication and physical-door validation require the operator-en
 Owners can read cloud logs only for locks mapped to the selected property. Opening the section makes no requests: select one lock to load its records. There is no All button. Default window is the last seven days; each request fetches up to 200 records from one lock. More first drains outstanding pages, then extends by seven days (up to 180 days). Tabs cache results; explicit refresh resets only the selected lock to seven days and preserves other locks’ cached results. There is no background polling. Each page/lock request consumes one counted API call, independent of returned row count; token refresh may add a call.
 
 Rows show lock alias, TTLock operator/passcode name, action and timestamp. Unnamed operators display `이용자 미등록`; common/shared credentials do not identify the physical person. The UI can resolve an old OMS UUID against the property's already-loaded job list without additional TTLock calls. Four equal-width lock buttons wrap per row. Web-checkin custom guest PIN selection remains a separate capability.
+
+
+## Reservation-number policy
+
+Reservation-based issuance uses only Beds24 `apiReference` (the OTA/site confirmation number). The old `beds_booking` method is accepted only as an alias for the OTA method, including settings submitted by older apps. Missing or unusable OTA values follow the configured secondary/random fallback; `booking.id` is never a PIN source. Existing `state.pin`, lock grants, LOCK_PIN/PINSET values and sent messages are not regenerated or resent.
+
+Apply `supabase/maintenance/iot_ota_reference_settings.sql` to normalize legacy settings without incrementing connection revisions (which would requeue existing jobs). This update does not touch job state, delivery records or templates.

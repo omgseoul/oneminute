@@ -14,7 +14,7 @@
  omgPropertySelector.mountSingle({host:$('iotPropertyPicker'),title:'지점 선택',items:properties.map(p=>({value:p.property_id,label:p.property_name,meta:p.is_own?'본지점':''})),value:propertyId,onChange:id=>{if(id!==propertyId)location.href='iot-lock-settings.html?property_id='+encodeURIComponent(id);}});
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
  const status=(v,bad=false)=>{$('iotStatus').textContent=v;$('iotStatus').classList.toggle('error',bad);};
- async function request(action,data={},fn='iot-locks'){const r=await fetch(OMG_SUPABASE.url+'/functions/v1/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:OMG_SUPABASE.publishableKey},body:JSON.stringify({access_token:session.accessToken,action,data:{...data,property_id:propertyId}}),signal:AbortSignal.timeout(60000)}),v=await r.json();if(!r.ok||!v.ok)throw Error(v.message||'도어락 요청을 처리하지 못했습니다.');return v;}
+ async function request(action,data={},fn='iot-locks'){const r=await fetch(OMG_SUPABASE.url+'/functions/v1/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:OMG_SUPABASE.publishableKey},body:JSON.stringify({access_token:session.accessToken,action,data:{...data,property_id:propertyId}}),signal:AbortSignal.timeout(60000)}),v=await r.json();if(!r.ok||!v.ok)throw Error(v.message||'도어락 요청을 처리하지 못했습니다.');if(v.settings)for(const key of ['pin_strategy','pin_strategy_secondary'])if(v.settings[key]==='beds_booking')v.settings[key]='booking';return v;}
  const options=(items,value)=>'<option value="">선택</option>'+items.map(([id,name])=>`<option value="${esc(id)}" ${String(id)===String(value)?'selected':''}>${esc(name)}</option>`).join('');
  function mappings(){if(!rows.length)rows=[blankMapping()];const host=$('iotMappings');host.replaceChildren();rows.forEach((m,i)=>{
   const el=document.createElement('div');el.className='iot-map';const units=state.inventory.flatMap(t=>(t.units||[]).map(u=>[t.id+':'+u.id,`${u.name||u.id} · ${t.name||t.id}`]));
@@ -110,3 +110,4 @@
  $('iotLogMore').onclick=()=>loadLogs(false,true);
  await run('get');
 })().catch(e=>{document.getElementById('iotStatus').textContent=e.message;});
+

@@ -1,0 +1,33 @@
+name: PMS channel foundation
+on:
+  pull_request:
+    paths:
+      - 'pms-channel-preparation.*'
+      - 'pms-calendar.html'
+      - 'supabase/functions/_shared/channel-contract.mjs'
+      - 'supabase/migrations/*pms_channel_foundation.sql'
+      - 'tests/pms/channel-*'
+      - '.github/workflows/pms-channel-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/attendance-nfc/package-lock.json
+      - run: npm ci --prefix tests/attendance-nfc --ignore-scripts --no-audit --no-fund
+      - run: node tests/pms/channel-foundation.cjs
+        env:
+          NODE_PATH: tests/attendance-nfc/node_modules
+      - run: node --test tests/pms/channel-contract.mjs
+      - run: tests/attendance-nfc/node_modules/.bin/playwright install --with-deps chromium
+      - run: node tests/pms/channel-preparation-browser.cjs
+        env:
+          NODE_PATH: tests/attendance-nfc/node_modules

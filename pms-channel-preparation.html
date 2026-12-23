@@ -1,0 +1,13 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#304d70"><title>채널 연동 준비 · OMS</title><link rel="stylesheet" href="pms-channel-preparation.css?v=20261223-1"></head><body>
+<header><a href="app.html" aria-label="OMS 홈"><img src="oms-header-wordmark.svg?v=20261220-navy-gray-logo" alt="OMS"></a><h1>채널 연동 준비</h1><a href="pms-calendar.html">PMS</a></header>
+<main><p id="accessState" role="status">관리자 권한 확인 중…</p><div id="app" hidden>
+<div class="controls"><label for="property">지점</label><select id="property"></select><button id="prepare" type="button">준비 자료 갱신</button></div>
+<section><div class="badges"><b>Channex 미연동</b><span>실제 전송 꺼짐</span></div><p>현재 저장된 Beds24 자료로 전환 준비 상태를 확인합니다. 갱신 시점의 자료이며 실시간 재고가 아닙니다.</p><small id="prepared">아직 준비 자료가 없습니다.</small></section>
+<div id="report" hidden>
+<div class="counts"><section><span>객실 타입</span><strong id="types">—</strong></section><section><span>객실</span><strong id="units">—</strong></section><section><span>예약 자료</span><strong id="bookings">—</strong></section></div>
+<section><h2>확인할 항목</h2><ul id="issues"></ul><p>사이트 예약번호가 없는 항목은 직접 예약인지 확인합니다. 다른 번호로 자동 대체하지 않습니다.</p></section>
+<section><h2>요금 자료</h2><p id="rates"></p><small>표시된 시작일과 종료일 사이에도 빈 날짜가 있을 수 있습니다. 기본가·배율과 실제 판매가를 대조한 후 연결합니다.</small></section>
+<section><h2>객실 타입</h2><ul id="roomTypes"></ul></section>
+</div><section><h2>다음 단계</h2><ol><li>누락 예약번호·객실·요금 자료 확인</li><li>Channex 테스트 계정 신청 및 숙소·객실·요금제 연결</li><li>예약 수신·요금 전송·메시지 테스트 후 한 지점부터 전환</li></ol><small>기존 메시지와 도어락 비밀번호는 유지합니다. PMS 시뮬레이션 예약은 가져오지 않습니다.</small></section>
+</div></main><div id="status" role="status" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js?v=20261116-egress"></script><script src="supabase-client.js?v=20261221-performance"></script><script type="module" src="pms-channel-preparation.js?v=20261223-1"></script></body></html>

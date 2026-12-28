@@ -1,7 +1,9 @@
 import {dateKey,addDays,monthShift,calendarDays,itemsForDay,orderTasks} from './calendar-widget-model.mjs';
 const $=id=>document.getElementById(id),desktop=window.OMSDesktop;
 const query=new URLSearchParams(location.search),kind=query.get('kind')==='todo'?'todo':'calendar';
-const fixedScope=kind==='todo'&&['business','personal'].includes(query.get('scope'))?query.get('scope'):'';
+const rawWidgetId=query.get('widget')||'',widgetId=kind==='todo'&&/^(todo|todo-personal|todo-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.test(rawWidgetId)?rawWidgetId:'';
+const initialScope=widgetId&&query.get('initial_scope')==='personal'?'personal':'business';
+const fixedScope=!widgetId&&kind==='todo'&&['business','personal'].includes(query.get('scope'))?query.get('scope'):'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const channel=new BroadcastChannel('oms-calendar-desktop-v1');
 let session=null,identity='',sequence=0,busy=false,queued=false,focus=dateKey(),events=[],tasks=[],properties=[],hasData=false;
@@ -9,9 +11,10 @@ let lastDay='',lastUpdated=0;
 const zone=()=>session?.timezone||'Asia/Seoul';
 const sessionKey=s=>s?JSON.stringify([s.accessToken,s.sessionKind,s.ownerId,s.employeeId,s.propertyId]):'';
 const legacyPrefKey=()=>`oms.windows.widget.v1:${kind}:${session?.sessionKind}:${session?.ownerId||session?.employeeId}`;
-const prefKey=()=>legacyPrefKey()+(fixedScope?`:${fixedScope}`:'');
+const prefKey=()=>legacyPrefKey()+(widgetId?`:instance:${widgetId}`:fixedScope?`:${fixedScope}`:'');
+function savedPreferences(){const current=localStorage.getItem(prefKey());if(current)return current;if(widgetId==='todo-personal')return localStorage.getItem(legacyPrefKey()+':personal');if(widgetId==='todo')return localStorage.getItem(legacyPrefKey()+':business')||localStorage.getItem(legacyPrefKey());return fixedScope==='business'?localStorage.getItem(legacyPrefKey()):null;}
 function save(){if(session)localStorage.setItem(prefKey(),JSON.stringify(Object.fromEntries(['scope','property','roles','view','eventsVisible','tasksVisible'].map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))));}
-function restore(){try{const v=JSON.parse(localStorage.getItem(prefKey())||(fixedScope==='business'?localStorage.getItem(legacyPrefKey()):null)||'{}');for(const [id,value] of Object.entries(v)){const el=$(id);if(!el||fixedScope&&id==='scope')continue;if(el.type==='checkbox'&&typeof value==='boolean')el.checked=value;else if([...el.options||[]].some(o=>o.value===value))el.value=value;}}catch{}if(fixedScope)$('scope').value=fixedScope;}
+function restore(){for(const id of ['scope','property','roles','view'])$(id).selectedIndex=0;$('eventsVisible').checked=$('tasksVisible').checked=true;$('scope').value=initialScope;try{const v=JSON.parse(savedPreferences()||'{}');for(const [id,value] of Object.entries(v)){const el=$(id);if(!el||fixedScope&&id==='scope')continue;if(el.type==='checkbox'&&typeof value==='boolean')el.checked=value;else if([...el.options||[]].some(o=>o.value===value))el.value=value;}}catch{}if(fixedScope)$('scope').value=fixedScope;save();}
 function notice(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
 function openPage(page,args={}){if(desktop)return desktop.openPage(page,args);const p=new URL(page==='todo'?'mission.html':'calendar.html',location.href);p.searchParams.set('app',page==='todo'?'calendar-todo':'calendar');for(const [k,v]of Object.entries(args))p.searchParams.set(k,v);window.open(p.href,'oms-calendar');}
 function signedOut(){sequence++;session=null;identity='';hasData=false;events=[];tasks=[];$('days').replaceChildren();$('taskList').replaceChildren();$('content').hidden=true;$('emptyState').hidden=false;$('emptyText').textContent='앱에서 로그인하면 일정과 To do가 표시됩니다.';$('login').hidden=false;$('retry').hidden=true;notice('로그인 필요');}

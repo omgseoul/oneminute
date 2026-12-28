@@ -1,6 +1,6 @@
 {
   "name": "oms-calendar-windows",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "OMS Calendar with desktop calendar and To do widgets",
   "author": "OMG Works",
   "license": "UNLICENSED",
@@ -8,7 +8,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/policy.test.cjs tests/model.test.mjs",
+    "test": "node --test tests/policy.test.cjs tests/model.test.mjs tests/widget-state.test.cjs",
     "test:desktop": "node tests/desktop.cjs",
     "icons": "node scripts/icons.cjs",
     "dist:win": "npm run icons && npm run native && electron-builder --win nsis --x64 --arm64 --publish never",
@@ -31,6 +31,7 @@
     "files": [
       "main.cjs",
       "policy.cjs",
+      "widget-state.cjs",
       "desktop-layer.cjs",
       "preload.cjs",
       "offline.html",

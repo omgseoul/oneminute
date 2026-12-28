@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM?{executablePath:process.env.OMS_CHROMIUM}:{})});
  try{
   for(const width of [320,360,412,800]){
    const page=await browser.newPage({viewport:{width,height:840}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -76,6 +76,16 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
    assert.equal(await page.locator('#eventDate').inputValue(),'2026-11-25');await page.keyboard.press('Escape');
    await page.locator('#calendarDateAdd').click();await page.locator('#calendarDateTask').click();
    await page.waitForURL('**/mission.html?**date=2026-11-25**');
+   if(width===800){
+    await page.goto('https://oms.test/calendar.html?app=calendar&date=2026-11-26');await page.evaluate(fixture);await page.evaluate(()=>{window.OMSDesktop={command(){},openPage(){}};});
+    await page.addScriptTag({path:'calendar-desktop.js'});await page.addScriptTag({path:'property-selector.js'});await page.addScriptTag({path:'calendar.js'});await page.addScriptTag({path:'oms-shell.js'});
+    await page.locator('#companionEvents .calendar-empty').waitFor();
+    assert.equal(await page.locator('#calendarDateActions,#calendarDateAdd').count(),0,'Windows has no floating compose menu');
+    for(const id of ['companionAddEvent','companionAddTask']){assert(await page.locator('#'+id).isVisible());const size=await page.locator('#'+id).evaluate(el=>{const b=el.getBoundingClientRect(),card=el.closest('.companion-card').getBoundingClientRect(),title=el.parentElement.querySelector('h3').getBoundingClientRect();return {width:b.width,height:b.height,right:card.right-b.right,aligned:Math.abs((b.top+b.height/2)-(title.top+title.height/2))<2};});assert.equal(size.width,28);assert.equal(size.height,28);assert(size.right<16&&size.aligned,'composer sits in the card top-right');}
+    await page.locator('#companionAddEvent').click();await page.locator('#eventDialog[open]').waitFor();assert.equal(await page.locator('#eventDate').inputValue(),'2026-11-26');await page.keyboard.press('Escape');
+    await page.screenshot({path:'/tmp/calendar-windows-card-compose.png',fullPage:true});
+    await page.locator('#companionAddTask').click();await page.waitForURL('**/mission.html?**date=2026-11-26**');assert.equal(new URL(page.url()).searchParams.get('create'),'1');
+   }
    assert.deepEqual(errors,[]);await page.close();
   }
   console.log('PASS companion 320–800px header, icons, selected-day cards, display toggles, 7-day timeline, overnight events, 24h scroll, navigation, settings and direct To do links');

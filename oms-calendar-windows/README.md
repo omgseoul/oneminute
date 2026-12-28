@@ -1,10 +1,10 @@
 # OMS Calendar Windows
 
-Electron desktop shell for the existing OMS Calendar companion. The app and calendar, business To do and personal To do widgets share the same persistent Chromium partition. Authentication and all data operations use the existing OMS authorization and RPCs. No new backend tables, service credentials, or guest-message actions are introduced.
+Electron desktop shell for the existing OMS Calendar companion. The app and calendar and independently configurable To do widgets share the same persistent Chromium partition. Authentication and all data operations use the existing OMS authorization and RPCs. No new backend tables, service credentials, or guest-message actions are introduced.
 
 ## Use
 
-Install the x64 executable on Intel/AMD Windows 10/11, or arm64 on ARM Windows. Sign in with the existing OMS account. Choose **위젯 → 달력 위젯 표시 / 사업 To do 위젯 표시 / 개인 To do 위젯 표시**. Drag the widget header and resize its edges; ⌖ toggles always-on-top. Close the main window to keep widgets running. Exit fully from the tray menu. Autostart is opt-in.
+Install the x64 executable on Intel/AMD Windows 10/11, or arm64 on ARM Windows. Sign in with the existing OMS account. Choose **위젯 → 달력 위젯 표시 / To do 위젯**. Every To do selection creates a new window. Choose business/personal, property and role filters inside each window; preferences are isolated by account and stable window ID. Drag the widget header and resize its edges; ⌖ toggles always-on-top. Close the main window to keep widgets running. Exit fully from the tray menu. Autostart is opt-in.
 
 The widgets are independent desktop windows, not Windows 11 Widgets Board providers. They refresh every minute, on focus/resume, and after a successful To do completion. Existing data remains visible on temporary connection errors; a restart requires online session verification. Logout clears every widget immediately, including when an earlier request completes later. Photo-required tasks open the existing app editor rather than bypassing attachment requirements.
 
@@ -21,9 +21,11 @@ Remote contents have nodeIntegration off, sandbox and contextIsolation on. IPC v
 
 Native Windows reminders and Win+W board providers are not part of v1.0.0. Website changes are loaded normally; native updates require a new installer. The setup preserves app data on upgrades and uninstall, matching a regular desktop application.
 
-## Desktop persistence (1.1.0)
+## Desktop persistence (1.2.0)
 
-Business and personal To do use separate windows and preference keys; the existing `todo` native window state is reused for the business widget. The original unscoped web widget remains compatible with 1.0.0.
+To do windows use independent stable IDs, positions and preference keys. Existing 1.1 business and personal window IDs and geometry are retained; their scope-specific preferences are copied on first load and become editable. Old 1.0/1.1 binaries still load their original unscoped/fixed-scope routes compatibly.
+
+On Windows, schedule and To do cards each expose a small top-right pencil. The date-detail page no longer shows a bottom-right composer. The selected date is passed to the existing editors. Android navigation is unchanged.
 
 The default ▣ desktop mode uses a small .NET Framework Win32 helper. It listens for foreground/minimize events and maintains opted-in OMS windows above the desktop and below ordinary applications, including after Win+D. It does not intercept shortcuts, inject into Explorer, change window parents/DPI awareness, or touch another application’s windows. It validates each HWND belongs to its parent OMS process, exits when that process or its input pipe closes, and has a timer fallback for shell changes. Normal floating mode and always-on-top remain available.
 

@@ -18,6 +18,7 @@ const {fixture}=require('./fixture.cjs');
     console.log('PASS shared login, scoped properties, safe content, secure renderer and IPC validation');
     await cal.selectOption('#view','fortnight');await cal.waitForFunction(()=>document.querySelectorAll('.day').length===14);await cal.selectOption('#view','month');await cal.waitForFunction(()=>document.querySelectorAll('.day').length>=28);
     const original=await cal.locator('#periodTitle').innerText();await cal.click('#next');await cal.waitForFunction(x=>document.querySelector('#periodTitle').textContent!==x,original);await cal.click('#periodTitle');await cal.waitForFunction(x=>document.querySelector('#periodTitle').textContent===x,original);
+    assert.equal(await cal.evaluate(()=>document.querySelector('.legend').getBoundingClientRect().bottom<=document.querySelector('footer').getBoundingClientRect().top),true);
     await cal.uncheck('#eventsVisible');assert.equal(await cal.locator('[data-kind=event]').count(),0);await cal.check('#eventsVisible');
     await cal.click('#pin');await cal.waitForFunction(()=>document.querySelector('#pin').getAttribute('aria-pressed')==='true');
     await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('kind=calendar'));w.setBounds({x:80,y:90,width:480,height:570});});
@@ -41,5 +42,5 @@ const {fixture}=require('./fixture.cjs');
     const calAgain=app.windows().find(p=>p.url().includes('kind=calendar'));assert.ok(calAgain);await calAgain.locator('.day').first().waitFor();
     const restored=await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('kind=calendar'));return {bounds:w.getBounds(),pin:w.isAlwaysOnTop()};});assert.equal(restored.pin,true);assert.equal(restored.bounds.width,480);assert.equal(restored.bounds.height,570);
     console.log('PASS close-to-tray, session persistence, widget reopen, size/position and pin restoration');
-  }finally{if(app)await app.close();await new Promise(r=>f.server.close(r));fs.rmSync(data,{recursive:true,force:true});}
+  }catch(error){if(app){for(const [i,page]of app.windows().entries()){await page.screenshot({path:path.join(out,`failure-${i}.png`)}).catch(()=>{});}}throw error;}finally{if(app)await app.close();await new Promise(r=>f.server.close(r));fs.rmSync(data,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1)});

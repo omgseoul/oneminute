@@ -23,11 +23,13 @@ internal static class DesktopProbe {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,StringBuilder name,int count);
  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+ [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
  static string Flag(bool value){return value?"true":"false";}
  static string Inspect(string value) {
   var h=new IntPtr(long.Parse(value,CultureInfo.InvariantCulture));RECT r;GetWindowRect(h,out r);
   var at=GetAncestor(WindowFromPoint(new POINT{x=r.left+(r.right-r.left)/2,y=r.top+(r.bottom-r.top)/2}),2);
-  return "{\"visible\":"+Flag(IsWindowVisible(h))+",\"minimized\":"+Flag(IsIconic(h))+",\"uncovered\":"+Flag(at==h)+"}";
+  int cloaked;DwmGetWindowAttribute(h,14,out cloaked,4);
+  return "{\"cloaked\":"+cloaked+",\"visible\":"+Flag(IsWindowVisible(h))+",\"minimized\":"+Flag(IsIconic(h))+",\"uncovered\":"+Flag(!IsIconic(h)&&at==h)+"}";
  }
  [STAThread] static int Main(string[] args) {
   if(args.Length<1)return 2;

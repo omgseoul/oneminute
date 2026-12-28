@@ -17,7 +17,7 @@ function desktopLayer(app,onChange=()=>{}){
   launch();
   return {
     get ready(){return ready;},
-    set(win,enabled){const old=tracked.get(win.id);if(old){send('remove '+old);tracked.delete(win.id);}if(enabled&&!win.isDestroyed()){const h=handle(win);tracked.set(win.id,h);if(ready)send('add '+h);}},
+    set(win,enabled,pinned=false){const old=tracked.get(win.id);if(old){send('remove '+old+(pinned?' pinned':''));tracked.delete(win.id);}if(enabled&&!win.isDestroyed()){const h=handle(win);tracked.set(win.id,h);if(ready)send('add '+h);}},
     remove(id){const h=tracked.get(id);if(h){send('remove '+h);tracked.delete(id);}},
     stop(){stopped=true;send('quit');child?.stdin.end();const processToStop=child;setTimeout(()=>processToStop?.kill(),1500).unref();}
   };

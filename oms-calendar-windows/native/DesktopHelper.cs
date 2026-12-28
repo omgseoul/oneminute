@@ -28,6 +28,7 @@ internal static class DesktopHelper {
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hwnd,int command);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd,IntPtr after,int x,int y,int width,int height,uint flags);
     static readonly HashSet<IntPtr> widgets=new HashSet<IntPtr>();
+    static readonly HashSet<IntPtr> elevated=new HashSet<IntPtr>();
     static readonly ConcurrentQueue<string> commands=new ConcurrentQueue<string>();
     static WinEvent callback;
     static uint owner;
@@ -61,7 +62,9 @@ internal static class DesktopHelper {
                 if(hidden)ShowWindowAsync(w,4); // SW_SHOWNOACTIVATE, never steal focus.
                 if(desktop||force||changed||hidden) {
                     if(w==foreground)continue; // A user may interact with an opted-in widget.
-                    var after=desktop?IntPtr.Zero:DesktopPredecessor();
+                    if(!desktop&&elevated.Remove(w))SetWindowPos(w,new IntPtr(-2),0,0,0,0,0x0001|0x0002|0x0010|0x4000);
+                    var after=desktop?new IntPtr(-1):DesktopPredecessor();
+                    if(desktop)elevated.Add(w);
                     SetWindowPos(w,after,0,0,0,0,0x0001|0x0002|0x0010|0x0040|0x4000);
                 }
             }
@@ -81,9 +84,9 @@ internal static class DesktopHelper {
             while(commands.TryDequeue(out line)) {
                 if(line=="quit"){stopped=true;break;}
                 var parts=line.Split(' ');long value;
-                if(parts.Length!=2||!long.TryParse(parts[1],out value))continue;
+                if(parts.Length<2||parts.Length>3||!long.TryParse(parts[1],out value))continue;
                 var hwnd=new IntPtr(value);
-                if(parts[0]=="remove")widgets.Remove(hwnd);
+                if(parts[0]=="remove"){widgets.Remove(hwnd);if(elevated.Remove(hwnd)&&Own(hwnd)&&(parts.Length<3||parts[2]!="pinned"))SetWindowPos(hwnd,new IntPtr(-2),0,0,0,0,0x0001|0x0002|0x0010|0x4000);}
                 else if(parts[0]=="add"&&Own(hwnd)){widgets.Add(hwnd);changed=true;}
             }
             if(stopped||parent.HasExited){Application.ExitThread();return;}

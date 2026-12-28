@@ -14,10 +14,10 @@ const widgetKinds=['calendar','todo','todo-personal'];
 const widgetTitles={calendar:'캘린더',todo:'사업 To do','todo-personal':'개인 To do'};
 function save(){clearTimeout(saving);saving=setTimeout(()=>{try{const dest=statePath();fs.writeFileSync(dest+'.tmp',JSON.stringify(state));fs.renameSync(dest+'.tmp',dest);}catch{}},150);}
 function workAreas(){return screen.getAllDisplays().map(d=>d.workArea);}
-function remember(kind,win){if(win.isDestroyed()||win.isMinimized())return;state[kind]={...(state[kind]||{}),bounds:win.getNormalBounds(),pinned:win.isAlwaysOnTop()};save();}
+function remember(kind,win){if(win.isDestroyed()||win.isMinimized())return;state[kind]={...(state[kind]||{}),bounds:win.getNormalBounds(),pinned:!!metadata.get(win.id)?.pinned};save();}
 function refreshWidgets(){for(const [kind,w]of windows)if(kind!=='main'&&!w.isDestroyed())w.webContents.send('oms:refresh-view');}
-function applyDesktop(kind,w){if(kind!=='main')desktopHost?.set(w,state[kind]?.desktop!==false&&!w.isAlwaysOnTop());}
-function windowInfo(w){const kind=metadata.get(w.id).kind;return {version:app.getVersion(),kind,pinned:w.isAlwaysOnTop(),desktopSupported:process.platform==='win32',desktopAvailable:!!desktopHost?.ready,desktop:kind!=='main'&&state[kind]?.desktop!==false&&!w.isAlwaysOnTop()};}
+function applyDesktop(kind,w){if(kind!=='main'){const pinned=!!metadata.get(w.id)?.pinned;desktopHost?.set(w,state[kind]?.desktop!==false&&!pinned,pinned);}}
+function windowInfo(w){const kind=metadata.get(w.id).kind;return {version:app.getVersion(),kind,pinned:!!metadata.get(w.id)?.pinned,desktopSupported:process.platform==='win32',desktopAvailable:!!desktopHost?.ready,desktop:kind!=='main'&&state[kind]?.desktop!==false&&!metadata.get(w.id)?.pinned};}
 function safeSender(event){
   const w=BrowserWindow.fromWebContents(event.sender);
   if(!w||!metadata.has(w.id)||event.senderFrame!==event.sender.mainFrame)throw Error('Untrusted frame');
@@ -31,7 +31,7 @@ function createWindow(kind,url){
   const initial=kind==='main'?undefined:{x:a.x+a.width-d.width-24-(kind==='todo-personal'?d.width+16:0),y:a.y+(kind.startsWith('todo')?Math.min(560,a.height-d.height-24):24)};
   const bounds=fitBounds(prefs.bounds||initial,areas,d);
   const w=new BrowserWindow({...bounds,minWidth:d.minWidth,minHeight:d.minHeight,show:false,frame:kind==='main',autoHideMenuBar:false,skipTaskbar:kind!=='main',alwaysOnTop:!!prefs.pinned,backgroundColor:'#ffffff',title:kind==='main'?'OMS Calendar':`OMS ${widgetTitles[kind]} 위젯`,icon:path.join(__dirname,'assets/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'persist:oms-calendar',backgroundThrottling:true}});
-  windows.set(kind,w);metadata.set(w.id,{kind,target:url});if(kind!=='main')w.setMenu(null);
+  windows.set(kind,w);metadata.set(w.id,{kind,target:url,pinned:!!prefs.pinned});if(kind!=='main')w.setMenu(null);
   w.once('ready-to-show',()=>{w.show();applyDesktop(kind,w);});
   w.on('resize',()=>remember(kind,w));w.on('move',()=>remember(kind,w));
   w.on('blur',()=>{if(kind==='main')refreshWidgets();});
@@ -93,8 +93,8 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
     ipcMain.handle('oms:refresh',e=>{safeSender(e);refreshWidgets();});
     ipcMain.handle('oms:command',(e,command)=>{const w=safeSender(e),meta=metadata.get(w.id);switch(command){
       case 'close':w.close();return;
-      case 'toggle-pin':w.setAlwaysOnTop(!w.isAlwaysOnTop());state[meta.kind]={...(state[meta.kind]||{}),desktop:!w.isAlwaysOnTop()};applyDesktop(meta.kind,w);remember(meta.kind,w);return w.isAlwaysOnTop();
-      case 'toggle-desktop':if(meta.kind==='main'||!desktopHost?.ready)throw Error('바탕화면 유지 기능을 사용할 수 없습니다. 앱을 다시 실행해주세요.');state[meta.kind]={...(state[meta.kind]||{}),desktop:state[meta.kind]?.desktop===false||w.isAlwaysOnTop()};if(state[meta.kind].desktop)w.setAlwaysOnTop(false);applyDesktop(meta.kind,w);remember(meta.kind,w);return state[meta.kind].desktop;
+      case 'toggle-pin':meta.pinned=!meta.pinned;w.setAlwaysOnTop(meta.pinned);state[meta.kind]={...(state[meta.kind]||{}),desktop:!meta.pinned};applyDesktop(meta.kind,w);remember(meta.kind,w);return meta.pinned;
+      case 'toggle-desktop':if(meta.kind==='main'||!desktopHost?.ready)throw Error('바탕화면 유지 기능을 사용할 수 없습니다. 앱을 다시 실행해주세요.');state[meta.kind]={...(state[meta.kind]||{}),desktop:state[meta.kind]?.desktop===false||meta.pinned};if(state[meta.kind].desktop){meta.pinned=false;w.setAlwaysOnTop(false);}applyDesktop(meta.kind,w);remember(meta.kind,w);return state[meta.kind].desktop;
       case 'retry':w.loadURL(meta.target).catch(()=>{});return;
       case 'menu':Menu.buildFromTemplate(settingsMenu()).popup({window:w});return;
       default:throw Error('Unknown command');

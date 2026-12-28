@@ -1,0 +1,43 @@
+{
+  "name": "oms-calendar-windows",
+  "version": "1.0.0",
+  "description": "OMS Calendar with desktop calendar and To do widgets",
+  "author": "OMG Works",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/policy.test.cjs tests/model.test.mjs",
+    "test:desktop": "node tests/desktop.cjs",
+    "icons": "node scripts/icons.cjs",
+    "dist:win": "npm run icons && electron-builder --win nsis --x64 --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright": "1.66.1",
+    "sharp": "0.34.5"
+  },
+  "build": {
+    "appId": "com.omgworks.calendar.windows",
+    "productName": "OMS Calendar",
+    "artifactName": "OMS-Calendar-Windows-${version}-${arch}-Setup.${ext}",
+    "directories": {"output": "dist", "buildResources": "assets"},
+    "files": ["main.cjs", "policy.cjs", "preload.cjs", "offline.html", "offline.js", "assets/icon.png", "assets/icon.ico", "package.json"],
+    "win": {"target": "nsis", "icon": "assets/icon.ico", "signAndEditExecutable": true},
+    "nsis": {
+      "oneClick": false,
+      "buildUniversalInstaller": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "OMS Calendar",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["ko_KR", "en_US"],
+      "language": "1042",
+      "runAfterFinish": true
+    }
+  }
+}

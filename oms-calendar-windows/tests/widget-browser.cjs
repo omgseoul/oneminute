@@ -27,5 +27,27 @@ const {fixture}=require('./fixture.cjs');
   await main.click('#logout');await business.locator('#login').waitFor();await personal.locator('#login').waitFor();assert.equal(await business.locator('.task-row').count(),0);assert.equal(await personal.locator('.task-row').count(),0);
   await main.evaluate(()=>{localStorage.setItem('omg_work_session',JSON.stringify({accessToken:'staff',sessionKind:'staff',employeeId:'staff',propertyId:'test'}));dispatchEvent(new Event('omg:session-changed'));});await personal.getByText('개인 To do는 관리자 계정에서 사용할 수 있습니다.').waitFor();assert.equal(await personal.locator('.task-row').count(),0);
   console.log('PASS simultaneous scoped widgets, separate filters, completion isolation and logout/access boundaries');await context.close();
+  f.state.completed=[];f.state.privateCompleted=[];
+  const multi=await browser.newContext({viewport:{width:410,height:390}}),login=await multi.newPage();await login.goto(f.origin+'/calendar.html');await login.click('#login');
+  const ids=['todo-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','todo-bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','todo-cccccccc-cccc-4ccc-8ccc-cccccccccccc'],panes=[];
+  for(const id of ids){const pane=await multi.newPage();await pane.goto(f.origin+'/calendar-widget.html?kind=todo&widget='+id);await pane.locator('.task-row').first().waitFor();panes.push(pane);assert(await pane.locator('#scope').isVisible());}
+  await panes[0].selectOption('#property',f.fakeSession.propertyId);
+  await panes[1].selectOption('#scope','personal');await panes[1].waitForFunction(()=>document.querySelectorAll('.task-row').length===1);
+  await panes[2].selectOption('#roles','admin');await panes[2].getByText('미완료 할 일이 없습니다.').waitFor();
+  for(const pane of panes){await pane.reload();await pane.locator('#content').waitFor();}
+  assert.equal(await panes[0].locator('#property').inputValue(),f.fakeSession.propertyId);assert.equal(await panes[0].locator('#scope').inputValue(),'business');
+  assert.equal(await panes[1].locator('#scope').inputValue(),'personal');assert.equal(await panes[1].locator('.task-row').count(),1);
+  assert.equal(await panes[2].locator('#roles').inputValue(),'admin');assert.equal(await panes[2].locator('#property').inputValue(),'');
+  await panes[1].selectOption('#scope','business');await panes[1].waitForFunction(()=>document.querySelectorAll('.task-row').length===2);assert.equal(await panes[2].locator('.task-row').count(),0);
+  // Migrate 1.1 filters once, then keep the migrated window independently editable.
+  await login.evaluate(owner=>localStorage.setItem('oms.windows.widget.v1:todo:owner:'+owner+':personal',JSON.stringify({scope:'personal',roles:'both',property:''})),f.fakeSession.ownerId);
+  const migrated=await multi.newPage();await migrated.goto(f.origin+'/calendar-widget.html?kind=todo&widget=todo-personal&initial_scope=personal');await migrated.locator('.task-row').first().waitFor();assert.equal(await migrated.locator('#scope').inputValue(),'personal');assert(await migrated.locator('#scope').isVisible());
+  await migrated.selectOption('#scope','business');await migrated.selectOption('#property',f.fakeSession.propertyId);await migrated.reload();await migrated.locator('#content').waitFor();assert.equal(await migrated.locator('#scope').inputValue(),'business');assert.equal(await migrated.locator('#property').inputValue(),f.fakeSession.propertyId);
+  await panes[0].screenshot({path:path.join(out,'todo-independent-business.png')});await panes[2].screenshot({path:path.join(out,'todo-independent-role.png')});
+  await login.click('#logout');for(const pane of panes){await pane.locator('#login').waitFor();assert.equal(await pane.locator('.task-row').count(),0);}
+  await login.evaluate(()=>{localStorage.setItem('omg_work_session',JSON.stringify({accessToken:'staff',sessionKind:'staff',employeeId:'staff',propertyId:'test'}));dispatchEvent(new Event('omg:session-changed'));});
+  for(const pane of panes){await pane.locator('#content').waitFor();assert.equal(await pane.locator('#scope').inputValue(),'business');assert(await pane.locator('#scope').isHidden());assert.equal(await pane.getByText('개인 일정 준비').count(),0);}
+  console.log('PASS multiple instance filters, reload persistence, editable legacy migration and account isolation');await multi.close();
+
  }finally{await browser.close();await new Promise(r=>f.server.close(r));}
 })().catch(e=>{console.error(e);process.exit(1)});

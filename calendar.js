@@ -270,16 +270,19 @@
     $('companionSettings').hidden=!window.OMSCalendarAndroid;
     $('companionScope').onchange=refresh;
     $('companionAddTask').onclick=()=>{if(session&&focusDate)location.href=todoUrl(null,true);};
+    if(window.OMSDesktop){$('companionAddEvent').hidden=false;$('companionAddEvent').onclick=()=>{if(session&&focusDate)openEditor(key(companionDate||focusDate));};}
     if(dayPage){
       document.body.classList.add('calendar-date-page');
       const back=$('calendarBack');
       back.href='calendar.html?app=calendar';back.textContent='‹ OMS 캘린더';
+      if(window.OMSDesktop){$('calendarDateActions').remove();}else{
       $('calendarDateActions').hidden=false;
       const menu=$('calendarDateMenu'),button=$('calendarDateAdd');
       const showMenu=open=>{menu.hidden=!open;button.setAttribute('aria-expanded',String(open));};
       button.onclick=()=>showMenu(menu.hidden);
       $('calendarDateEvent').onclick=()=>{showMenu(false);openEditor(key(focusDate));};
       $('calendarDateTask').onclick=()=>{showMenu(false);location.href=todoUrl(null,true);};
+      }
     }
     $('companionEmployee').onchange=refresh;
     $('companionSettings').setAttribute('aria-label','알림 설정');

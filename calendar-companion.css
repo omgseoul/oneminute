@@ -129,3 +129,5 @@
  .oms-shell-page.oms-calendar-app .calendar-top #companionSettings{flex-basis:28px;width:28px}
  .oms-shell-page.oms-calendar-app .calendar-top #calendarUpdate{width:20px;min-width:20px}
 }
+
+#companionAddEvent[hidden]{display:none!important}

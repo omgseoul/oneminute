@@ -3,21 +3,21 @@ const {app,BrowserWindow,Menu,Tray,ipcMain,shell,screen,session,nativeImage,powe
 const path=require('node:path'),fs=require('node:fs');
 const {ORIGIN,trusted,external,pageURL,fitBounds}=require('./policy.cjs');
 const {desktopLayer}=require('./desktop-layer.cjs');
+const {windowKind,newWidgetId,widgetURL,openWidgets}=require('./widget-state.cjs');
 const testMode=!app.isPackaged&&process.env.OMS_DESKTOP_TEST==='1';
 const origin=testMode&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.OMS_TEST_ORIGIN||'')?process.env.OMS_TEST_ORIGIN:ORIGIN;
 if(testMode&&process.env.OMS_TEST_DATA)app.setPath('userData',process.env.OMS_TEST_DATA);
 const windows=new Map(),metadata=new Map();let state={},tray,desktopHost,quitting=false,saving;
 const statePath=()=>path.join(app.getPath('userData'),'desktop-windows.json');
 const offlineURL=require('node:url').pathToFileURL(path.join(__dirname,'offline.html')).href;
-const defaults={main:{width:1060,height:820,minWidth:680,minHeight:500},calendar:{width:440,height:520,minWidth:320,minHeight:400},todo:{width:410,height:390,minWidth:320,minHeight:230},'todo-personal':{width:410,height:390,minWidth:320,minHeight:230}};
-const widgetKinds=['calendar','todo','todo-personal'];
-const widgetTitles={calendar:'캘린더',todo:'사업 To do','todo-personal':'개인 To do'};
+const defaults={main:{width:1060,height:820,minWidth:680,minHeight:500},calendar:{width:440,height:520,minWidth:320,minHeight:400},todo:{width:410,height:390,minWidth:320,minHeight:230}};
+const widgetTitles={calendar:'캘린더',todo:'To do'};
 function save(){clearTimeout(saving);saving=setTimeout(()=>{try{const dest=statePath();fs.writeFileSync(dest+'.tmp',JSON.stringify(state));fs.renameSync(dest+'.tmp',dest);}catch{}},150);}
 function workAreas(){return screen.getAllDisplays().map(d=>d.workArea);}
 function remember(kind,win){if(win.isDestroyed()||win.isMinimized())return;state[kind]={...(state[kind]||{}),bounds:win.getNormalBounds(),pinned:!!metadata.get(win.id)?.pinned};save();}
 function refreshWidgets(){for(const [kind,w]of windows)if(kind!=='main'&&!w.isDestroyed())w.webContents.send('oms:refresh-view');}
 function applyDesktop(kind,w){if(kind!=='main'){const pinned=!!metadata.get(w.id)?.pinned;desktopHost?.set(w,state[kind]?.desktop!==false&&!pinned,pinned);}}
-function windowInfo(w){const kind=metadata.get(w.id).kind;return {version:app.getVersion(),kind,pinned:!!metadata.get(w.id)?.pinned,desktopSupported:process.platform==='win32',desktopAvailable:!!desktopHost?.ready,desktop:kind!=='main'&&state[kind]?.desktop!==false&&!metadata.get(w.id)?.pinned};}
+function windowInfo(w){const kind=metadata.get(w.id).kind;return {version:app.getVersion(),kind:windowKind(kind),widgetId:kind,pinned:!!metadata.get(w.id)?.pinned,desktopSupported:process.platform==='win32',desktopAvailable:!!desktopHost?.ready,desktop:kind!=='main'&&state[kind]?.desktop!==false&&!metadata.get(w.id)?.pinned};}
 function safeSender(event){
   const w=BrowserWindow.fromWebContents(event.sender);
   if(!w||!metadata.has(w.id)||event.senderFrame!==event.sender.mainFrame)throw Error('Untrusted frame');
@@ -25,12 +25,14 @@ function safeSender(event){
   if(!trusted(url,origin)&&url!==offlineURL)throw Error('Untrusted page');return w;
 }
 function showMain(url){let w=windows.get('main');if(!w||w.isDestroyed())w=createWindow('main',url||pageURL('calendar',{},origin));else if(url&&w.webContents.getURL()!==url){metadata.get(w.id).target=url;w.loadURL(url).catch(()=>{});}if(w.isMinimized())w.restore();w.show();w.focus();return w;}
-function showWidget(kind){if(!widgetKinds.includes(kind))throw Error('Unknown widget');let w=windows.get(kind);if(!w||w.isDestroyed()){const query=kind==='calendar'?'kind=calendar':`kind=todo&scope=${kind==='todo-personal'?'personal':'business'}`;w=createWindow(kind,new URL(`/calendar-widget.html?${query}`,origin).href);}w.show();state[kind]={...(state[kind]||{}),open:true};save();return w;}
+function showWidget(kind){return restoreWidget(newWidgetId(kind));}
+function restoreWidget(id){let w=windows.get(id);if(!w||w.isDestroyed())w=createWindow(id,widgetURL(id,origin));w.show();state[id]={...(state[id]||{}),open:true};save();return w;}
 function createWindow(kind,url){
-  const d=defaults[kind],prefs=state[kind]||{},areas=workAreas(),a=areas[0];
-  const initial=kind==='main'?undefined:{x:a.x+a.width-d.width-24-(kind==='todo-personal'?d.width+16:0),y:a.y+(kind.startsWith('todo')?Math.min(560,a.height-d.height-24):24)};
+  const type=windowKind(kind),d=defaults[type],prefs=state[kind]||{},areas=workAreas(),a=areas[0];
+  const offset=type==='todo'?[...windows.keys()].filter(id=>windowKind(id)==='todo').length%8*28:0;
+  const initial=kind==='main'?undefined:{x:a.x+a.width-d.width-24-offset,y:a.y+(type==='todo'?Math.min(180+offset,a.height-d.height-24):24)};
   const bounds=fitBounds(prefs.bounds||initial,areas,d);
-  const w=new BrowserWindow({...bounds,minWidth:d.minWidth,minHeight:d.minHeight,show:false,frame:kind==='main',autoHideMenuBar:false,skipTaskbar:kind!=='main',alwaysOnTop:!!prefs.pinned,backgroundColor:'#ffffff',title:kind==='main'?'OMS Calendar':`OMS ${widgetTitles[kind]} 위젯`,icon:path.join(__dirname,'assets/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'persist:oms-calendar',backgroundThrottling:true}});
+  const w=new BrowserWindow({...bounds,minWidth:d.minWidth,minHeight:d.minHeight,show:false,frame:kind==='main',autoHideMenuBar:false,skipTaskbar:kind!=='main',alwaysOnTop:!!prefs.pinned,backgroundColor:'#ffffff',title:kind==='main'?'OMS Calendar':`OMS ${widgetTitles[type]} 위젯`,icon:path.join(__dirname,'assets/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'persist:oms-calendar',backgroundThrottling:true}});
   windows.set(kind,w);metadata.set(w.id,{kind,target:url,pinned:!!prefs.pinned});if(kind!=='main')w.setMenu(null);
   w.once('ready-to-show',()=>{w.show();applyDesktop(kind,w);});
   w.on('resize',()=>remember(kind,w));w.on('move',()=>remember(kind,w));
@@ -57,11 +59,10 @@ function settingsMenu(){return [
   {label:'To do 열기',click:()=>showMain(pageURL('todo',{},origin))},
   {type:'separator'},
   {label:'달력 위젯 표시',click:()=>showWidget('calendar')},
-  {label:'사업 To do 위젯 표시',click:()=>showWidget('todo')},
-  {label:'개인 To do 위젯 표시',click:()=>showWidget('todo-personal')},
+  {label:'To do 위젯',click:()=>showWidget('todo')},
   {label:'위젯 모두 숨기기',click:()=>{for(const [k,w]of windows)if(k!=='main')w.close();}},
   {label:'위젯 새로고침',click:refreshWidgets},
-  {label:'창 위치 초기화',click:()=>{for(const [k,w]of windows){w.setBounds(fitBounds(null,workAreas(),defaults[k]));remember(k,w);}}},
+  {label:'창 위치 초기화',click:()=>{for(const [k,w]of windows){w.setBounds(fitBounds(null,workAreas(),defaults[windowKind(k)]));remember(k,w);}}},
   {type:'separator'},
   {label:'Windows 로그인 시 시작',type:'checkbox',checked:!!state.startAtLogin,enabled:process.platform==='win32'&&!testMode,click:item=>{app.setLoginItemSettings({openAtLogin:item.checked,args:['--startup']});state.startAtLogin=item.checked;save();installMenu();}},
   {label:'종료',click:()=>app.quit()}
@@ -99,8 +100,8 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
       case 'menu':Menu.buildFromTemplate(settingsMenu()).popup({window:w});return;
       default:throw Error('Unknown command');
     }});
-    powerMonitor.on('resume',refreshWidgets);screen.on('display-removed',()=>{for(const [kind,w]of windows)w.setBounds(fitBounds(w.getBounds(),workAreas(),defaults[kind]));});
-    let restored=false;for(const kind of widgetKinds)if(state[kind]?.open){showWidget(kind);restored=true;}
+    powerMonitor.on('resume',refreshWidgets);screen.on('display-removed',()=>{for(const [kind,w]of windows)w.setBounds(fitBounds(w.getBounds(),workAreas(),defaults[windowKind(kind)]));});
+    let restored=false;for(const id of openWidgets(state)){restoreWidget(id);restored=true;}
     if(!process.argv.includes('--startup')||!restored)showMain();
     app.on('activate',()=>showMain());
   });

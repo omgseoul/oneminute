@@ -2,10 +2,10 @@ name: Build OMS Calendar Windows
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', '.github/workflows/build-oms-calendar-windows.yml']
+    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', 'calendar.html', 'calendar.js', 'calendar-companion.css', '.github/workflows/build-oms-calendar-windows.yml']
   push:
     branches: [main]
-    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', '.github/workflows/build-oms-calendar-windows.yml']
+    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', 'calendar.html', 'calendar.js', 'calendar-companion.css', '.github/workflows/build-oms-calendar-windows.yml']
 permissions:
   contents: read
 concurrency:
@@ -23,6 +23,11 @@ jobs:
       - run: npm run icons --prefix oms-calendar-windows
       - run: npm run native --prefix oms-calendar-windows
       - run: npm test --prefix oms-calendar-windows
+      - name: Verify independent widget filters and migration
+        working-directory: oms-calendar-windows
+        run: |
+          npx playwright install chromium
+          node tests/widget-browser.cjs
       - name: Test actual Windows app and widgets with synthetic data
         run: npm run test:desktop --prefix oms-calendar-windows
       - name: Package x64 and ARM64 per-user installers

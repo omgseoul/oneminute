@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OMS 캘린더 위젯</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://rfcozgyvupvachhhblzn.supabase.co wss://rfcozgyvupvachhhblzn.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-src 'none'">
+<link rel="stylesheet" href="calendar-widget.css?v=1"></head>
+<body>
+<header class="titlebar"><span class="brand">OMS</span><strong id="widgetTitle">캘린더</strong><div class="window-actions"><button id="openApp" title="앱에서 열기" aria-label="앱에서 열기">↗</button><button id="pin" title="항상 위에 표시" aria-label="항상 위에 표시" aria-pressed="false">⌖</button><button id="closeWidget" title="위젯 닫기" aria-label="위젯 닫기">×</button></div></header>
+<main id="content" hidden>
+<div class="filters"><select id="scope" aria-label="항목 범위"><option value="business">사업</option><option value="personal">개인</option></select><select id="property" aria-label="지점"><option value="">전체 지점</option></select><select id="roles" aria-label="담당 구분"><option value="both">전체 담당</option><option value="admin">관리자</option><option value="staff">직원</option></select><button id="refresh" aria-label="새로고침" title="새로고침">↻</button><button id="addTask" aria-label="새 To do 작성" title="새 To do 작성" hidden>＋</button></div>
+<section id="calendarPanel"><div class="period"><button id="previous" aria-label="이전 기간">‹</button><button id="periodTitle" title="오늘로 이동"></button><button id="next" aria-label="다음 기간">›</button><select id="view" aria-label="달력 보기"><option value="month">월</option><option value="fortnight">2주</option></select></div><div class="weekdays" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div id="days" class="days"></div><div class="legend"><label><input id="eventsVisible" type="checkbox" checked>일정 <i class="event-color"></i></label><label><input id="tasksVisible" type="checkbox" checked>To do <i class="task-color"></i></label></div></section>
+<section id="todoPanel" hidden><div id="taskList"></div></section>
+</main>
+<section id="emptyState" class="empty"><p id="emptyText">로그인 상태를 확인하고 있습니다.</p><button id="login" hidden>OMS 캘린더 로그인</button><button id="retry" hidden>다시 시도</button></section>
+<footer><span id="status" role="status"></span></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="rpc-transport.js"></script><script src="supabase-client.js"></script><script src="worker-tasks.js"></script><script type="module" src="calendar-widget.js?v=1"></script>
+</body></html>

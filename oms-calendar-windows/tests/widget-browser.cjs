@@ -1,0 +1,22 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const {fixture}=require('./fixture.cjs');
+(async()=>{const f=await fixture(),out=path.resolve(__dirname,'../test-output');fs.mkdirSync(out,{recursive:true});
+ const browser=await chromium.launch({headless:true,...(process.env.OMS_CHROMIUM?{executablePath:process.env.OMS_CHROMIUM}:{})});
+ try{
+  for(const width of [320,440,720]){
+   const context=await browser.newContext({viewport:{width,height:560}}),main=await context.newPage();await main.goto(f.origin+'/calendar.html');await main.click('#login');
+   const cal=await context.newPage(),todo=await context.newPage();await cal.goto(f.origin+'/calendar-widget.html?kind=calendar');await todo.goto(f.origin+'/calendar-widget.html?kind=todo');
+   await cal.locator('.day').first().waitFor();await todo.locator('.task-row').first().waitFor();assert.equal(await todo.locator('.task-row').count(),2);
+   assert.equal(await cal.locator('#property option').count(),2);assert.equal(await cal.locator('#days img').count(),0);assert.equal(await cal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await todo.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await cal.selectOption('#view','fortnight');await cal.waitForFunction(()=>document.querySelectorAll('.day').length===14);await cal.selectOption('#view','month');await cal.waitForFunction(()=>document.querySelectorAll('.day').length>=28);
+   await cal.uncheck('#eventsVisible');assert.equal(await cal.locator('[data-kind=event]').count(),0);await cal.check('#eventsVisible');
+   f.state.failComplete=true;await todo.locator('.task-check').first().click();await todo.locator('#status').filter({hasText:'완료되지 않았습니다.'}).waitFor();assert.equal(await todo.locator('.task-row').count(),2);
+   f.state.failComplete=false;await todo.locator('.task-check').first().click();await todo.waitForFunction(()=>document.querySelectorAll('.task-row').length===1);
+   f.state.offline=true;await todo.click('#refresh');await todo.locator('#status').filter({hasText:'이전 내역 표시'}).waitFor();assert.equal(await todo.locator('.task-row').count(),1);f.state.offline=false;
+   await cal.screenshot({path:path.join(out,`calendar-${width}.png`)});await todo.screenshot({path:path.join(out,`todo-${width}.png`)});
+   await main.click('#logout');await todo.locator('#login').waitFor();assert.equal(await todo.locator('.task-row').count(),0);assert.equal(await cal.locator('.day').count(),0);
+   await main.click('#login');await todo.locator('.task-row').first().waitFor();f.state.delay=100;await todo.evaluate(()=>document.getElementById('refresh').click());await main.click('#logout');await new Promise(r=>setTimeout(r,350));assert.equal(await todo.locator('.task-row').count(),0);f.state.delay=0;
+   console.log('PASS widget login/filter/layout/calendar/complete/offline/logout/race',width);f.state.completed=[];await context.close();
+  }
+ }finally{await browser.close();await new Promise(r=>f.server.close(r));}
+})().catch(e=>{console.error(e);process.exit(1)});

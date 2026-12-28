@@ -1,0 +1,66 @@
+name: Build OMS Calendar Windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', '.github/workflows/build-oms-calendar-windows.yml']
+  push:
+    branches: [main]
+    paths: ['oms-calendar-windows/**', 'calendar-widget*', 'calendar-desktop.js', 'calendar-windows.html', '.github/workflows/build-oms-calendar-windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: calendar-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: oms-calendar-windows/package-lock.json}
+      - run: npm ci --prefix oms-calendar-windows
+      - run: npm run icons --prefix oms-calendar-windows
+      - run: npm test --prefix oms-calendar-windows
+      - name: Test actual Windows app and widgets with synthetic data
+        run: npm run test:desktop --prefix oms-calendar-windows
+      - name: Package x64 and ARM64 per-user installers
+        run: npm run dist:win --prefix oms-calendar-windows
+      - name: Verify installer metadata and checksums
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem oms-calendar-windows/dist/*-Setup.exe)
+          if ($files.Count -ne 2) { throw 'Both architectures must be packaged.' }
+          $hashes = foreach ($file in $files) {
+            if ($file.Length -lt 10MB) { throw 'Installer is incomplete.' }
+            if ($file.VersionInfo.ProductName -ne 'OMS Calendar') { throw 'Wrong product identity.' }
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($file.Name)"
+          }
+          $hashes | Set-Content -Encoding utf8 oms-calendar-windows/dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OMS-Calendar-Windows
+          path: |
+            oms-calendar-windows/dist/*-Setup.exe
+            oms-calendar-windows/dist/SHA256SUMS.txt
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: OMS-Calendar-Windows-Test, path: oms-calendar-windows/test-output/}
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: OMS-Calendar-Windows, path: installers}
+      - name: Publish verified installers
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          VERSION=$(node -p "require('./oms-calendar-windows/package.json').version")
+          TAG="oms-calendar-windows-v$VERSION"
+          gh release create "$TAG" installers/* --target "$GITHUB_SHA" --title "OMS Calendar Windows $VERSION" --notes-file oms-calendar-windows/RELEASE.md

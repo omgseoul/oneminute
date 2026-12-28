@@ -3,3 +3,4 @@ dist/
 assets/icon.png
 assets/icon.ico
 test-output/
+native/*.exe

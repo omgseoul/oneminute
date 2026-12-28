@@ -21,6 +21,7 @@ jobs:
         with: {node-version: '24', cache: npm, cache-dependency-path: oms-calendar-windows/package-lock.json}
       - run: npm ci --prefix oms-calendar-windows
       - run: npm run icons --prefix oms-calendar-windows
+      - run: npm run native --prefix oms-calendar-windows
       - run: npm test --prefix oms-calendar-windows
       - name: Test actual Windows app and widgets with synthetic data
         run: npm run test:desktop --prefix oms-calendar-windows

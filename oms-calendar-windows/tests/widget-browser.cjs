@@ -19,5 +19,13 @@ const {fixture}=require('./fixture.cjs');
    await main.click('#login');await todo.locator('.task-row').first().waitFor();f.state.delay=100;await todo.evaluate(()=>document.getElementById('refresh').click());await main.click('#logout');await new Promise(r=>setTimeout(r,350));assert.equal(await todo.locator('.task-row').count(),0);f.state.delay=0;
    console.log('PASS widget login/filter/layout/calendar/complete/offline/logout/race',width);f.state.completed=[];await context.close();
   }
+  const context=await browser.newContext(),main=await context.newPage();await main.goto(f.origin+'/calendar.html');await main.click('#login');
+  const business=await context.newPage(),personal=await context.newPage();await business.goto(f.origin+'/calendar-widget.html?kind=todo&scope=business');await personal.goto(f.origin+'/calendar-widget.html?kind=todo&scope=personal');
+  await business.locator('.task-row').first().waitFor();await personal.locator('.task-row').first().waitFor();assert.equal(await business.locator('.task-row').count(),2);assert.equal(await personal.locator('.task-row').count(),1);
+  await business.selectOption('#property',f.fakeSession.propertyId);await business.reload();await personal.reload();await business.locator('.task-row').first().waitFor();await personal.locator('.task-row').first().waitFor();assert.equal(await business.locator('#property').inputValue(),f.fakeSession.propertyId);assert.equal(await personal.locator('#property').inputValue(),'');assert.equal(await personal.locator('#scope').inputValue(),'personal');
+  await personal.locator('.task-check').click();await personal.waitForFunction(()=>document.querySelectorAll('.task-row').length===0);assert.equal(await business.locator('.task-row').count(),2);assert.deepEqual(f.state.privateCompleted,[f.privateId]);
+  await main.click('#logout');await business.locator('#login').waitFor();await personal.locator('#login').waitFor();assert.equal(await business.locator('.task-row').count(),0);assert.equal(await personal.locator('.task-row').count(),0);
+  await main.evaluate(()=>{localStorage.setItem('omg_work_session',JSON.stringify({accessToken:'staff',sessionKind:'staff',employeeId:'staff',propertyId:'test'}));dispatchEvent(new Event('omg:session-changed'));});await personal.getByText('개인 To do는 관리자 계정에서 사용할 수 있습니다.').waitFor();assert.equal(await personal.locator('.task-row').count(),0);
+  console.log('PASS simultaneous scoped widgets, separate filters, completion isolation and logout/access boundaries');await context.close();
  }finally{await browser.close();await new Promise(r=>f.server.close(r));}
 })().catch(e=>{console.error(e);process.exit(1)});

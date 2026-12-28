@@ -2,17 +2,22 @@
 const {app,BrowserWindow,Menu,Tray,ipcMain,shell,screen,session,nativeImage,powerMonitor,dialog}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
 const {ORIGIN,trusted,external,pageURL,fitBounds}=require('./policy.cjs');
+const {desktopLayer}=require('./desktop-layer.cjs');
 const testMode=!app.isPackaged&&process.env.OMS_DESKTOP_TEST==='1';
 const origin=testMode&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.OMS_TEST_ORIGIN||'')?process.env.OMS_TEST_ORIGIN:ORIGIN;
 if(testMode&&process.env.OMS_TEST_DATA)app.setPath('userData',process.env.OMS_TEST_DATA);
-const windows=new Map(),metadata=new Map();let state={},tray,quitting=false,saving;
+const windows=new Map(),metadata=new Map();let state={},tray,desktopHost,quitting=false,saving;
 const statePath=()=>path.join(app.getPath('userData'),'desktop-windows.json');
 const offlineURL=require('node:url').pathToFileURL(path.join(__dirname,'offline.html')).href;
-const defaults={main:{width:1060,height:820,minWidth:680,minHeight:500},calendar:{width:440,height:520,minWidth:320,minHeight:400},todo:{width:410,height:390,minWidth:320,minHeight:230}};
+const defaults={main:{width:1060,height:820,minWidth:680,minHeight:500},calendar:{width:440,height:520,minWidth:320,minHeight:400},todo:{width:410,height:390,minWidth:320,minHeight:230},'todo-personal':{width:410,height:390,minWidth:320,minHeight:230}};
+const widgetKinds=['calendar','todo','todo-personal'];
+const widgetTitles={calendar:'캘린더',todo:'사업 To do','todo-personal':'개인 To do'};
 function save(){clearTimeout(saving);saving=setTimeout(()=>{try{const dest=statePath();fs.writeFileSync(dest+'.tmp',JSON.stringify(state));fs.renameSync(dest+'.tmp',dest);}catch{}},150);}
 function workAreas(){return screen.getAllDisplays().map(d=>d.workArea);}
-function remember(kind,win){if(win.isDestroyed()||win.isMinimized())return;state[kind]={...(state[kind]||{}),bounds:win.getNormalBounds(),pinned:win.isAlwaysOnTop()};save();}
+function remember(kind,win){if(win.isDestroyed()||win.isMinimized())return;state[kind]={...(state[kind]||{}),bounds:win.getNormalBounds(),pinned:!!metadata.get(win.id)?.pinned};save();}
 function refreshWidgets(){for(const [kind,w]of windows)if(kind!=='main'&&!w.isDestroyed())w.webContents.send('oms:refresh-view');}
+function applyDesktop(kind,w){if(kind!=='main'){const pinned=!!metadata.get(w.id)?.pinned;desktopHost?.set(w,state[kind]?.desktop!==false&&!pinned,pinned);}}
+function windowInfo(w){const kind=metadata.get(w.id).kind;return {version:app.getVersion(),kind,pinned:!!metadata.get(w.id)?.pinned,desktopSupported:process.platform==='win32',desktopAvailable:!!desktopHost?.ready,desktop:kind!=='main'&&state[kind]?.desktop!==false&&!metadata.get(w.id)?.pinned};}
 function safeSender(event){
   const w=BrowserWindow.fromWebContents(event.sender);
   if(!w||!metadata.has(w.id)||event.senderFrame!==event.sender.mainFrame)throw Error('Untrusted frame');
@@ -20,17 +25,17 @@ function safeSender(event){
   if(!trusted(url,origin)&&url!==offlineURL)throw Error('Untrusted page');return w;
 }
 function showMain(url){let w=windows.get('main');if(!w||w.isDestroyed())w=createWindow('main',url||pageURL('calendar',{},origin));else if(url&&w.webContents.getURL()!==url){metadata.get(w.id).target=url;w.loadURL(url).catch(()=>{});}if(w.isMinimized())w.restore();w.show();w.focus();return w;}
-function showWidget(kind){if(!['calendar','todo'].includes(kind))throw Error('Unknown widget');let w=windows.get(kind);if(!w||w.isDestroyed())w=createWindow(kind,new URL(`/calendar-widget.html?kind=${kind}`,origin).href);w.show();state[kind]={...(state[kind]||{}),open:true};save();return w;}
+function showWidget(kind){if(!widgetKinds.includes(kind))throw Error('Unknown widget');let w=windows.get(kind);if(!w||w.isDestroyed()){const query=kind==='calendar'?'kind=calendar':`kind=todo&scope=${kind==='todo-personal'?'personal':'business'}`;w=createWindow(kind,new URL(`/calendar-widget.html?${query}`,origin).href);}w.show();state[kind]={...(state[kind]||{}),open:true};save();return w;}
 function createWindow(kind,url){
   const d=defaults[kind],prefs=state[kind]||{},areas=workAreas(),a=areas[0];
-  const initial=kind==='main'?undefined:{x:a.x+a.width-d.width-24,y:a.y+(kind==='todo'?Math.min(560,a.height-d.height-24):24)};
+  const initial=kind==='main'?undefined:{x:a.x+a.width-d.width-24-(kind==='todo-personal'?d.width+16:0),y:a.y+(kind.startsWith('todo')?Math.min(560,a.height-d.height-24):24)};
   const bounds=fitBounds(prefs.bounds||initial,areas,d);
-  const w=new BrowserWindow({...bounds,minWidth:d.minWidth,minHeight:d.minHeight,show:false,frame:kind==='main',autoHideMenuBar:false,skipTaskbar:kind!=='main',alwaysOnTop:!!prefs.pinned,backgroundColor:'#ffffff',title:kind==='main'?'OMS Calendar':`OMS ${kind==='todo'?'To do':'캘린더'} 위젯`,icon:path.join(__dirname,'assets/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'persist:oms-calendar',backgroundThrottling:true}});
-  windows.set(kind,w);metadata.set(w.id,{kind,target:url});if(kind!=='main')w.setMenu(null);
-  w.once('ready-to-show',()=>w.show());
+  const w=new BrowserWindow({...bounds,minWidth:d.minWidth,minHeight:d.minHeight,show:false,frame:kind==='main',autoHideMenuBar:false,skipTaskbar:kind!=='main',alwaysOnTop:!!prefs.pinned,backgroundColor:'#ffffff',title:kind==='main'?'OMS Calendar':`OMS ${widgetTitles[kind]} 위젯`,icon:path.join(__dirname,'assets/icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'persist:oms-calendar',backgroundThrottling:true}});
+  windows.set(kind,w);metadata.set(w.id,{kind,target:url,pinned:!!prefs.pinned});if(kind!=='main')w.setMenu(null);
+  w.once('ready-to-show',()=>{w.show();applyDesktop(kind,w);});
   w.on('resize',()=>remember(kind,w));w.on('move',()=>remember(kind,w));
   w.on('blur',()=>{if(kind==='main')refreshWidgets();});
-  w.on('close',e=>{remember(kind,w);if(kind==='main'&&!quitting){e.preventDefault();w.hide();return;}if(!quitting){state[kind]={...(state[kind]||{}),open:false};save();}});
+  w.on('close',e=>{remember(kind,w);if(kind==='main'&&!quitting){e.preventDefault();w.hide();return;}desktopHost?.remove(w.id);if(!quitting){state[kind]={...(state[kind]||{}),open:false};save();}});
   const windowId=w.id;w.on('closed',()=>{windows.delete(kind);metadata.delete(windowId);});
   const guard=(event,target)=>{
     if(!trusted(target,origin)){event.preventDefault();if(external(target))shell.openExternal(target).catch(()=>{});return;}
@@ -52,7 +57,8 @@ function settingsMenu(){return [
   {label:'To do 열기',click:()=>showMain(pageURL('todo',{},origin))},
   {type:'separator'},
   {label:'달력 위젯 표시',click:()=>showWidget('calendar')},
-  {label:'To do 위젯 표시',click:()=>showWidget('todo')},
+  {label:'사업 To do 위젯 표시',click:()=>showWidget('todo')},
+  {label:'개인 To do 위젯 표시',click:()=>showWidget('todo-personal')},
   {label:'위젯 모두 숨기기',click:()=>{for(const [k,w]of windows)if(k!=='main')w.close();}},
   {label:'위젯 새로고침',click:refreshWidgets},
   {label:'창 위치 초기화',click:()=>{for(const [k,w]of windows){w.setBounds(fitBounds(null,workAreas(),defaults[k]));remember(k,w);}}},
@@ -70,29 +76,31 @@ function installMenu(){
 }
 if(!app.requestSingleInstanceLock()){app.quit();}else{
   app.on('second-instance',()=>showMain());
-  app.on('before-quit',()=>{quitting=true;clearTimeout(saving);try{fs.writeFileSync(statePath(),JSON.stringify(state));}catch{}});
+  app.on('before-quit',()=>{quitting=true;desktopHost?.stop();clearTimeout(saving);try{fs.writeFileSync(statePath(),JSON.stringify(state));}catch{}});
   app.on('window-all-closed',()=>{});
   app.whenReady().then(()=>{
     app.setAppUserModelId('com.omgworks.calendar.windows');
     try{const parsed=JSON.parse(fs.readFileSync(statePath(),'utf8'));if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))state=parsed;}catch{}
+    desktopHost=desktopLayer(app,refreshWidgets);
     const partition=session.fromPartition('persist:oms-calendar');
     partition.setPermissionRequestHandler((_wc,_permission,callback)=>callback(false));
     partition.setPermissionCheckHandler(()=>false);
     partition.on('will-download',(event)=>event.preventDefault());
     tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'assets/icon.png')).resize({width:20,height:20}));tray.setToolTip('OMS Calendar');tray.on('double-click',()=>showMain());installMenu();
-    ipcMain.handle('oms:info',e=>{const w=safeSender(e);return {version:app.getVersion(),kind:metadata.get(w.id).kind,pinned:w.isAlwaysOnTop()};});
+    ipcMain.handle('oms:info',e=>windowInfo(safeSender(e)));
     ipcMain.handle('oms:open',(e,page,args)=>{safeSender(e);showMain(pageURL(page,args,origin));});
     ipcMain.handle('oms:widget',(e,kind)=>{safeSender(e);showWidget(kind);});
     ipcMain.handle('oms:refresh',e=>{safeSender(e);refreshWidgets();});
     ipcMain.handle('oms:command',(e,command)=>{const w=safeSender(e),meta=metadata.get(w.id);switch(command){
       case 'close':w.close();return;
-      case 'toggle-pin':w.setAlwaysOnTop(!w.isAlwaysOnTop());remember(meta.kind,w);return w.isAlwaysOnTop();
+      case 'toggle-pin':meta.pinned=!meta.pinned;w.setAlwaysOnTop(meta.pinned);state[meta.kind]={...(state[meta.kind]||{}),desktop:!meta.pinned};applyDesktop(meta.kind,w);remember(meta.kind,w);return meta.pinned;
+      case 'toggle-desktop':if(meta.kind==='main'||!desktopHost?.ready)throw Error('바탕화면 유지 기능을 사용할 수 없습니다. 앱을 다시 실행해주세요.');state[meta.kind]={...(state[meta.kind]||{}),desktop:state[meta.kind]?.desktop===false||meta.pinned};if(state[meta.kind].desktop){meta.pinned=false;w.setAlwaysOnTop(false);}applyDesktop(meta.kind,w);remember(meta.kind,w);return state[meta.kind].desktop;
       case 'retry':w.loadURL(meta.target).catch(()=>{});return;
       case 'menu':Menu.buildFromTemplate(settingsMenu()).popup({window:w});return;
       default:throw Error('Unknown command');
     }});
     powerMonitor.on('resume',refreshWidgets);screen.on('display-removed',()=>{for(const [kind,w]of windows)w.setBounds(fitBounds(w.getBounds(),workAreas(),defaults[kind]));});
-    let restored=false;for(const kind of ['calendar','todo'])if(state[kind]?.open){showWidget(kind);restored=true;}
+    let restored=false;for(const kind of widgetKinds)if(state[kind]?.open){showWidget(kind);restored=true;}
     if(!process.argv.includes('--startup')||!restored)showMain();
     app.on('activate',()=>showMain());
   });

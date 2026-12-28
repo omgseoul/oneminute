@@ -28,6 +28,7 @@
     "win": {"target": "nsis", "icon": "assets/icon.ico", "signAndEditExecutable": true},
     "nsis": {
       "oneClick": false,
+      "buildUniversalInstaller": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,

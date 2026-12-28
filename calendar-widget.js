@@ -1,15 +1,17 @@
 import {dateKey,addDays,monthShift,calendarDays,itemsForDay,orderTasks} from './calendar-widget-model.mjs';
 const $=id=>document.getElementById(id),desktop=window.OMSDesktop;
-const kind=new URLSearchParams(location.search).get('kind')==='todo'?'todo':'calendar';
+const query=new URLSearchParams(location.search),kind=query.get('kind')==='todo'?'todo':'calendar';
+const fixedScope=kind==='todo'&&['business','personal'].includes(query.get('scope'))?query.get('scope'):'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const channel=new BroadcastChannel('oms-calendar-desktop-v1');
 let session=null,identity='',sequence=0,busy=false,queued=false,focus=dateKey(),events=[],tasks=[],properties=[],hasData=false;
 let lastDay='',lastUpdated=0;
 const zone=()=>session?.timezone||'Asia/Seoul';
 const sessionKey=s=>s?JSON.stringify([s.accessToken,s.sessionKind,s.ownerId,s.employeeId,s.propertyId]):'';
-const prefKey=()=>`oms.windows.widget.v1:${kind}:${session?.sessionKind}:${session?.ownerId||session?.employeeId}`;
+const legacyPrefKey=()=>`oms.windows.widget.v1:${kind}:${session?.sessionKind}:${session?.ownerId||session?.employeeId}`;
+const prefKey=()=>legacyPrefKey()+(fixedScope?`:${fixedScope}`:'');
 function save(){if(session)localStorage.setItem(prefKey(),JSON.stringify(Object.fromEntries(['scope','property','roles','view','eventsVisible','tasksVisible'].map(id=>[id,$(id).type==='checkbox'?$(id).checked:$(id).value]))));}
-function restore(){try{const v=JSON.parse(localStorage.getItem(prefKey())||'{}');for(const [id,value] of Object.entries(v)){const el=$(id);if(!el)continue;if(el.type==='checkbox'&&typeof value==='boolean')el.checked=value;else if([...el.options||[]].some(o=>o.value===value))el.value=value;}}catch{}}
+function restore(){try{const v=JSON.parse(localStorage.getItem(prefKey())||(fixedScope==='business'?localStorage.getItem(legacyPrefKey()):null)||'{}');for(const [id,value] of Object.entries(v)){const el=$(id);if(!el||fixedScope&&id==='scope')continue;if(el.type==='checkbox'&&typeof value==='boolean')el.checked=value;else if([...el.options||[]].some(o=>o.value===value))el.value=value;}}catch{}if(fixedScope)$('scope').value=fixedScope;}
 function notice(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
 function openPage(page,args={}){if(desktop)return desktop.openPage(page,args);const p=new URL(page==='todo'?'mission.html':'calendar.html',location.href);p.searchParams.set('app',page==='todo'?'calendar-todo':'calendar');for(const [k,v]of Object.entries(args))p.searchParams.set(k,v);window.open(p.href,'oms-calendar');}
 function signedOut(){sequence++;session=null;identity='';hasData=false;events=[];tasks=[];$('days').replaceChildren();$('taskList').replaceChildren();$('content').hidden=true;$('emptyState').hidden=false;$('emptyText').textContent='앱에서 로그인하면 일정과 To do가 표시됩니다.';$('login').hidden=false;$('retry').hidden=true;notice('로그인 필요');}
@@ -27,6 +29,7 @@ async function refresh(){
     if(error||!verified?.ok||!['owner','staff'].includes(verified.session_kind))throw Error('로그인 상태를 확인하지 못했습니다. 다시 시도해주세요.');
     session=window.omgSession.fromResponse(verified,local.accessToken);identity=before;
     const owner=session.sessionKind==='owner',today=dateKey(Date.now(),zone());
+    if(fixedScope==='personal'&&!owner){events=[];tasks=[];hasData=false;$('taskList').replaceChildren();$('content').hidden=true;$('emptyState').hidden=false;$('emptyText').textContent='개인 To do는 관리자 계정에서 사용할 수 있습니다.';$('login').hidden=true;$('retry').hidden=true;notice('개인 To do 접근 권한 없음');return;}
     if(changed||lastDay&&today!==lastDay){focus=today;lastDay=today;}
     if(owner){const directory=await rpc('list_property_shares',{});properties=(directory.properties||[]).filter(p=>p.is_own||(p.permissions||[]).includes('missions'));}
     else properties=[{property_id:session.propertyId,property_name:session.propertyName}];
@@ -35,7 +38,7 @@ async function refresh(){
     $('property').replaceChildren(new Option('전체 지점',''),...properties.map(p=>new Option(p.property_name,p.property_id)));
     if(properties.some(p=>p.property_id===selected))$('property').value=selected;
     if(changed)restore();
-    $('scope').hidden=$('roles').hidden=!owner;if(!owner)$('scope').value='business';
+    $('scope').hidden=!owner||!!fixedScope;$('roles').hidden=!owner||fixedScope==='personal';$('property').hidden=fixedScope==='personal';if(!owner)$('scope').value='business';
     const ids=$('property').value?[$('property').value]:properties.map(p=>p.property_id);
     const days=calendarDays(focus,$('view').value);
     // A two-day margin covers all property timezones and events spanning midnight.
@@ -88,12 +91,15 @@ async function complete(id,button){
     tasks=tasks.filter(t=>t.id!==id);render();channel.postMessage('refresh');desktop?.refreshWidgets();await refresh();
   }catch(e){notice('완료되지 않았습니다. '+e.message,true);}finally{button.disabled=false;}
 }
-$('widgetTitle').textContent=kind==='todo'?'To do':'캘린더';document.title=`OMS ${kind==='todo'?'To do':'캘린더'} 위젯`;
+const widgetTitle=kind==='todo'?(fixedScope==='personal'?'개인 To do':fixedScope==='business'?'사업 To do':'To do'):'캘린더';
+$('widgetTitle').textContent=widgetTitle;document.title=`OMS ${widgetTitle} 위젯`;if(fixedScope)$('scope').value=fixedScope;
 $('calendarPanel').hidden=kind==='todo';$('todoPanel').hidden=kind!=='todo';$('addTask').hidden=kind!=='todo';
 $('login').onclick=()=>openPage('calendar');$('retry').onclick=$('refresh').onclick=refresh;
 $('openApp').onclick=()=>openPage(kind==='todo'?'todo':'calendar');$('addTask').onclick=()=>openPage('todo',{create:'1',task_scope:$('scope').value,...($('property').value?{task_property:$('property').value}:{})});
-$('pin').onclick=async()=>{if(desktop)$('pin').setAttribute('aria-pressed',String(await desktop.command('toggle-pin')));};
-$('closeWidget').onclick=()=>desktop?.command('close');if(!desktop){$('pin').hidden=$('closeWidget').hidden=true;}else desktop.info().then(v=>$('pin').setAttribute('aria-pressed',String(v.pinned)));
+async function nativeState(){if(!desktop)return;try{const v=await desktop.info();$('pin').setAttribute('aria-pressed',String(v.pinned));$('desktopMode').hidden=!v.desktopSupported;$('desktopMode').disabled=!v.desktopAvailable;$('desktopMode').setAttribute('aria-pressed',String(!!v.desktop));}catch{}}
+$('pin').onclick=async()=>{if(desktop){await desktop.command('toggle-pin');await nativeState();}};
+$('desktopMode').onclick=async()=>{try{await desktop.command('toggle-desktop');await nativeState();}catch(e){notice(e.message,true);}};
+$('closeWidget').onclick=()=>desktop?.command('close');if(!desktop){$('pin').hidden=$('closeWidget').hidden=true;}else nativeState();
 $('previous').onclick=()=>{focus=$('view').value==='month'?monthShift(focus,-1):addDays(focus,-14);refresh();};$('next').onclick=()=>{focus=$('view').value==='month'?monthShift(focus,1):addDays(focus,14);refresh();};$('periodTitle').onclick=()=>{focus=dateKey(Date.now(),zone());refresh();};
 for(const id of ['scope','property','roles','view'])$(id).onchange=()=>{save();refresh();};
 for(const id of ['eventsVisible','tasksVisible'])$(id).onchange=()=>{save();render();};
@@ -102,4 +108,4 @@ $('taskList').onclick=e=>{const row=e.target.closest('[data-id]');if(!row)return
 window.addEventListener('storage',e=>{if(e.key===window.omgSession.key&&sessionKey(window.omgSession.get())!==identity)invalidate();});
 window.addEventListener('omg:session-changed',()=>{if(sessionKey(window.omgSession.get())!==identity)invalidate();});
 window.addEventListener('online',refresh);window.addEventListener('focus',refresh);channel.onmessage=()=>refresh();
-desktop?.onRefresh(refresh);setInterval(()=>{if(!document.hidden)refresh();},60000);refresh();
+desktop?.onRefresh(()=>{nativeState();refresh();});setInterval(()=>{if(!document.hidden)refresh();},60000);refresh();

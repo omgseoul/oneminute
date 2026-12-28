@@ -14,6 +14,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE='https://beds24.com/api/v2';
 export function draftFailureReason(error,stage,httpStatus){
  const reasons={invalid_output:'AI 응답에 필수 답변·질문 구분 항목이 없거나 형식이 잘못되었습니다.',invalid_source:'AI가 등록되지 않은 참고 항목을 인용했거나 질문별 근거 형식이 잘못되었습니다.',ungrounded_answer:'답변을 뒷받침하는 매뉴얼 근거가 없어 발송을 중단했습니다.',unsupported_answer:'직원 확인이 필요한 질문을 자동답변하려 해 발송을 중단했습니다.',unread_attachment:'첨부파일 확인이 필요해 자동답변을 중단했습니다.',invalid_alert_kind:'직원 전달 구분 값이 올바르지 않습니다.',incomplete:'AI 답변 생성이 완료되지 않았습니다.'};
+ if(error?.message==='reply_context_mismatch_repeated_guidance')return '이미 안내한 내용이 재작성 답변에도 반복되어 발송을 보류했습니다. 직원 확인이 필요합니다.';
  if(httpStatus)return `AI 서비스 요청 실패 (HTTP ${httpStatus}) · 직접 답변해주세요.`;
  if(error?.name==='TimeoutError'||error?.name==='AbortError')return 'AI 응답 대기 시간 초과 · 직접 답변해주세요.';
  if(reasons[error?.message])return reasons[error.message];
@@ -156,9 +157,9 @@ export function createBedsHandler({env,fetcher=fetch,waitUntil=p=>p.catch(()=>{}
    if(output.status!=='completed')throw Error('incomplete');
    const t=output.output?.filter(i=>i.type==='message').flatMap(i=>i.content||[]).filter(i=>i.type==='output_text').map(i=>i.text).join('');
    stage='parse';const initial=JSON.parse(t);stage='language_validation';
-   const {parsed,validated}=await checkReplyLanguage({parsed:initial,job,key:provider.key,fetcher,buildRequest,validateAnswer,onUsage:(u,e)=>addUsage(result,u,e)});
+   const {parsed,validated}=await checkReplyLanguage({parsed:initial,job,key:provider.key,fetcher,buildRequest,validateAnswer,onUsage:(u,e)=>addUsage(result,u,e),onReview:r=>(result.review_diagnostics??=[]).push(r)});
    stage='validation';result={...result,...validated,parts:parsed.parts,data_revision:job.data_revision,sources:job.data.map(x=>({id:x.id,number:x.number,title:x.title})),model:'gpt-6-luna'};
-  }catch(e){result.error=attempted?draftFailureReason(e,stage,result.provider_status):e.message;result.failure_stage=stage;if(attempted&&!received)result.estimated=true;}
+  }catch(e){result.error=attempted?draftFailureReason(e,stage,result.provider_status):e.message;result.failure_stage=stage;if(/^(reply_context|reply_language|invalid_acknowledgment|invalid_response_type)[a-z_]*$/.test(e?.message||''))result.failure_code=e.message;if(attempted&&!received)result.estimated=true;}
   const finished=await internal('draft_finish',property,result);
   if(actor==='ai:automatic'&&!finished.skip&&result.disposition==='answer'&&result.alert_kind==='none'){
    return {ok:true,automaticDraft:job.id};

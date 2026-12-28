@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'../..');
 const P='11111111-1111-4111-8111-111111111111',O='22222222-2222-4222-8222-222222222222',T='33333333-3333-4333-8333-333333333333';
 const ids=['44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555','66666666-6666-4666-8666-666666666666'];
 const fakeSession={accessToken:T,sessionKind:'owner',ownerId:O,propertyId:P,timezone:'Asia/Seoul'};
-const bridge=`window.omgSession={key:'omg_work_session',get:()=>JSON.parse(localStorage.getItem('omg_work_session')||'null'),clear(){localStorage.removeItem(this.key);dispatchEvent(new Event('omg:session-changed'))},fromResponse(d,t){return {...d,accessToken:t,sessionKind:d.session_kind,ownerId:d.owner_id,employeeId:d.employee_id,propertyId:d.property_id,propertyName:'테스트 지점'}}};window.omgSupabase={rpc:async(name,args)=>{try{const r=await fetch('/__rpc__/'+name,{method:'POST',body:JSON.stringify(args)});return {data:await r.json()}}catch(e){return {error:{message:'테스트 연결 실패'}}}};`;
+const bridge=`window.omgSession={key:'omg_work_session',get:()=>JSON.parse(localStorage.getItem('omg_work_session')||'null'),clear(){localStorage.removeItem(this.key);dispatchEvent(new Event('omg:session-changed'))},fromResponse(d,t){return {...d,accessToken:t,sessionKind:d.session_kind,ownerId:d.owner_id,employeeId:d.employee_id,propertyId:d.property_id,propertyName:'테스트 지점'}}};window.omgSupabase={rpc:async(name,args)=>{try{const r=await fetch('/__rpc__/'+name,{method:'POST',body:JSON.stringify(args)});return {data:await r.json()}}catch(e){return {error:{message:'테스트 연결 실패'}}}}};`;
 async function fixture(){
   const state={completed:[],calls:[],failComplete:false,offline:false,delay:0};
   const server=http.createServer(async(req,res)=>{

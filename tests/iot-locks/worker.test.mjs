@@ -2,12 +2,12 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createIotService,createIotHandler,choosePin,isSimplePin,pinUpdate,localTime,passcodeName} from '../../supabase/functions/iot-locks/handler.mjs';
 const randomDigits=(...pins)=>{let at=0;const digits=pins.join('');return ()=>Number(digits[at++%digits.length]);};
 const id='00000000-0000-0000-0000-000000000001',now=Date.parse('2026-11-26T03:00Z');
-function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false,rejectAddCode=null,allowRegenerate=false,failList=false,onRegenerateCheck=()=>{}}={}){
+function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false,rejectAddCode=null,allowRegenerate=false,failList=false,hideNames=false,omitReceipt=false,wrongReceipt=false,failListAfterAdd=false,onRegenerateCheck=()=>{}}={}){
  let book={id:12345,propertyId:10,roomId:20,unitId:1,arrival:'2026-11-26',departure:'2026-11-28',status:'confirmed',firstName:'Guest',phone:'010-2345-6829',infoItems:info,...booking};
  const deletion={missing:false,verified:true,error:false,malformed:false,partial:false,restored:false,foreign:false};
- const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds;
+ const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds,readbackLost=failListAfterAdd;
  const settings={enabled:true,days_before:1,create_time:'09:00',start_time:'15:00',end_time:'11:00',pin_strategy:'phone',pin_length:4,mappings:[{kind:'room',room_id:20,unit_id:1,lock_id:7},{kind:'common',lock_id:8}]};
- const rpc=async(name,a)=>{calls.push([name,a]);if(name==='iot_pin_can_regenerate'){onRegenerateCheck(book);return allowRegenerate;}if(name==='online_sync_control')return a.p_action==='acquire'?{lease:id}:{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
+ const rpc=async(name,a)=>{calls.push([name,structuredClone(a)]);if(name==='iot_pin_can_regenerate'){onRegenerateCheck(book);return allowRegenerate;}if(name==='online_sync_control')return a.p_action==='acquire'?{lease:id}:{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
   if(a.p_action==='deleted_booking')return deletion.verified?{...book,propertyId:deletion.foreign?99:book.propertyId,status:'cancelled',infoItems:[],oms_deleted:true}:null;
   if(a.p_action==='gate'&&a.p_data.deleted_provider&&deletion.restored)throw Error('삭제 예약 상태가 변경되어 정리를 중지합니다.');
   if(a.p_action==='api_reserve')return {clientId:'app',clientSecret:'secret'};if(a.p_action==='credentials')return {secret:{accessToken:'tt',expiresAt:now+3600000},settings};if(a.p_action==='checkpoint')current=structuredClone(a.p_data.state);if(a.p_action==='finish')finishes.push(a.p_data);return{ok:true};};
@@ -15,8 +15,8 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
   if(opt.method!=='POST'&&deletion.missing){if(deletion.error)return Response.json({success:false},{status:403});return Response.json({success:true,...(deletion.malformed?{}:{data:[]}),pages:{nextPageExists:deletion.partial}});}
   if(opt.method==='POST'){const changes=JSON.parse(opt.body)[0].infoItems;for(const i of changes){if(i.id)book.infoItems=book.infoItems.filter(x=>x.id!==i.id);else book.infoItems.push({...i,id:100});}if(bedsLost){bedsLost=false;throw Error('lost response');}return Response.json([{success:true}]);}return Response.json({data:[structuredClone(book)]});}
   const p=new URLSearchParams(opt.body||u.search),lock=Number(p.get('lockId')),rows=locks.get(lock);
-  if(u.pathname.endsWith('listKeyboardPwd')){if(failList)throw Error('list unavailable');return Response.json({list:structuredClone(rows),pages:1});}
-  if(u.pathname.endsWith('/add')){if(rejectAddCode!==null)return Response.json({errcode:rejectAddCode,errmsg:'provider detail'});rows.push({keyboardPwdId:lock*10,keyboardPwd:p.get('keyboardPwd'),keyboardPwdName:p.get('keyboardPwdName'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});if(conflictAfterAdd)book.infoItems=[{id:444,code:'LOCK_PIN',text:'external'}];if(addLost){addLost=false;throw Error('lost response');}if(failVerify)rows[0].endDate=0;return Response.json({errcode:0});}
+  if(u.pathname.endsWith('listKeyboardPwd')){if(failList)throw Error('list unavailable');if(readbackLost&&rows.length){readbackLost=false;throw Error('readback unavailable');}const list=structuredClone(rows);if(hideNames)for(const row of list)delete row.keyboardPwdName;return Response.json({list,pages:1});}
+  if(u.pathname.endsWith('/add')){if(rejectAddCode!==null)return Response.json({errcode:rejectAddCode,errmsg:'provider detail'});rows.push({keyboardPwdId:lock*10,keyboardPwd:p.get('keyboardPwd'),keyboardPwdName:p.get('keyboardPwdName'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});if(conflictAfterAdd)book.infoItems=[{id:444,code:'LOCK_PIN',text:'external'}];if(addLost){addLost=false;throw Error('lost response');}if(failVerify)rows[0].endDate=0;return Response.json({errcode:0,...(omitReceipt?{}:{keyboardPwdId:wrongReceipt?999:lock*10})});}
   if(u.pathname.endsWith('/change')){Object.assign(rows.find(x=>x.keyboardPwdId===Number(p.get('keyboardPwdId'))),{keyboardPwd:p.get('newKeyboardPwd'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});return Response.json({errcode:0});}
   if(u.pathname.endsWith('/delete')){locks.set(lock,rows.filter(x=>x.keyboardPwdId!==Number(p.get('keyboardPwdId'))));return Response.json({errcode:0});}
   throw Error('unexpected '+url);
@@ -271,4 +271,41 @@ test('recorded delivery evidence or unavailable live lists cannot regenerate a P
  const missing=fixture({state:rejectedPinState(),allowRegenerate:true,failList:true});await missing.run(3);
  assert.equal(missing.finishes.at(-1).status,'failed');assert.equal(missing.state.pin,'3210');
  assert(!missing.calls.some(x=>x[0]==='iot_pin_can_regenerate'||x[0].endsWith('/add')));
+});
+
+test('provider receipt identifies nameless list entries and is checkpointed before readback',async()=>{
+ const f=fixture({hideNames:true});await f.run();
+ assert.equal(f.finishes.at(-1).status,'done');
+ assert.deepEqual(f.state.grants,[{lock_id:7,pwd_id:70},{lock_id:8,pwd_id:80}]);
+ for(const lock of [7,8]){
+  const index=f.calls.findIndex(x=>x[1]?.p_action==='checkpoint'&&x[1].p_data.state.grants.some(g=>g.lock_id===lock&&g.pwd_id===lock*10));
+  assert(index>=0);assert(f.calls.slice(index+1).some(x=>x[0]==='euapi.ttlock.com/v3/lock/listKeyboardPwd'));
+ }
+ assert.equal(f.book.infoItems[0].text,'6829');
+});
+test('persisted receipt survives a failed nameless readback without another add',async()=>{
+ const f=fixture({hideNames:true,failListAfterAdd:true});await f.run();
+ assert.equal(f.finishes.at(-1).status,'waiting');assert.equal(f.state.grants[0].pwd_id,70);
+ assert.equal(f.book.infoItems.length,0);await f.run(2);
+ assert.equal(f.finishes.at(-1).status,'done');
+ assert.equal(f.calls.filter(x=>x[0]==='euapi.ttlock.com/v3/keyboardPwd/add').length,2);
+});
+test('legacy labels use a known provider ID when list names are omitted',async()=>{
+ const f=fixture({hideNames:true,state:{pin:'6829',pwd_name:'OMS '+id,grants:[{lock_id:7,pwd_id:70}],planned_locks:[7]}});
+ f.locks.get(7).push({keyboardPwdId:70,keyboardPwd:'6829',startDate:localTime('2026-11-26','15:00','Asia/Seoul'),endDate:localTime('2026-11-28','11:00','Asia/Seoul')});
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');
+ assert.equal(f.calls.filter(x=>x[0]==='euapi.ttlock.com/v3/keyboardPwd/add').length,1);
+});
+test('providers without an add receipt still require exact name readback',async()=>{
+ const f=fixture({omitReceipt:true});await f.run();assert.equal(f.finishes.at(-1).status,'done');
+});
+for(const options of [{hideNames:true,omitReceipt:true},{hideNames:true,failAdd:true},{hideNames:true,wrongReceipt:true}])test('nameless entries without a matching receipt never authorize guest PIN delivery: '+JSON.stringify(options),async()=>{
+ const f=fixture(options);await f.run();assert.equal(f.book.infoItems.length,0);
+ await f.run(3);assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.book.infoItems.length,0);
+ assert.equal(f.calls.filter(x=>x[0]==='euapi.ttlock.com/v3/keyboardPwd/add').length,1);
+});
+test('a receipt does not bypass PIN validity readback',async()=>{
+ const f=fixture({hideNames:true,failVerify:true});await f.run(3);
+ assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.state.grants[0].pwd_id,70);
+ assert.equal(f.book.infoItems.length,0);
 });

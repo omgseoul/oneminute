@@ -14,7 +14,7 @@ Existing hardware must support remote custom passcodes through a gateway or WiFi
 
 - Read the live Beds24 booking with `includeInfoItems=true` before **any TTLock request**.
 - Any existing `LOCK_PIN` (including blank or duplicate items) blocks a new issue. Keep it untouched and issue a terminal bot notice including guest, booking reference, room and stay dates: `기존 Lock info가 있어 비밀번호를 생성하지 못했습니다. 기존 Lock info를 삭제한 뒤 다시 시도해 주십시오.`
-- Existing job PINs stay frozen, including interrupted or partial issuance: this policy does not rotate existing door codes, change previously sent guest messages, or requeue failed bookings.
+- Issued or partially issued PINs stay frozen. A weak candidate from an unissued failure can be regenerated only after re-reading the live booking, all current/previously attempted locks, and a service-only lease/evidence guard. Any registered code, confirmed grant, Beds24 write intent, configured PIN or prior/ambiguous guest delivery prevents regeneration. A missing/failed provider read never counts as proof of absence. Existing guest messages are not edited.
 - Only a journaled OMS write-intent with the exact same PIN can be reconciled as a prior successful write after a lost response. A different value is never overwritten.
 - Register and read back the custom PIN on every selected lock before adding a new `LOCK_PIN`. Recheck live booking identity/dates and existing info immediately before the write. Beds24 offers no atomic compare-and-set; a final read detects concurrent external changes. Do not run both issuers together.
 - Unique job/property/booking, expiring leases, persisted planned locks, passcode IDs and add intents prevent duplicate additions after response loss. Retry is for that failed reservation only. Ordinary errors retry up to three attempts; existing info fails immediately.
@@ -53,3 +53,7 @@ Rows show lock alias, TTLock operator/passcode name, action and timestamp. Unnam
 Reservation-based issuance uses only Beds24 `apiReference` (the OTA/site confirmation number). The old `beds_booking` method is accepted only as an alias for the OTA method, including settings submitted by older apps. Missing or unusable OTA values follow the configured secondary/random fallback; `booking.id` is never a PIN source. Existing `state.pin`, lock grants, LOCK_PIN/PINSET values and sent messages are not regenerated or resent.
 
 Apply `supabase/maintenance/iot_ota_reference_settings.sql` to normalize legacy settings without incrementing connection revisions (which would requeue existing jobs). This update does not touch job state, delivery records or templates.
+
+## PIN failure retry refresh
+
+Deploy `supabase/setup/auto_message_pin_retry_refresh.sql` and the matching migration with the updated `iot-locks` handler. Accepted manual/automatic retries of failed PIN messages also requeue the same booking’s failed, enabled and exactly mapped IoT job. Existing journal state is preserved for live reconciliation. Sent/uncertain/resolved messages, unrelated reservations and disabled integrations are not replayed. The existing retry interval is preserved. Automatic retries can wait up to the existing ten-minute deadline while the matching IoT job is pending; final sending still requires a freshly read booking PIN matching a completed IoT job. No messages are sent by the migration itself.

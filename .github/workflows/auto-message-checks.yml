@@ -27,6 +27,8 @@ jobs:
           node tests/booking-controls/recovery-ui.cjs
           node tests/online/auto-message-hourly-retry-database.cjs
           node tests/online/auto-message-template-edge.mjs
+          cmp supabase/setup/auto_message_pin_retry_refresh.sql supabase/migrations/20261231072254_auto_message_pin_retry_refresh.sql
+          node tests/online/auto-message-pin-retry-refresh-database.cjs
           node tests/online/auto-message-pin-readiness-database.cjs
           node tests/online/auto-message-pin-readiness-edge.mjs
           node tests/online/auto-message-direct-database.cjs

@@ -2,12 +2,12 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createIotService,createIotHandler,choosePin,isSimplePin,pinUpdate,localTime,passcodeName} from '../../supabase/functions/iot-locks/handler.mjs';
 const randomDigits=(...pins)=>{let at=0;const digits=pins.join('');return ()=>Number(digits[at++%digits.length]);};
 const id='00000000-0000-0000-0000-000000000001',now=Date.parse('2026-11-26T03:00Z');
-function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false,rejectAddCode=null}={}){
+function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false,rejectAddCode=null,allowRegenerate=false,failList=false,onRegenerateCheck=()=>{}}={}){
  let book={id:12345,propertyId:10,roomId:20,unitId:1,arrival:'2026-11-26',departure:'2026-11-28',status:'confirmed',firstName:'Guest',phone:'010-2345-6829',infoItems:info,...booking};
  const deletion={missing:false,verified:true,error:false,malformed:false,partial:false,restored:false,foreign:false};
  const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds;
  const settings={enabled:true,days_before:1,create_time:'09:00',start_time:'15:00',end_time:'11:00',pin_strategy:'phone',pin_length:4,mappings:[{kind:'room',room_id:20,unit_id:1,lock_id:7},{kind:'common',lock_id:8}]};
- const rpc=async(name,a)=>{calls.push([name,a]);if(name==='online_sync_control')return a.p_action==='acquire'?{lease:id}:{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
+ const rpc=async(name,a)=>{calls.push([name,a]);if(name==='iot_pin_can_regenerate'){onRegenerateCheck(book);return allowRegenerate;}if(name==='online_sync_control')return a.p_action==='acquire'?{lease:id}:{};if(name==='online_internal')return {beds_property_id:10,secret:{token:'beds',refreshToken:'r',expiresAt:now+3600000}};
   if(a.p_action==='deleted_booking')return deletion.verified?{...book,propertyId:deletion.foreign?99:book.propertyId,status:'cancelled',infoItems:[],oms_deleted:true}:null;
   if(a.p_action==='gate'&&a.p_data.deleted_provider&&deletion.restored)throw Error('삭제 예약 상태가 변경되어 정리를 중지합니다.');
   if(a.p_action==='api_reserve')return {clientId:'app',clientSecret:'secret'};if(a.p_action==='credentials')return {secret:{accessToken:'tt',expiresAt:now+3600000},settings};if(a.p_action==='checkpoint')current=structuredClone(a.p_data.state);if(a.p_action==='finish')finishes.push(a.p_data);return{ok:true};};
@@ -15,7 +15,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
   if(opt.method!=='POST'&&deletion.missing){if(deletion.error)return Response.json({success:false},{status:403});return Response.json({success:true,...(deletion.malformed?{}:{data:[]}),pages:{nextPageExists:deletion.partial}});}
   if(opt.method==='POST'){const changes=JSON.parse(opt.body)[0].infoItems;for(const i of changes){if(i.id)book.infoItems=book.infoItems.filter(x=>x.id!==i.id);else book.infoItems.push({...i,id:100});}if(bedsLost){bedsLost=false;throw Error('lost response');}return Response.json([{success:true}]);}return Response.json({data:[structuredClone(book)]});}
   const p=new URLSearchParams(opt.body||u.search),lock=Number(p.get('lockId')),rows=locks.get(lock);
-  if(u.pathname.endsWith('listKeyboardPwd'))return Response.json({list:structuredClone(rows),pages:1});
+  if(u.pathname.endsWith('listKeyboardPwd')){if(failList)throw Error('list unavailable');return Response.json({list:structuredClone(rows),pages:1});}
   if(u.pathname.endsWith('/add')){if(rejectAddCode!==null)return Response.json({errcode:rejectAddCode,errmsg:'provider detail'});rows.push({keyboardPwdId:lock*10,keyboardPwd:p.get('keyboardPwd'),keyboardPwdName:p.get('keyboardPwdName'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});if(conflictAfterAdd)book.infoItems=[{id:444,code:'LOCK_PIN',text:'external'}];if(addLost){addLost=false;throw Error('lost response');}if(failVerify)rows[0].endDate=0;return Response.json({errcode:0});}
   if(u.pathname.endsWith('/change')){Object.assign(rows.find(x=>x.keyboardPwdId===Number(p.get('keyboardPwdId'))),{keyboardPwd:p.get('newKeyboardPwd'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});return Response.json({errcode:0});}
   if(u.pathname.endsWith('/delete')){locks.set(lock,rows.filter(x=>x.keyboardPwdId!==Number(p.get('keyboardPwdId'))));return Response.json({errcode:0});}
@@ -234,4 +234,41 @@ test('TTLock simple-code rejection is recorded clearly without exposing the PIN'
  assert.equal(f.finishes.at(-1).status,'failed');assert.match(f.finishes.at(-1).error,/단순한 비밀번호.*-2032/);
  assert(!f.finishes.at(-1).error.includes(f.state.pin));assert.equal(f.book.infoItems.length,0);
  for(const rows of f.locks.values())assert.equal(rows.length,0);
+});
+
+
+const rejectedPinState=()=>({pin:'3210',pwd_name:'3210 Guest 1126-1128',planned_locks:[7],grants:[{lock_id:7}],pending_codes:{7:{pin:'3210',start:localTime('2026-11-26','15:00','Asia/Seoul'),end:localTime('2026-11-28','11:00','Asia/Seoul')}}});
+test('unissued weak retry re-reads booking and all locks before selecting the secondary PIN',async()=>{
+ const f=fixture({state:rejectedPinState(),allowRegenerate:true,booking:{phone:'01099993210',apiReference:'OTA-998263'}});
+ Object.assign(f.settings,{pin_strategy_secondary:'booking'});await f.run();
+ assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.state.pin,'8263');assert.equal(f.book.infoItems[0].text,'8263');
+ for(const rows of f.locks.values()){assert.equal(rows.length,1);assert.equal(rows[0].keyboardPwd,'8263');assert.equal(rows[0].keyboardPwdName,'8263 Guest 1126-1128');}
+ const check=f.calls.findIndex(x=>x[0]==='iot_pin_can_regenerate');
+ assert.equal(f.calls.slice(0,check).filter(x=>x[0].endsWith('/listKeyboardPwd')).length,2);
+ assert(f.calls.slice(check+1).findIndex(x=>x[0]==='beds24.com/api/v2/bookings')<f.calls.slice(check+1).findIndex(x=>x[0].endsWith('/add')));
+});
+test('candidate recovery uses the latest phone returned by the final booking re-read',async()=>{
+ const f=fixture({state:rejectedPinState(),allowRegenerate:true,onRegenerateCheck:book=>{book.phone='01099995826';}});
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.state.pin,'5826');
+});
+test('a concurrent new Lock info blocks recovery before any lock write',async()=>{
+ const f=fixture({state:rejectedPinState(),allowRegenerate:true,onRegenerateCheck:book=>{book.infoItems=[{id:71,code:'LOCK_PIN',text:'8642'}];}});
+ await f.run(3);assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.book.infoItems[0].text,'8642');
+ assert(!f.calls.some(x=>x[0].endsWith('/add')||x[0].endsWith('/change')));
+});
+for(const lock of [7,9])test('remote registration after lost response freezes weak PIN on attempted door '+lock,async()=>{
+ const state=rejectedPinState();state.planned_locks=[lock];state.grants=[{lock_id:lock}];state.pending_codes={[lock]:state.pending_codes[7]};
+ const f=fixture({state,allowRegenerate:true});f.locks.set(lock,[{keyboardPwdId:lock*10,keyboardPwd:'3210',keyboardPwdName:state.pwd_name,startDate:state.pending_codes[lock].start,endDate:state.pending_codes[lock].end}]);
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.state.pin,'3210');
+ assert(!f.calls.some(x=>x[0]==='iot_pin_can_regenerate'));assert.equal(f.book.infoItems[0].text,'3210');
+});
+for(const evidence of [{beds_write_intent:true},{applied_from:'2026-11-26T06:00:00Z'},{applied_until:'2026-11-28T02:00:00Z'},{grants:[{lock_id:7,pwd_id:70}]}])test('journaled issuance evidence freezes weak PIN: '+Object.keys(evidence)[0],async()=>{
+ const f=fixture({state:{...rejectedPinState(),...evidence},allowRegenerate:true});await f.run();
+ assert.equal(f.state.pin,'3210');assert(!f.calls.some(x=>x[0]==='iot_pin_can_regenerate'));
+});
+test('recorded delivery evidence or unavailable live lists cannot regenerate a PIN',async()=>{
+ const frozen=fixture({state:rejectedPinState(),allowRegenerate:false});await frozen.run();assert.equal(frozen.state.pin,'3210');
+ const missing=fixture({state:rejectedPinState(),allowRegenerate:true,failList:true});await missing.run(3);
+ assert.equal(missing.finishes.at(-1).status,'failed');assert.equal(missing.state.pin,'3210');
+ assert(!missing.calls.some(x=>x[0]==='iot_pin_can_regenerate'||x[0].endsWith('/add')));
 });

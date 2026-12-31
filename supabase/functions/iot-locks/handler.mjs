@@ -141,9 +141,9 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    if(legacy)state.pwd_name='OMS '+j.id;
    let name=state.pwd_name;const live=new Map();
    const owns=(x,lock)=>{
-    if(name==='OMS '+j.id)return x.keyboardPwdName===name;
     const grant=state.grants.find(g=>Number(g.lock_id)===Number(lock)&&g.pwd_id);
     if(grant)return Number(x.keyboardPwdId)===Number(grant.pwd_id);
+    if(name==='OMS '+j.id)return x.keyboardPwdName===name;
     const intent=state.pending_codes?.[lock];
     return !!intent&&x.keyboardPwdName===name&&String(x.keyboardPwd)===intent.pin&&Number(x.startDate)===intent.start&&Number(x.endDate)===intent.end;
    };
@@ -195,7 +195,18 @@ export function createIotService({rpc,fetcher=fetch,now=()=>Date.now()}){
    state.planned_locks=locks;state.booking_version=bookingVersion(b);await checkpoint();
    for(const lock of locks){
     await gate();let own=(await codes(lock)).filter(x=>owns(x,lock));if(own.length>1)throw Error('예약용 비밀번호가 중복되어 있습니다. 도어락을 확인해주세요.');
-    if(!own.length){state.pending_codes||={};state.pending_codes[lock]={pin:state.pin,start,end};await checkpoint();await tt('/v3/keyboardPwd/add',p,{accessToken:token,lockId:lock,keyboardPwd:state.pin,keyboardPwdName:name,keyboardPwdType:3,startDate:start,endDate:end,addType:2});live.delete(lock);}
+    if(!own.length){
+     state.pending_codes||={};state.pending_codes[lock]={pin:state.pin,start,end};await checkpoint();
+     const added=await tt('/v3/keyboardPwd/add',p,{accessToken:token,lockId:lock,keyboardPwd:state.pin,keyboardPwdName:name,keyboardPwdType:3,startDate:start,endDate:end,addType:2});
+     // Some list responses omit keyboardPwdName. Persist the provider receipt before
+     // readback so retries can identify this exact code without adopting a matching PIN.
+     if(added.keyboardPwdId!=null){
+      const pwd_id=positive(added.keyboardPwdId);
+      state.grants=state.grants.filter(x=>Number(x.lock_id)!==lock);
+      state.grants.push({lock_id:lock,pwd_id});await checkpoint();
+     }
+     live.delete(lock);
+    }
     else if(String(own[0].keyboardPwd)!==state.pin||Number(own[0].startDate)!==start||Number(own[0].endDate)!==end){state.grants=state.grants.filter(x=>Number(x.lock_id)!==lock);state.grants.push({lock_id:lock,pwd_id:own[0].keyboardPwdId});await checkpoint();await tt('/v3/keyboardPwd/change',p,{accessToken:token,lockId:lock,keyboardPwdId:positive(own[0].keyboardPwdId),newKeyboardPwd:state.pin,keyboardPwdName:name,startDate:start,endDate:end,changeType:2});live.delete(lock);}
     own=(await codes(lock)).filter(x=>owns(x,lock)&&String(x.keyboardPwd)===state.pin&&Number(x.startDate)===start&&Number(x.endDate)===end);
     if(own.length!==1)throw Error('도어락의 비밀번호 등록 완료를 확인하지 못했습니다. 게스트 안내 전 확인이 필요합니다.');

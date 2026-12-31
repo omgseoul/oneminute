@@ -1,8 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createIotService,createIotHandler,choosePin,pinUpdate,localTime,passcodeName} from '../../supabase/functions/iot-locks/handler.mjs';
+import {createIotService,createIotHandler,choosePin,isSimplePin,pinUpdate,localTime,passcodeName} from '../../supabase/functions/iot-locks/handler.mjs';
+const randomDigits=(...pins)=>{let at=0;const digits=pins.join('');return ()=>Number(digits[at++%digits.length]);};
 const id='00000000-0000-0000-0000-000000000001',now=Date.parse('2026-11-26T03:00Z');
-function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false}={}){
- let book={id:12345,propertyId:10,roomId:20,unitId:1,arrival:'2026-11-26',departure:'2026-11-28',status:'confirmed',firstName:'Guest',phone:'010-2345-6789',infoItems:info,...booking};
+function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,conflictAfterAdd=false,failVerify=false,rejectAddCode=null}={}){
+ let book={id:12345,propertyId:10,roomId:20,unitId:1,arrival:'2026-11-26',departure:'2026-11-28',status:'confirmed',firstName:'Guest',phone:'010-2345-6829',infoItems:info,...booking};
  const deletion={missing:false,verified:true,error:false,malformed:false,partial:false,restored:false,foreign:false};
  const locks=new Map([[7,[]],[8,[]]]),calls=[],finishes=[];let current=structuredClone(state),addLost=failAdd,bedsLost=failBeds;
  const settings={enabled:true,days_before:1,create_time:'09:00',start_time:'15:00',end_time:'11:00',pin_strategy:'phone',pin_length:4,mappings:[{kind:'room',room_id:20,unit_id:1,lock_id:7},{kind:'common',lock_id:8}]};
@@ -15,7 +16,7 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
   if(opt.method==='POST'){const changes=JSON.parse(opt.body)[0].infoItems;for(const i of changes){if(i.id)book.infoItems=book.infoItems.filter(x=>x.id!==i.id);else book.infoItems.push({...i,id:100});}if(bedsLost){bedsLost=false;throw Error('lost response');}return Response.json([{success:true}]);}return Response.json({data:[structuredClone(book)]});}
   const p=new URLSearchParams(opt.body||u.search),lock=Number(p.get('lockId')),rows=locks.get(lock);
   if(u.pathname.endsWith('listKeyboardPwd'))return Response.json({list:structuredClone(rows),pages:1});
-  if(u.pathname.endsWith('/add')){rows.push({keyboardPwdId:lock*10,keyboardPwd:p.get('keyboardPwd'),keyboardPwdName:p.get('keyboardPwdName'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});if(conflictAfterAdd)book.infoItems=[{id:444,code:'LOCK_PIN',text:'external'}];if(addLost){addLost=false;throw Error('lost response');}if(failVerify)rows[0].endDate=0;return Response.json({errcode:0});}
+  if(u.pathname.endsWith('/add')){if(rejectAddCode!==null)return Response.json({errcode:rejectAddCode,errmsg:'provider detail'});rows.push({keyboardPwdId:lock*10,keyboardPwd:p.get('keyboardPwd'),keyboardPwdName:p.get('keyboardPwdName'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});if(conflictAfterAdd)book.infoItems=[{id:444,code:'LOCK_PIN',text:'external'}];if(addLost){addLost=false;throw Error('lost response');}if(failVerify)rows[0].endDate=0;return Response.json({errcode:0});}
   if(u.pathname.endsWith('/change')){Object.assign(rows.find(x=>x.keyboardPwdId===Number(p.get('keyboardPwdId'))),{keyboardPwd:p.get('newKeyboardPwd'),startDate:Number(p.get('startDate')),endDate:Number(p.get('endDate'))});return Response.json({errcode:0});}
   if(u.pathname.endsWith('/delete')){locks.set(lock,rows.filter(x=>x.keyboardPwdId!==Number(p.get('keyboardPwdId'))));return Response.json({errcode:0});}
   throw Error('unexpected '+url);
@@ -25,10 +26,34 @@ function fixture({info=[],state={},booking={},failAdd=false,failBeds=false,confl
 }
 test('Korean local schedule uses exact time and PIN strategies preserve zeros',()=>{
  assert.equal(localTime('2026-11-26','09:00','Asia/Seoul'),Date.parse('2026-11-26T00:00Z'));
- assert.equal(choosePin({phone:'010-1234-0056'},new Set()),'0056');assert.equal(choosePin({apiReference:'OTA-123456'},new Set(),{pin_strategy:'booking'}),'3456');assert.equal(choosePin({id:987654,apiReference:'OTA-123456'},new Set(),{pin_strategy:'beds_booking'}),'3456');assert.equal(choosePin({},new Set(),{pin_strategy:'random_1_6'},()=>5),'6666');assert.equal(choosePin({phone:'000000000',mobile:'010-7654-9876'},new Set()),'9876');assert.equal(choosePin({phone:'010-1234-6789'},new Set(['6789']),{},()=>2),'2222');
+ assert.equal(choosePin({phone:'010-1234-0056'},new Set()),'0056');
+ for(const pin_strategy of ['booking','beds_booking'])assert.equal(choosePin({id:987654,apiReference:'OTA-121729'},new Set(),{pin_strategy}),'1729');
+ assert.equal(choosePin({},new Set(),{pin_strategy:'random_1_6'},randomDigits('0245')),'1356');
+ assert.equal(choosePin({phone:'000000000',mobile:'010-7654-9826'},new Set()),'9826');
+ assert.equal(choosePin({phone:'010-1234-6829'},new Set(['6829']),{},randomDigits('2405')),'2405');
+});
+test('simple PIN screening covers repetitions and ascending/descending sequences at every supported length',()=>{
+ for(const value of ['0000','1111','1234','4321','3210','7890','0987','1212','12121','112112','123123123','012345678'])assert(isSimplePin(value),value);
+ for(let length=4;length<=9;length++){
+  assert(isSimplePin('7'.repeat(length)));
+  assert(isSimplePin('789012345'.slice(0,length)));
+  assert(isSimplePin('210987654'.slice(0,length)));
+  assert(isSimplePin('121212121'.slice(0,length)));
+  assert(!isSimplePin('005826493'.slice(0,length)));
+ }
+ for(const value of ['0056','1729','2405','560056','917263'])assert(!isSimplePin(value),value);
+ for(const value of ['',null,'123','1234567890','12x4'])assert(isSimplePin(value));
+});
+test('weak actual phone suffix tries OTA suffix; two weak suffixes fall back to screened random',()=>{
+ const settings={pin_strategy:'phone',pin_strategy_secondary:'booking',pin_length:4};
+ for(const phone of ['01099991234','01099993210','01099991111','01099991212']){
+  assert.equal(choosePin({phone,apiReference:'OTA-921729'},new Set(),settings),'1729');
+  assert.equal(choosePin({phone,apiReference:'OTA-923210'},new Set(['2405']),settings,randomDigits('0000','1234','1212','2405','5813')),'5813');
+ }
+ assert.equal(choosePin({phone:'01099996829',apiReference:'OTA-921729'},new Set(),settings),'6829');
 });
 for(const info of [[{code:'LOCK_PIN',text:'2468'}],[{code:'LOCK_PIN',text:''}],[{code:'LOCK_PIN',text:'1'},{code:'LOCK_PIN',text:'2'}]])test('any existing Lock info stops before TTLock and preserves values: '+JSON.stringify(info),async()=>{const f=fixture({info});await f.run();assert.equal(f.finishes[0].status,'failed');assert.match(f.finishes[0].error,/기존 Lock info.*삭제한 뒤/);assert(!f.calls.some(x=>x[0].startsWith('euapi.')));assert(!f.calls.some(x=>x[1]?.p_action==='api_reserve'));assert.deepEqual(f.book.infoItems,info);assert.throws(()=>pinUpdate(f.book,'1234'),/기존 Lock info/);});
-test('creates room and common door then writes exactly one LOCK_PIN',async()=>{const f=fixture();await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.book.infoItems[0].text,'6789');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8).length,1);assert(f.state.beds_write_intent);});
+test('creates room and common door then writes exactly one LOCK_PIN',async()=>{const f=fixture();await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.book.infoItems[0].text,'6829');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8).length,1);assert(f.state.beds_write_intent);});
 test('remote add response lost: retry reconciles names, does not duplicate',async()=>{const f=fixture({failAdd:true});await f.run();assert.equal(f.finishes.at(-1).status,'waiting');await f.run(2);assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7).length,1);assert.equal(f.calls.filter(x=>x[0]==='euapi.ttlock.com/v3/keyboardPwd/add').length,2);});
 test('Beds response lost: own checkpoint allows safe readback without duplicate writes',async()=>{const f=fixture({failBeds:true});await f.run();assert.equal(f.finishes.at(-1).status,'waiting');await f.run(2);assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.book.infoItems.length,1);assert.equal(f.calls.filter(x=>x[0]==='beds24.com/api/v2/bookings'&&x[1]==='POST').length,1);});
 test('concurrent external Lock info is never overwritten or deleted',async()=>{const f=fixture({conflictAfterAdd:true});await f.run();assert.equal(f.finishes.at(-1).status,'failed');assert.equal(f.book.infoItems[0].text,'external');assert(!f.calls.some(x=>x[0]==='beds24.com/api/v2/bookings'&&x[1]==='POST'));});
@@ -45,22 +70,22 @@ test('ON requires owner authorization, boolean flag and secondary password',asyn
  assert.equal((await send({enabled:'true'})).status,400);assert.equal((await send({enabled:true})).status,400);assert.equal((await send({enabled:true,sensitive_password:'wrong'})).status,400);verified=true;assert.equal((await send({enabled:true,sensitive_password:'valid'})).status,200);assert(!actions.at(-1).p_data.sensitive_password);
 });
 
-test('ordered PIN methods use one length, separate mobile and force random on collision',()=>{
+test('ordered PIN methods use separate mobile fields and check every candidate for collision',()=>{
  const settings={pin_strategy:'mobile',pin_strategy_secondary:'booking',pin_length:6};
- assert.equal(choosePin({phone:'01011112222',mobile:'01034560056',apiReference:'R-8888123456'},new Set(),settings),'560056');
- assert.equal(choosePin({mobile:'12',apiReference:'R-8888123456'},new Set(),settings),'123456');
- assert.equal(choosePin({mobile:'000000',apiReference:'12'},new Set(),settings,()=>7),'777777');
- assert.equal(choosePin({mobile:'01034560056',apiReference:'R-8888123456'},new Set(['560056']),settings,()=>7),'777777');
- assert.equal(choosePin({mobile:'12',apiReference:'R-8888123456'},new Set(['123456']),settings,()=>7),'777777');
- assert.equal(choosePin({phone:'',mobile:'01012345678'},new Set(),{pin_strategy:'phone',pin_strategy_secondary:'none'},()=>3),'3333');
- assert.equal(choosePin({},new Set(),{...settings,pin_strategy_secondary:'random_1_6'},()=>4),'555555');
- let n=0;assert.equal(choosePin({},new Set(['0000']),{pin_strategy:'random'},()=>n++<4?0:1),'1111');
- assert.throws(()=>choosePin({},new Set(['0000']),{pin_strategy:'random'},()=>0),/사용 가능한 비밀번호/);
+ assert.equal(choosePin({phone:'01011112222',mobile:'01034560056',apiReference:'R-8888917263'},new Set(),settings),'560056');
+ assert.equal(choosePin({mobile:'12',apiReference:'R-8888917263'},new Set(),settings),'917263');
+ assert.equal(choosePin({mobile:'000000',apiReference:'12'},new Set(),settings,randomDigits('240582')),'240582');
+ assert.equal(choosePin({mobile:'01034560056',apiReference:'R-8888917263'},new Set(['560056']),settings),'917263');
+ assert.equal(choosePin({mobile:'01034560056',apiReference:'R-8888917263'},new Set(['560056','917263']),settings,randomDigits('240582')),'240582');
+ assert.equal(choosePin({phone:'',mobile:'01012345678'},new Set(),{pin_strategy:'phone',pin_strategy_secondary:'none'},randomDigits('2405')),'2405');
+ assert.equal(choosePin({},new Set(),{...settings,pin_strategy_secondary:'random_1_6'},randomDigits('024503')),'135614');
+ assert.equal(choosePin({},new Set(['2405']),{pin_strategy:'random'},randomDigits('0000','2405','5813')),'5813');
+ for(const random of [()=>0,randomDigits('1234'),randomDigits('1212'),randomDigits('2405')])assert.throws(()=>choosePin({},new Set(['2405']),{pin_strategy:'random'},random),/사용 가능한 비밀번호/);
  assert.throws(()=>choosePin({},new Set(),{pin_strategy:'mobile',pin_strategy_secondary:'unknown'}),/생성 방식/);
 });
 test('worker registers the secondary six-digit code on both locks and Beds24',async()=>{
- const f=fixture({booking:{mobile:'12',apiReference:'REF-987654'}});Object.assign(f.settings,{pin_strategy:'mobile',pin_strategy_secondary:'booking',pin_length:4,pin_length_secondary:6});await f.run();
- assert.equal(f.book.infoItems.find(x=>x.code==='LOCK_PIN').text,'987654');for(const rows of f.locks.values())assert.equal(rows[0].keyboardPwd,'987654');
+ const f=fixture({booking:{mobile:'12',apiReference:'REF-917263'}});Object.assign(f.settings,{pin_strategy:'mobile',pin_strategy_secondary:'booking',pin_length:4,pin_length_secondary:6});await f.run();
+ assert.equal(f.book.infoItems.find(x=>x.code==='LOCK_PIN').text,'917263');for(const rows of f.locks.values())assert.equal(rows[0].keyboardPwd,'917263');
 });
 
 test('two-day schedule still issues for same-day and next-day arrivals',async()=>{
@@ -69,11 +94,11 @@ test('two-day schedule still issues for same-day and next-day arrivals',async()=
 
 test('secondary digit length is independent; final random keeps primary length',()=>{
  const s={pin_strategy:'phone',pin_length:4,pin_strategy_secondary:'mobile',pin_length_secondary:6};
- assert.equal(choosePin({phone:'01012345678',mobile:'01087654321'},new Set(),s),'5678');
- assert.equal(choosePin({phone:'12',mobile:'01087654321'},new Set(),s),'654321');
- assert.equal(choosePin({phone:'12',mobile:'4321'},new Set(),s,()=>2),'2222');
- assert.equal(choosePin({mobile:'01087654321'},new Set(['654321']),s,()=>3),'3333');
- assert.equal(choosePin({},new Set(),{...s,pin_strategy_secondary:'random_1_6'},()=>2),'333333');
+ assert.equal(choosePin({phone:'01012345628',mobile:'01087917263'},new Set(),s),'5628');
+ assert.equal(choosePin({phone:'12',mobile:'01087917263'},new Set(),s),'917263');
+ assert.equal(choosePin({phone:'12',mobile:'4321'},new Set(),s,randomDigits('2405')),'2405');
+ assert.equal(choosePin({mobile:'01087917263'},new Set(['917263']),s,randomDigits('2405')),'2405');
+ assert.equal(choosePin({},new Set(),{...s,pin_strategy_secondary:'random_1_6'},randomDigits('024503')),'135614');
  assert.throws(()=>choosePin({},new Set(),{...s,pin_length_secondary:3}),/생성 방식/);
  assert.throws(()=>choosePin({},new Set(),{...s,pin_length_secondary:10}),/생성 방식/);
 });
@@ -91,8 +116,8 @@ test('new labels include final PIN, guest and MMDD dates; equal names never conf
  assert.equal(passcodeName({arrival:'2026-12-31',departure:'2027-01-02',firstName:'김민수'},'123456'),'123456 김민수 1231-0102');
  assert.equal(passcodeName(dates,'1234'),'1234 이름 미등록 1217-1219');
  const f=fixture({booking:{lastName:'Kim',apiSource:'Booking.com'}});
- f.locks.get(7).push({keyboardPwdId:99,keyboardPwdName:'6789 Guest Kim 1126-1128',keyboardPwd:'2222'});
- await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7)[1].keyboardPwdName,'6789 Guest Kim 1126-1128');
+ f.locks.get(7).push({keyboardPwdId:99,keyboardPwdName:'6829 Guest Kim 1126-1128',keyboardPwd:'2222'});
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7)[1].keyboardPwdName,'6829 Guest Kim 1126-1128');
  f.book.status='cancelled';await f.run();assert.deepEqual(f.locks.get(7).map(x=>x.keyboardPwdId),[99]);
 });
 test('label uses collision fallback PIN on every door and preserves leading zeros',async()=>{
@@ -111,14 +136,14 @@ test('existing guest/site label survives retry without renaming or duplicating c
  f.calls.length=0;await f.run();assert(!f.calls.some(x=>x[0].endsWith('/add')||x[0].endsWith('/change')));
 });
 test('legacy jobs retain labels and reconcile an interrupted old add',async()=>{
- const f=fixture({state:{pin:'6789',planned_locks:[7]}});
- f.locks.get(7).push({keyboardPwdId:70,keyboardPwdName:'OMS '+id,keyboardPwd:'6789',startDate:localTime('2026-11-26','15:00','Asia/Seoul'),endDate:localTime('2026-11-28','11:00','Asia/Seoul')});
+ const f=fixture({state:{pin:'6829',planned_locks:[7]}});
+ f.locks.get(7).push({keyboardPwdId:70,keyboardPwdName:'OMS '+id,keyboardPwd:'6829',startDate:localTime('2026-11-26','15:00','Asia/Seoul'),endDate:localTime('2026-11-28','11:00','Asia/Seoul')});
  await f.run();assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7).length,1);assert.equal(f.locks.get(8)[0].keyboardPwdName,'OMS '+id);
 });
 test('lost add then changed booking dates recovers exact intent before updating the owned ID',async()=>{
  const f=fixture({failAdd:true});await f.run();f.book.departure='2026-11-29';f.book.firstName='Changed';
  await f.run(2);assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.locks.get(7).length,1);
- assert.equal(f.locks.get(7)[0].keyboardPwdName,'6789 Guest 1126-1128');assert.equal(f.locks.get(7)[0].endDate,localTime('2026-11-29','11:00','Asia/Seoul'));
+ assert.equal(f.locks.get(7)[0].keyboardPwdName,'6829 Guest 1126-1128');assert.equal(f.locks.get(7)[0].endDate,localTime('2026-11-29','11:00','Asia/Seoul'));
 });
 test('invalid and oversized log ranges are rejected before any provider call',async()=>{
  const svc=createIotService({now:()=>now,rpc:async()=>{throw Error('unexpected RPC');}});
@@ -154,11 +179,11 @@ test('reservation offsets persist across retries, booking changes and original c
 // OTA IDs and internal provider IDs must never be interchangeable.
 test('reservation PIN methods use the OTA reference, including legacy primary and secondary settings',()=>{
  for(const method of ['booking','beds_booking']){
-  const b={id:987654,apiReference:'AB-001234',mobile:'12'};
-  assert.equal(choosePin(b,new Set(),{pin_strategy:method,pin_length:6}),'001234');
-  assert.equal(choosePin(b,new Set(),{pin_strategy:'mobile',pin_strategy_secondary:method,pin_length:4}),'1234');
-  for(const apiReference of [null,'','AB','12'])assert.equal(choosePin({...b,apiReference},new Set(),{pin_strategy:method},()=>3),'3333','missing OTA never falls back to internal ID');
-  assert.equal(choosePin(b,new Set(['1234']),{pin_strategy:method},()=>2),'2222','OTA collision keeps existing random fallback');
+  const b={id:987654,apiReference:'AB-001729',mobile:'12'};
+  assert.equal(choosePin(b,new Set(),{pin_strategy:method,pin_length:6}),'001729');
+  assert.equal(choosePin(b,new Set(),{pin_strategy:'mobile',pin_strategy_secondary:method,pin_length:4}),'1729');
+  for(const apiReference of [null,'','AB','12'])assert.equal(choosePin({...b,apiReference},new Set(),{pin_strategy:method},randomDigits('2405')),'2405','missing OTA never falls back to internal ID');
+  assert.equal(choosePin(b,new Set(['1729']),{pin_strategy:method},randomDigits('2405')),'2405','OTA collision keeps existing random fallback');
  }
 });
 test('already issued internal-derived PIN is preserved when the strategy is corrected',async()=>{
@@ -182,4 +207,31 @@ test('old clients cannot save an internal-ID PIN method',async()=>{
  const r=await handler(new Request('https://edge.test/iot-locks',{method:'POST',body:JSON.stringify({access_token:id,action:'save',data:{pin_strategy:'beds_booking',pin_strategy_secondary:'beds_booking'}})}));
  assert.equal(r.status,200);assert.equal(actions.at(-1).p_data.pin_strategy,'booking');assert.equal(actions.at(-1).p_data.pin_strategy_secondary,'booking');
  assert.deepEqual(actions.map(x=>x.p_action),['auth','save'],'no job retries or message actions');
+});
+
+
+test('two weak sources produce one screened random PIN shared by all doors and the booking',async()=>{
+ const f=fixture({booking:{phone:'01099993210',apiReference:'OTA-991234'},failAdd:true});
+ Object.assign(f.settings,{pin_strategy:'phone',pin_strategy_secondary:'booking'});
+ await f.run();assert.equal(f.finishes.at(-1).status,'waiting');
+ const selected=f.state.pin;assert(!isSimplePin(selected));assert.equal(selected.length,4);
+ await f.run(2);assert.equal(f.finishes.at(-1).status,'done');assert.equal(f.state.pin,selected);
+ assert.equal(f.book.infoItems[0].text,selected);
+ for(const rows of f.locks.values()){assert.equal(rows.length,1);assert.equal(rows[0].keyboardPwd,selected);}
+ assert(!f.calls.some(x=>x[0].includes('/messages')));
+});
+test('primary collision checks secondary against the common entrance before random fallback',async()=>{
+ const f=fixture({booking:{phone:'01099996829',apiReference:'OTA-991729'}});
+ Object.assign(f.settings,{pin_strategy:'phone',pin_strategy_secondary:'booking'});
+ f.locks.get(7).push({keyboardPwdId:700,keyboardPwdName:'Other room guest',keyboardPwd:'6829'});
+ f.locks.get(8).push({keyboardPwdId:800,keyboardPwdName:'Other common guest',keyboardPwd:'1729'});
+ await f.run();assert.equal(f.finishes.at(-1).status,'done');
+ assert(!['6829','1729'].includes(f.state.pin));assert(!isSimplePin(f.state.pin));
+ assert.equal(f.locks.get(7)[0].keyboardPwdId,700);assert.equal(f.locks.get(8)[0].keyboardPwdId,800);
+});
+test('TTLock simple-code rejection is recorded clearly without exposing the PIN',async()=>{
+ const f=fixture({rejectAddCode:-2032});await f.run(3);
+ assert.equal(f.finishes.at(-1).status,'failed');assert.match(f.finishes.at(-1).error,/단순한 비밀번호.*-2032/);
+ assert(!f.finishes.at(-1).error.includes(f.state.pin));assert.equal(f.book.infoItems.length,0);
+ for(const rows of f.locks.values())assert.equal(rows.length,0);
 });

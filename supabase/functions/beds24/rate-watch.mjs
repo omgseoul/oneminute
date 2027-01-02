@@ -97,7 +97,7 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
   const current=Math.round((row.multiplier??100)*10000)/10000,base=row.prices?.price1;
   const out={room_id:id,date,current,base,target:current,reason:'유지'};
   results.push(out);
-  if(isSpecialDate(config,date)){out.reason='특별 기간 · 현재 요금 보호';continue;}
+  if(isSpecialDate(config,date)){out.reason='자동조정 제외 기간 · 현재 요금 보호';continue;}
   if(!base||row.closed||!(row.available>0)){
    out.reason='판매 불가';continue;
   }
@@ -111,13 +111,15 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
    const fresh=same.filter(b=>Number(b.roomId)===r.id).length;
    return fresh!==online.filter(b=>Number(b.r)===r.id).length||fresh>Number(r.qty);
   })){out.reason='예약 자료 불일치';continue;}
-  const lower=Math.max(config.min||10,Math.ceil((options.floors[id]||0)/base*100));
+  const lower=Math.max(config.min||10,options.pilot?.min||10,Math.ceil((options.floors[id]||0)/base*100));
   const cap=Math.min(options.cap,config.max||1000);
   const anchor=old?.anchor??current;
   const latest=Math.max(0,...own.map(b=>Date.parse(b.bookingTime)||0));
   let target=current,reason='';
-  if(old&&current>anchor&&now-Math.max(old.at,latest)>=24*hour&&day.net[3]<=0){
-   // Only unwind our own increases, one step per day.
+  const quietHours=day.lead>=180?336:day.lead>=91?168:day.lead>=31?72:day.lead>=8?48:24;
+  const tight=day.lead>=91&&day.occ>=80;
+  if(old&&current>anchor&&!tight&&now-old.at>=24*hour&&now-Math.max(old.raisedAt||old.at,latest)>=quietHours*hour&&day.net[3]<=0){
+   // A new sale restarts the quiet period. Subsequent returns are at most daily.
    target=Math.max(anchor,current-10);reason='수요 둔화 · 단계 복귀';
   }else if(signal&&!signal.observe&&own.length&&new Set(same.map(group)).size>=2){
    // If the neighbouring stock seen by the PMS disagrees with our local comparison, wait.
@@ -133,7 +135,7 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
     // Without a comparable one-night rate we hold rather than infer a paid rate from stay totals.
     const sold=own.some(b=>Date.parse(b.bookingTime)>old.at&&Date.parse(b.bookingTime)<=now&&b.departure===offset(date,1)&&b.arrival===date&&
      Number(b.price)>=base*current/100-0.01);
-    if(!sold||day.net[1]<=0){out.reason='인상가 추가 판매 대기';continue;}
+    if(!sold||day.net[1]<=0){out.reason=tight?'장기 고예약률 유지':'인상가 추가 판매 대기';continue;}
     const bump=current-anchor;
     target=anchor+(bump<50&&day.occ>=50?50:bump>=50&&bump<80&&day.occ>=60?80:bump>=80&&bump<110&&day.occ>=70?110:bump>=110&&day.occ>=80?150:bump);
     reason='인상가 추가 예약';
@@ -146,7 +148,7 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
   target=Math.max(lower,Math.min(cap,target));
   if(target===current)continue;
   Object.assign(out,{target,reason});
-  changes.push({...out,field:'multiplier',anchor,before:row.multiplier==null?null:current/100,after:target/100});
+  changes.push({...out,field:'multiplier',anchor,raisedAt:target>current?now:old?.raisedAt||old?.at,before:row.multiplier==null?null:current/100,after:target/100});
  }
  return {changes,results};
 }

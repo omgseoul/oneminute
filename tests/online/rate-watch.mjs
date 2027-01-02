@@ -37,7 +37,7 @@ test('one party, missing stock, stale bookings, manual settings and caps',()=>{
  }
  const p=props();p.options.cap=135;assert.deepEqual(plan(p),[135]);
 });
-test('a repeated scan cannot compound. Require new sales at the increased price; unwind after 24 hours',()=>{
+test('a repeated scan cannot compound. Require new sales at the increased price; long lead holds for two weeks',()=>{
  const p=props(sales(6));
  const row=p.rows[0];row.multiplier=row.managed_multiplier=150;
  const step={date:night,room_id:1,target:150,anchor:100};
@@ -48,6 +48,8 @@ test('a repeated scan cannot compound. Require new sales at the increased price;
  assert.equal(watchPlan(p).changes.length,0);
  p.bookings[0].price=150000;assert.equal(watchPlan(p).changes[0].target,180);
  p.now+=25*3600000;p.scan=scanDemand({sales:sales(6)},rooms,offset(today,1),p.now);
+ assert.equal(watchPlan(p).changes.length,0);
+ p.now+=13*86400000;p.scan=scanDemand({sales:sales(6)},rooms,offset(today,14),p.now);
  assert.equal(watchPlan(p).changes[0].target,140);
  p.config.seasons=[{from:night,to:night}];assert.equal(watchPlan(p).changes.length,0,'special date stops unwind');
 });

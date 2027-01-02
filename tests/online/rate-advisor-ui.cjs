@@ -10,6 +10,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true}),errors=[],calls=[];
     page.on('pageerror',e=>errors.push(e.message));
+    let watch={ok:true,options:{mode:"off"},version:0};
     let historical=false,historyMissing=new Set(),failHistory=false;
     await page.exposeFunction('historyFixture',args=>{
       const days=[],missing_dates=[];
@@ -35,14 +36,18 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
           for(let n=Date.parse(d.from);n<=Date.parse(d.to);n+=86400000)historyMissing.delete(new Date(n).toISOString().slice(0,10));
           return route.fulfill({json:{ok:true,complete:true}});
         }
-        if(q.action==='rates_watch')return route.fulfill({json:{ok:true,options:{mode:'off'},version:0}});
-        if(q.action==='rates_watch_save')return route.fulfill({json:{ok:true,options:{mode:d.mode,cap:d.cap||250,cross:d.cross},version:d.version+1,report:{signals:[{date:'2027-09-10',occ:50,net:[1,3,3,3,3],strong:true}]}}});
+        if(q.action==='rates_watch')return route.fulfill({json:watch});
+        if(q.action==='rates_watch_save'){
+          watch={ok:true,options:{...watch.options,mode:d.enabled?'auto':'off',...(d.settings?{cap:d.settings.max,cross:d.cross,pilot:d.settings,roomIds:d.settings.roomIds}:{})},version:d.version+1,
+           report:{signals:[{date:'2027-09-10',occ:50,net:[1,3,3,3,3],strong:true}]}};
+          return route.fulfill({json:watch});
+        }
         if(q.action==='rates_propose'){
  config.advisor=d.settings;
  const generated='2026-12-11T03:00:00Z';return route.fulfill({json:{ok:true,id:'ai-job',count:2,generated_at:generated,data_at:generated,expires_at:'2026-12-11T03:10:00Z',strategy:{summary:'임박한 날짜의 낮은 예약률은 완만하게 할인합니다.'},proposals:[
  {key:'1:2026-12-20',room_id:1,date:'2026-12-20',current:100,target:90,base_price:100000,before_price:100000,after_price:90000,occupancy:20,lead:9,status:'change',reason:'9일 전 · 예약률 20% / 목표 60%'},
  {key:'2:2026-12-21',room_id:2,date:'2026-12-21',current:100,target:115,base_price:100000,before_price:100000,after_price:115000,occupancy:90,lead:10,status:'change',reason:'높은 예약률'},
- {key:'1:2026-12-24',room_id:1,date:'2026-12-24',current:200,target:200,base_price:100000,before_price:200000,after_price:200000,occupancy:20,lead:13,status:'protected',reason:'특별 기간 · 현재 요금 보호'}]}});
+ {key:'1:2026-12-24',room_id:1,date:'2026-12-24',current:200,target:200,base_price:100000,before_price:200000,after_price:200000,occupancy:20,lead:13,status:'protected',reason:'자동조정 제외 기간 · 현재 요금 보호'}]}});
  }
  if(q.action==='rates_save'){config=d.config;return route.fulfill({json:{ok:true}});}
         if(q.action==='rates_preview')return route.fulfill({json:{ok:true,id:'job',from:d.from,to:d.to,count:730,sample:[{room_id:1,date:d.from,field:'price1',before:80000,after:100000,reason:'기본 요금 일괄 입력'}]}});
@@ -74,12 +79,32 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     };
     await page.goto('http://127.0.0.1:'+server.address().port+'/rates.html');await ready();
     await page.locator('[data-tab=rules]').click();
-    const toggle=page.getByRole('switch',{name:'예약률 급증 감시'});
+    const toggle=page.getByRole('switch',{name:'AI 요금 자동설정'});
     await toggle.getByText('OFF').waitFor();
     assert.equal(await page.locator('#watchMode,#advisorAddExcluded,#advisorExcluded,#advisorExcludeFrom').count(),0);
     assert(await page.evaluate(()=>document.querySelector('#requestAdvisor').getBoundingClientRect().bottom<=document.querySelector('.oms-nav').getBoundingClientRect().top),'preview button clears OMS navigation');
     assert(await page.evaluate(()=>document.querySelector('.rate-tabs').getBoundingClientRect().top-document.querySelector('.rate-range').getBoundingClientRect().bottom<6));
+    const capture=async name=>page.screenshot({path:'/tmp/oms-auto-'+name+'.png'});
+    await capture('home');
+    await page.locator('#specialDates>summary').click();
+    await page.locator('#addSeason').click();
+    for(const width of [320,360,390,430,768]){
+      await page.setViewportSize({width,height:844});
+      assert(await page.evaluate(()=>{
+        const [card,add,save]=['specialDates','addSeason','saveAdvisorSeasons'].map(id=>document.getElementById(id).getBoundingClientRect());
+        return save.right<card.right&&add.left>card.left&&save.left>add.right&&save.top===add.top&&document.documentElement.scrollWidth<=innerWidth;
+      }),'both exclusion actions fit '+width);
+      if(width===360)await capture('exclude');
+    }
+    await clickLoad('#saveAdvisorSeasons');
+    assert.equal(config.seasons[0].name,'자동조정 제외 기간');
+    await page.locator('#specialDates>summary').click();
     await page.locator('#watchSettings>summary').click();
+    await page.locator('[data-policy=target]').click();
+    assert.equal(await page.locator('[data-month-target]').count(),4);
+    await page.locator('[data-month-target="3"]').fill('55');
+    await page.locator('[data-profile=minimal]').click();
+    await page.locator('#priceConditions>summary').click();
     for(const width of [320,390,768]){
      await page.setViewportSize({width,height:844});
      assert(await page.evaluate(()=>{
@@ -88,6 +113,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
      }),'compact inline cap');
     }
     await page.setViewportSize({width:390,height:844});
+    await capture('targets');
     const capHelp=page.locator('#capHelp'),crossHelp=page.locator('#crossHelp');
     assert(!await capHelp.isVisible()&&!await crossHelp.isVisible());
     await page.locator('[aria-controls=capHelp]').click();assert(await capHelp.isVisible());
@@ -98,32 +124,36 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     assert.equal(await page.locator('#watchSettings').evaluate(e=>e.open),true);
     await page.locator('#watchSettings>summary').click();
     const requests=()=>calls.filter(x=>x.action==='rates_watch_save').map(x=>x.data);
-    assert.equal(requests()[0].mode,'off');assert.equal(requests()[0].cap,220);
+    assert.equal(requests()[0].kind,'pilot');assert.equal(requests()[0].settings.profile,'minimal');
+    assert.deepEqual(requests()[0].settings.targets,[90,80,65,55]);
+    assert.equal(requests()[0].enabled,false);assert.equal(requests()[0].settings.max,220);
     assert.equal(await toggle.getAttribute('aria-checked'),'false');
     page.once('dialog',d=>d.dismiss());await toggle.click();await ready();assert.equal(requests().length,1);
     page.once('dialog',d=>d.accept());await toggle.click();await ready();
-    assert.equal(requests()[1].mode,'auto');assert.equal(requests()[1].cap,220);assert.equal(requests()[1].cross,true);
+    assert.equal(requests()[1].enabled,true);assert.equal(requests()[1].settings.max,220);assert.equal(requests()[1].cross,true);
     assert.equal(await toggle.getAttribute('aria-checked'),'true');
     assert.equal(await page.locator('#rateStatus').textContent(),'');
     assert.equal(await page.locator('#watchSettings').evaluate(e=>e.open),false);
     await page.locator('.surge-band summary').first().click();
     assert.match(await page.locator('#watchReport').innerText(),/2027-09-10/);
-    await toggle.click();await ready();assert.equal(requests()[2].mode,'off');assert.equal(await toggle.getAttribute('aria-checked'),'false');
+    await toggle.click();await ready();assert.equal(requests()[2].enabled,false);assert.equal(await toggle.getAttribute('aria-checked'),'false');
     assert.equal(await page.locator('#legacyRateRules').evaluate(e=>e.open),false);
-    assert.equal(await page.locator('#advisorFrom').inputValue(),'2026-12-11');
-    await page.locator('#advisorGoal').selectOption('occupancy');await page.locator('#priceConditions>summary').click();await page.locator('[data-advisor-floor="1"]').fill('80000');
+    assert.equal(await page.locator('#advisorGoal,#runChoice').count(),0);
+    await page.locator('#watchSettings>summary').click();
+    assert.equal(await page.locator('[data-month-target="3"]').inputValue(),'55');
+    await page.locator('[data-profile=aggressive]').click();await page.locator('[data-advisor-floor="1"]').fill('80000');
     await page.locator('#requestAdvisor').click();await page.locator('#advisorResults').waitFor();await ready();
     await page.locator('#reviewView [data-review=month]').click();
     assert.equal(await page.locator('.review-month button').count(),3);
     await page.locator('#reviewView [data-review=grid]').click();
     assert.match(await page.locator('.review-matrix').innerText(),/스탠다드/);
     await page.locator('#reviewView [data-review=summary]').click();
-    const proposed=calls.find(x=>x.action==='rates_propose');assert.equal(proposed.data.settings.goal,'occupancy');assert.equal(proposed.data.settings.floors[1],80000);assert.equal(proposed.data.refresh,false);
+    const proposed=calls.find(x=>x.action==='rates_propose');assert.equal(proposed.data.settings.profile,'aggressive');assert.equal(proposed.data.settings.floors[1],80000);assert.equal(proposed.data.settings.policy,'target');
     assert.equal(calls.filter(x=>x.action==='rates_apply').length,0,'request never applies prices');
     assert.equal(await page.locator('#advisorList .advisor-item').count(),2);assert.match(await page.locator('#advisorStatus').innerText(),/아직 요금에 반영되지/);
     await page.locator('[data-advisor-key="2:2026-12-21"]').uncheck();assert.match(await page.locator('#applyAdvisor').innerText(),/1건/);
     await page.locator('[data-advisor-filter=protected]').click();assert.match(await page.locator('#advisorList').innerText(),/200%/);assert.equal(await page.locator('#advisorList input').count(),0);
-    await page.locator('#advisorList summary').click();assert.match(await page.locator('#advisorList').innerText(),/특별 기간 · 현재 요금 보호/);
+    await page.locator('#advisorList summary').click();assert.match(await page.locator('#advisorList').innerText(),/자동조정 제외 기간 · 현재 요금 보호/);
     await page.locator('[data-advisor-filter=change]').click();
     for(const width of [320,390,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.locator('#rulesPanel').screenshot({path:'/tmp/oms-ai-proposal-'+width+'.png'});}
     await page.locator('#applyAdvisor').click();await ready();assert.deepEqual(calls.find(x=>x.action==='rates_apply').data.keys,['1:2026-12-20']);assert.match(await page.locator('#advisorStatus').innerText(),/반영.*1건/);assert.equal(await page.locator('#advisorResults').isVisible(),false);

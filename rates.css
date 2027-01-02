@@ -61,7 +61,7 @@
 #rulesTab{font-size:12px;white-space:nowrap}
 @media(max-width:360px){#rulesTab{font-size:11px;letter-spacing:-.3px}}
 
-.advisor-settings .note{margin:6px 0 10px}.advisor-settings label{margin:9px 0 5px;font-size:11px}.advisor-settings input,.advisor-settings select{font-size:13px;min-height:36px;padding:7px 9px}.advisor-period-presets{display:flex;gap:6px;margin-top:10px}.advisor-period-presets button{font-size:11px;padding:6px 10px}.advisor-room{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;border-bottom:1px solid #edf1f6;padding:5px 0}.advisor-room>label:first-child,.advisor-check{display:flex;align-items:center;gap:7px}.advisor-room>label:first-child input,.advisor-check input{width:16px;height:16px;min-height:16px;padding:0;margin:0;flex:none}.advisor-room span{min-width:0;overflow-wrap:anywhere}.advisor-room>label:last-child span{display:block;font-size:10px;color:#8191a2;margin-bottom:3px}.advisor-room input[type=number]{width:100%;min-width:0}.advisor-advanced{margin-top:12px}.advisor-advanced summary,.advisor-legacy>summary{font-size:12px;font-weight:600;cursor:pointer}.advisor-advanced textarea{width:100%;font:inherit;padding:8px;border:1px solid #d8e4f2;border-radius:9px;box-sizing:border-box}.advisor-legacy>.card{padding:0;margin-top:14px;border:0;box-shadow:none}.advisor-actions{display:flex;gap:7px}.advisor-actions button{flex:1;min-width:0;font-size:13px;padding:12px 8px}.advisor-actions:has(#applyAdvisor:not([hidden])) #requestAdvisor{background:#edf5ff;color:#286bb4}.advisor-actions button[hidden]+button{flex:1}.advisor-check{font-size:11px;margin:10px 0}.advisor-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.advisor-stats>div{background:#f1f6fe;border-radius:9px;padding:8px}.advisor-stats span{display:block;font-size:10px;color:#71859a}.advisor-stats b{font-size:18px}.advisor-tabs{display:flex;gap:5px;margin:12px 0}.advisor-tabs button{flex:1;padding:7px 3px;font-size:11px}.advisor-tabs [aria-pressed=true]{background:#286bb4;color:#fff}.advisor-item{border-bottom:1px solid #edf1f6;padding:10px 0}.advisor-item summary{display:flex;align-items:center;gap:7px;font-size:11px;list-style:none;cursor:pointer}.advisor-item summary>span:not(.advisor-chevron):not(.advisor-dot){flex:1;min-width:0}.advisor-item summary b{font-weight:600}.advisor-item summary input{height:17px;width:17px;padding:0;margin:0;flex:none}.advisor-item summary small{display:block;margin-top:5px;font-size:11px;color:#71859a;overflow-wrap:anywhere}.advisor-item summary strong{color:#286bb4}.advisor-item p{font-size:12px;line-height:1.5;margin:9px 0 0 24px}#advisorStrategy{font-size:12px;line-height:1.6}#advisorMeta{font-size:10px}#advisorPaging{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px}#advisorPaging button{padding:4px 12px}#advisorResults{scroll-margin-top:15px}#advisorStatus{padding-bottom:4px}#saveAdvisorSeasons{width:100%;font-size:12px;padding:9px;margin-bottom:10px}
+.advisor-settings .note{margin:6px 0 10px}.advisor-settings label{margin:9px 0 5px;font-size:11px}.advisor-settings input,.advisor-settings select{font-size:13px;min-height:36px;padding:7px 9px}.advisor-period-presets{display:flex;gap:6px;margin-top:10px}.advisor-period-presets button{font-size:11px;padding:6px 10px}.advisor-room{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center;border-bottom:1px solid #edf1f6;padding:5px 0}.advisor-room>label:first-child,.advisor-check{display:flex;align-items:center;gap:7px}.advisor-room>label:first-child input,.advisor-check input{width:16px;height:16px;min-height:16px;padding:0;margin:0;flex:none}.advisor-room span{min-width:0;overflow-wrap:anywhere}.advisor-room>label:last-child span{display:block;font-size:10px;color:#8191a2;margin-bottom:3px}.advisor-room input[type=number]{width:100%;min-width:0}.advisor-advanced{margin-top:12px}.advisor-advanced summary,.advisor-legacy>summary{font-size:12px;font-weight:600;cursor:pointer}.advisor-advanced textarea{width:100%;font:inherit;padding:8px;border:1px solid #d8e4f2;border-radius:9px;box-sizing:border-box}.advisor-legacy>.card{padding:0;margin-top:14px;border:0;box-shadow:none}.advisor-actions{display:flex;gap:7px}.advisor-actions button{flex:1;min-width:0;font-size:13px;padding:12px 8px}.advisor-actions:has(#applyAdvisor:not([hidden])) #requestAdvisor{background:#edf5ff;color:#286bb4}.advisor-actions button[hidden]+button{flex:1}.advisor-check{font-size:11px;margin:10px 0}.advisor-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.advisor-stats>div{background:#f1f6fe;border-radius:9px;padding:8px}.advisor-stats span{display:block;font-size:10px;color:#71859a}.advisor-stats b{font-size:18px}.advisor-tabs{display:flex;gap:5px;margin:12px 0}.advisor-tabs button{flex:1;padding:7px 3px;font-size:11px}.advisor-tabs [aria-pressed=true]{background:#286bb4;color:#fff}.advisor-item{border-bottom:1px solid #edf1f6;padding:10px 0}.advisor-item summary{display:flex;align-items:center;gap:7px;font-size:11px;list-style:none;cursor:pointer}.advisor-item summary>span:not(.advisor-chevron):not(.advisor-dot){flex:1;min-width:0}.advisor-item summary b{font-weight:600}.advisor-item summary input{height:17px;width:17px;padding:0;margin:0;flex:none}.advisor-item summary small{display:block;margin-top:5px;font-size:11px;color:#71859a;overflow-wrap:anywhere}.advisor-item summary strong{color:#286bb4}.advisor-item p{font-size:12px;line-height:1.5;margin:9px 0 0 24px}#advisorStrategy{font-size:12px;line-height:1.6}#advisorMeta{font-size:10px}#advisorPaging{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:10px}#advisorPaging button{padding:4px 12px}#advisorResults{scroll-margin-top:15px}#advisorStatus{padding-bottom:4px}
 
 
 /* Calendar content must fit its seven fixed-width columns on mobile. */
@@ -180,3 +180,40 @@
  #watchSettings #watchCap{width:56px}
  #watchSettings .watch-option label{font-size:11px}
 }
+
+/* A pair of equal, shrinkable tracks keeps both actions inside even a 320px card. */
+#specialDates .season-actions,.pilot-choice,.pilot-months{display:grid;gap:6px;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;align-items:stretch}
+#specialDates .season-actions{margin:8px 0 2px}
+#specialDates .season-actions button,#watchSettings .pilot-choice button{min-width:0;width:100%;padding:6px 2px;margin:0;min-height:36px;border-radius:9px;font-size:12px;line-height:1.3}
+#specialDates #saveAdvisorSeasons,#watchSettings .pilot-choice button[aria-pressed=true]{background:#286ab6;border-color:#286ab6;color:white;font-weight:700}
+#specialDates :is(.date-grid,.rule-editor,label,input),#watchSettings :is(.advisor-room,label,input){min-width:0;max-width:100%;box-sizing:border-box}
+#specialDates .date-grid,#watchSettings .advisor-room{grid-template-columns:repeat(2,minmax(0,1fr))}
+#specialDates summary,#watchReport,#dailyState{overflow-wrap:anywhere}
+#watchSettings .watch-body{padding-top:9px}
+#watchSettings .pilot-choice{margin:5px 0 7px}
+#watchSettings .pilot-choice button{background:#f1f5fb;border:1px solid #e2ebf6;color:#355879}
+#watchSettings .pilot-months label{margin:0 0 5px;color:#33547a;text-align:center;font-size:11px}
+#watchSettings .pilot-months input{margin-top:4px;text-align:center;padding:4px 0;width:100%;font-size:14px;font-weight:650}
+#watchSettings input[type=number]{appearance:textfield;-moz-appearance:textfield}
+#watchSettings input[type=number]::-webkit-inner-spin-button{appearance:none;margin:0}
+#watchSettings #advisor-min{margin:0 0 0 auto;width:68px;text-align:center;padding:4px 6px;border-radius:9px;min-height:32px;font-size:14px;font-weight:700}
+#watchSettings .watch-option:has(#strengthLabel){min-height:28px;margin-bottom:-6px}
+#watchSettings #strengthLabel{font-weight:700;font-size:13px}
+#watchSettings #strengthHelp{margin:7px 0}
+#watchSettings .advisor-check input{min-height:16px;width:16px}
+#watchSettings[open]~#pilotSummary{display:none}
+#pilotSummary{margin:-3px 0 8px;color:#526a83;font-size:12px;line-height:1.5}
+#pilotSummary:empty{display:none}
+#pilotSummary,#pilotLimit,#watchSettings p,#specialDates .note{word-break:keep-all;overflow-wrap:anywhere}
+#watchSettings #saveWatch{margin:5px 0 0}
+#pilotTargets[hidden]{display:none}
+#dailyState .note{font-size:12px;line-height:1.5;margin:5px 0}
+.pilot-progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 0}
+.pilot-progress>div{background:#f2f6fd;text-align:center;padding:6px 2px;border-radius:8px;color:#456486;font-size:11px}
+.pilot-progress b{display:block;color:#173958;font-size:13px}
+@media(max-width:360px){
+ #specialDates .date-grid{grid-template-columns:minmax(0,1fr)}
+ #rulesPanel #specialDates{padding-inline:10px}
+ #watchSettings .pilot-choice button{font-size:11px}
+}
+#rulesPanel:has(#specialDates[open],#watchSettings[open]):has(#advisorResults[hidden]) .advisor-actions{position:static}

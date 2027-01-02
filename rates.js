@@ -1,7 +1,7 @@
 import {createBaseRateLoader,limitBaseRange} from './rates-base.mjs?v=20261222-prefill';
-import {createAdvisorUI} from './rates-advisor.js?v=20270102-surge2';
+import {createAdvisorUI} from './rates-advisor.js?v=20270103-pilot1';
 import {occupancySeries} from './rates-occupancy.mjs?v=20261211-compact-room-picker';
-import {dates,today,iso,dayMs,defaultConfig,validateConfig,recommend,occupancy} from './rate-model.mjs?v=20270102-surge2';
+import {dates,today,iso,dayMs,defaultConfig,validateConfig,recommend,occupancy} from './rate-model.mjs?v=20270103-pilot1';
 (async()=>{
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const session=await omgSession.require({allowCompleted:true});if(!session)return;if(session.sessionKind!=='owner'){location.replace('app.html');return;}
@@ -47,7 +47,7 @@ function movePeriod(step){
   const anchor=rangeMode==='month'?iso(Date.UTC(start.getUTCFullYear(),start.getUTCMonth()+step,1)):iso(start.getTime()+step*7*dayMs);
   return changePeriod(rangeMode,anchor);
 }
-function askDiscard(){return !dirty||confirm('저장하지 않은 배율 설정이 있습니다. 변경 내용을 버릴까요?');}
+function askDiscard(){return !(dirty||advisorUI?.unsaved())||confirm('저장하지 않은 요금 설정이 있습니다. 변경 내용을 버릴까요?');}
 const propertyPicker=omgPropertySelector.mountSingle({host:$('rateProperty'),title:'요금 관리 지점',items:properties.map(p=>({value:p.property_id,label:p.property_name})),value:property,onChange:id=>{if(busy)return;if(!askDiscard()){propertyPicker.setItems(properties.map(p=>({value:p.property_id,label:p.property_name})),property);return;}property=id;dirty=false;state=null;task(()=>load(true));}});
 async function pastHistory(period){
   if(period.from>=today())return null;
@@ -72,7 +72,7 @@ async function load(reset=false,autoLoad=true){
   function paint(){
   state=mergeHistory(value,past);loadedRange={...requested,mode:rangeMode};
   if(rangeAnchor<requested.from||rangeAnchor>requested.to)rangeAnchor=requested.from;
-  if(firstPaint&&reset||!dirty){config={...defaultConfig(),...state.config};renderConfig();dirty=false;}
+  if(firstPaint&&reset||!dirty){config=structuredClone({...defaultConfig(),...state.config});for(const item of config.seasons)if(item.name==='특별 기간')item.name='자동조정 제외 기간';renderConfig();dirty=false;}
   const old=$('room').value;$('room').innerHTML='<option value="">전체 객실</option>'+state.rooms.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
   if(state.rooms.some(r=>String(r.id)===old))$('room').value=old;
   mountOccupancyPicker();render();advisorUI?.render();message(warning||(!state.rooms.length?'연결된 객실 정보를 확인할 수 없습니다. 숙소 정보에서 Beds24 연결을 확인해주세요.':''),!!warning);
@@ -246,26 +246,26 @@ $('openBase').onclick=()=>openBase(...Object.values(range()));$('editDay').oncli
 $('baseFrom').onchange=()=>{limitBaseRange($('baseFrom'),$('baseTo'));baseRates.load();};$('baseTo').oninput=$('baseTo').onchange=()=>limitBaseRange($('baseFrom'),$('baseTo'));$('baseFrom').addEventListener('input',()=>limitBaseRange($('baseFrom'),$('baseTo')));$('priceSlot').onchange=()=>baseRates.load();
 $('baseForm').onsubmit=e=>{e.preventDefault();task(async()=>{const from=$('baseFrom').value,to=$('baseTo').value;dates(from,to);const ids=[...document.querySelectorAll('[data-base-id]:checked')].map(x=>Number(x.dataset.baseId)),prices=Object.fromEntries(ids.map(id=>[id,Number(document.querySelector(`[data-price-id="${id}"]`).value)]));await preview({kind:'base',from,to,roomIds:ids,prices,priceSlot:Number($('priceSlot').value),weekdays:[...document.querySelectorAll('#weekdays input:checked')].map(x=>Number(x.value))});});};
 $('previewRules').onclick=()=>task(async()=>{if(dirty)throw Error('AI 요금 조정 설정을 먼저 저장해주세요.');const d=range();if(d.from<today())d.from=today();const ids=config.roomIds.filter(id=>selected().includes(id));if(!ids.length)throw Error('AI 요금 조정에서 대상 객실을 선택하고 저장해주세요.');await preview({...d,roomIds:ids});});$('applyRates').onclick=()=>task(async()=>{if(!job)return;const v=await api('apply',{id:job.id});job=null;$('previewDialog').close();await load();message(v.message);});
-$('saveAdvisorSeasons').onclick=()=>task(async()=>{const next=validateConfig({...state.config,seasons:config.seasons});await api('save',{config:next,revision:state.revision});dirty=false;await load(true);message('특별 기간 설정을 저장했습니다.');});
+$('saveAdvisorSeasons').onclick=()=>task(async()=>{const next=validateConfig({...state.config,seasons:config.seasons});await api('save',{config:next,revision:state.revision});dirty=false;await load(true);message('자동조정 제외 기간 설정을 저장했습니다.');});
 $('saveRules').onclick=()=>task(async()=>{const next=readConfig();if(next.mode==='auto'&&config.mode!=='auto'&&!confirm('선택한 객실의 배율을 6시간마다 Beds24에 자동 반영합니다. 같은 날짜를 조정하는 다른 자동 요금 기능을 끄고 시작하세요. 자동 적용을 시작할까요?'))return;await api('save',{config:next,revision:state.revision});dirty=false;await load(true);message('배율 설정을 저장했습니다.');});
 $('rulesPanel').addEventListener('input',e=>{if(e.target.closest('.advisor-settings,#advisorResults,#demandPanel'))return;dirty=true;const s=e.target.closest('[data-season-index]'),r=e.target.closest('[data-rule-index]');if(!e.target.dataset.key)return;const target=s?config.seasons[Number(s.dataset.seasonIndex)]:r?config.rules[Number(r.dataset.ruleIndex)]:null;if(target)target[e.target.dataset.key]=e.target.type==='number'?Number(e.target.value):e.target.value;
  if(s&&target)s.querySelector('summary').textContent=target.name+' · '+target.from+' ~ '+target.to;});
 $('addSeason').onclick=()=>{
  const start=$('from').value,end=$('to').value;
  if(!start||!end||end<start){message('기간을 먼저 선택해주세요.',true);return;}
- if((Date.parse(end)-Date.parse(start))/dayMs>365){message('특별 기간은 최대 366일입니다.',true);return;}
+ if((Date.parse(end)-Date.parse(start))/dayMs>365){message('자동조정 제외 기간은 최대 366일입니다.',true);return;}
  const days=dates(start,end),free=d=>!config.seasons.some(s=>s.from<=d&&d<=s.to);
  const from=days.find(free);
- const existing=config.seasons.findIndex(s=>s.from<=end&&start<=s.to&&(!from||s.name==='특별 기간'&&dirty));
+ const existing=config.seasons.findIndex(s=>s.from<=end&&start<=s.to&&(!from||s.name==='자동조정 제외 기간'&&dirty));
  if(existing>=0){
   const el=$('seasons').children[existing];el.open=true;el.scrollIntoView({block:'nearest'});
-  message('겹치는 특별 기간을 열었습니다. 날짜를 변경하거나 기존 기간을 수정하세요.');return;
+  message('겹치는 자동조정 제외 기간을 열었습니다. 날짜를 변경하거나 기존 기간을 수정하세요.');return;
  }
  const boundary=days.find(d=>d>from&&!free(d));
  const to=boundary?iso(Date.parse(boundary)-dayMs):end;
- dirty=true;config.seasons.push({name:'특별 기간',from,to});renderEditors();$('seasons').lastElementChild.open=true;
+ dirty=true;config.seasons.push({name:'자동조정 제외 기간',from,to});renderEditors();$('seasons').lastElementChild.open=true;
 };
 $('addRule').onclick=()=>{dirty=true;config.rules.push({name:'예약률 할인',daysFrom:0,daysTo:30,occFrom:0,occTo:30,adjust:-10});renderEditors();$('rules').lastElementChild.open=true;};$('rulesPanel').onclick=e=>{const s=e.target.closest('[data-remove-season]'),r=e.target.closest('[data-remove-rule]');if(s||r){dirty=true;if(s)config.seasons.splice(Number(s.dataset.removeSeason),1);else config.rules.splice(Number(r.dataset.removeRule),1);renderEditors();}};
-$('rateHistory').onclick=e=>{const r=e.target.closest('[data-restore]'),v=e.target.closest('[data-verify]');if(r)task(async()=>showPreview(await api('restore',{id:r.dataset.restore})));if(v)task(async()=>{const res=await api('verify',{id:v.dataset.verify});await load();message(res.message);});};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());document.querySelectorAll('dialog').forEach(d=>d.addEventListener('cancel',e=>{if(busy)e.preventDefault();}));window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});advisorUI=createAdvisorUI({api,task,scope:()=>({...loadedRange,room:$('room').value}),getState:()=>state,getProperty:()=>property,reload:()=>load(),hasUnsavedRules:()=>dirty});chooseRange('month');await task(()=>load(true));
+$('rateHistory').onclick=e=>{const r=e.target.closest('[data-restore]'),v=e.target.closest('[data-verify]');if(r)task(async()=>showPreview(await api('restore',{id:r.dataset.restore})));if(v)task(async()=>{const res=await api('verify',{id:v.dataset.verify});await load();message(res.message);});};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());document.querySelectorAll('dialog').forEach(d=>d.addEventListener('cancel',e=>{if(busy)e.preventDefault();}));window.addEventListener('beforeunload',e=>{if(dirty||busy||advisorUI?.unsaved()){e.preventDefault();e.returnValue='';}});advisorUI=createAdvisorUI({api,task,scope:()=>({...loadedRange,room:$('room').value}),getState:()=>state,getProperty:()=>property,reload:()=>load(),hasUnsavedRules:()=>dirty});chooseRange('month');await task(()=>load(true));
 })().catch(e=>{document.getElementById('rateStatus').textContent=e.message;});
 

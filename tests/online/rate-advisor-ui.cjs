@@ -95,6 +95,8 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.locator('#watchCap').fill('220');
     await page.locator('#watchCross').check();
     await clickLoad('#saveWatch');
+    assert.equal(await page.locator('#watchSettings').evaluate(e=>e.open),true);
+    await page.locator('#watchSettings>summary').click();
     const requests=()=>calls.filter(x=>x.action==='rates_watch_save').map(x=>x.data);
     assert.equal(requests()[0].mode,'off');assert.equal(requests()[0].cap,220);
     assert.equal(await toggle.getAttribute('aria-checked'),'false');
@@ -102,6 +104,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     page.once('dialog',d=>d.accept());await toggle.click();await ready();
     assert.equal(requests()[1].mode,'auto');assert.equal(requests()[1].cap,220);assert.equal(requests()[1].cross,true);
     assert.equal(await toggle.getAttribute('aria-checked'),'true');
+    assert.equal(await page.locator('#rateStatus').textContent(),'');
     assert.equal(await page.locator('#watchSettings').evaluate(e=>e.open),false);
     await page.locator('.surge-band summary').first().click();
     assert.match(await page.locator('#watchReport').innerText(),/2027-09-10/);

@@ -6,7 +6,7 @@ const name=(rooms,id)=>esc(rooms.find(x=>x.id===id)?.name||id);
 const pct=n=>n==null?'—':Math.round(n)+'%';
 const big=x=>x.status==='change'&&Math.abs(x.target-x.current)*100>15*x.current;
 export function createMonitor({api,task,getState,getProperty,read,dirty,today,update}){
- let state=null,seq=0,context='',changed=false;
+ let state=null,seq=0,context='',changed=false,saveTimer;
  const toggle=$('watchToggle');
  function setToggle(mode){
   const on=mode==='auto',pending=mode==null;
@@ -81,6 +81,7 @@ export function createMonitor({api,task,getState,getProperty,read,dirty,today,up
    return;
   }
   context=getProperty();seq++;changed=false;state=null;
+  clearTimeout(saveTimer);$('saveWatch').textContent='감시 설정 저장';
   $('watchSettings').open=false;$('watchCap').value=250;$('watchCross').checked=false;
   setToggle(null);$('watchUpdates').hidden=true;$('runChoice').value='once';$('watchCount').textContent='';
   for(const id of ['dailyState','watchRooms','watchReport','watchLimits'])$(id).replaceChildren();
@@ -124,12 +125,17 @@ export function createMonitor({api,task,getState,getProperty,read,dirty,today,up
    if(!isWatch)$('runChoice').value='once';
    render(v);
    if(isWatch){
-    $('watchSettings').open=false;
-    $('rateStatus').textContent=settingsOnly?'감시 설정을 저장했습니다.':enabled?'예약률 급증 감시를 켰습니다.':'예약률 급증 감시를 껐습니다.';
+    $('rateStatus').classList.remove('error');
+    $('rateStatus').textContent='';
+    if(settingsOnly){
+     clearTimeout(saveTimer);
+     $('saveWatch').textContent='저장 완료';
+     saveTimer=setTimeout(()=>{$('saveWatch').textContent='감시 설정 저장';},1600);
+    }else $('watchSettings').open=false;
    }else $('advisorStatus').textContent=stop?'자동 실행을 중지했습니다.':'설정을 저장했습니다.';
   });
  }
- $('watchSettings').oninput=()=>{changed=true;countRooms();};
+ $('watchSettings').oninput=()=>{changed=true;$('saveWatch').textContent='감시 설정 저장';countRooms();};
  $('watchReload').onclick=()=>{changed=false;enter(true);};
  toggle.onclick=()=>{
   if(toggle.getAttribute('aria-disabled')==='true'||!state)return;

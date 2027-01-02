@@ -17,12 +17,12 @@ export function createWatch({rpc,ctl,aiCtl,advisor,refresh,payload,apply}){
     if(options.daily.to>offset(today(),365))throw Error('일반 AI 자동 조정은 1년 이내로 설정해주세요.');
    }
   }else if(d.kind==='surge'){
-   if(!['off','watch','auto'].includes(d.mode))throw Error('감시 방식을 확인해주세요.');
-   if(d.mode==='off')Object.assign(options,{mode:'off',cross:false});
+   if(!['off','auto'].includes(d.mode))throw Error('감시 방식을 확인해주세요.');
+   if(d.mode==='off'&&d.cap==null)options.mode='off';
    else{
     const s=advisorSettings({...d.settings,from:today(),to:today()},state.rooms);
     if(!Number.isInteger(d.cap)||d.cap<100||d.cap>1000)throw Error('급등 최고 배율을 확인해주세요.');
-    Object.assign(options,{mode:d.mode,cap:d.cap,cross:d.cross===true,roomIds:s.roomIds,floors:s.floors,excluded:s.excluded});
+    Object.assign(options,{mode:d.mode,cap:d.cap,cross:d.cross===true,roomIds:s.roomIds,floors:s.floors});
    }
   }else throw Error('실행 설정을 확인해주세요.');
   if((d.kind==='surge'?d.mode==='auto':d.enabled===true)&&d.confirm!==true)throw Error('자동 반영을 확인해주세요.');
@@ -50,15 +50,15 @@ export function createWatch({rpc,ctl,aiCtl,advisor,refresh,payload,apply}){
   }
   try{
    const protectedDates=new Set();
-   if(['watch','auto'].includes(o.mode)){
+   if(o.mode==='auto'){
     const data=await watch('data',p,auth),scan=scanDemand(data,job.rooms,date);
     const prior=lastSteps(data.previous),dates=new Set();
     for(const x of scan.signals){
      if(!x.observe&&x.net[3]>0)dates.add(x.date);
-     if(o.mode==='auto')protectedDates.add(x.date);
+     protectedDates.add(x.date);
     }
     for(const x of prior.values())if(x.date>=date&&x.target>x.anchor){
-     dates.add(x.date);if(o.mode==='auto')protectedDates.add(x.date);
+     dates.add(x.date);protectedDates.add(x.date);
     }
     // Fetch fresh PMS data only for actionable ranges. The long scan itself is local.
     const report={from:date,to:scan.end,signals:scan.signals,groups:scan.groups,prices:[],applied:0};
@@ -79,7 +79,7 @@ export function createWatch({rpc,ctl,aiCtl,advisor,refresh,payload,apply}){
      const live=new Set(rows.map(x=>x.room_id+':'+x.date));
      const {changes,results}=watchPlan({scan,prior,rows:state.days.filter(x=>live.has(x.room_id+':'+x.date)),bookings,rooms,options:o,config});
      report.prices.push(...results);
-     if(o.mode==='auto')report.applied+=await send(changes,'surge',period.from,period.to,rows);
+     report.applied+=await send(changes,'surge',period.from,period.to,rows);
     }
    }
    if(job.daily){

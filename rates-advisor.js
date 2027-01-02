@@ -1,34 +1,31 @@
-import {createMonitor,review} from './rates-demand.js?v=20270102-demand';
+import {createMonitor,review} from './rates-demand.js?v=20270102-surge2';
 export function createAdvisorUI({api,task,scope,getState,getProperty,reload,hasUnsavedRules=()=>false}){
  const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),day=d=>new Date(d).toISOString().slice(0,10),today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date());
- let repaint,scopeKey='',draft=null,selected=new Set(),filter='change',page=0,context=null,revision=null,excluded=[];
+ let repaint,scopeKey='',draft=null,selected=new Set(),filter='change',page=0,context=null,revision=null;
  const cash=n=>n==null?'—':new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2}).format(n),percent=n=>cash(n)+'%',time=s=>s?new Date(s).toLocaleString('ko-KR'):'미확인';
  function invalidate(){if(!draft)return;draft=null;selected.clear();$('advisorResults').hidden=true;$('advisorStatus').textContent='설정이 변경됐습니다. AI 제안을 다시 요청해주세요.';updateFooter();}
  document.querySelector('.advisor-settings').addEventListener('input',invalidate);
  for(const id of ['from','to','room'])$(id).addEventListener('input',invalidate);
- function read(watching=false){
+ function read(){
   const period=scope();
-  if(!watching&&(period.from!==$('from').value||period.to!==$('to').value))throw Error('변경한 기간을 조회한 후 다시 시도해주세요.');
+  if(period.from!==$('from').value||period.to!==$('to').value)throw Error('변경한 기간을 조회한 후 다시 시도해주세요.');
   const roomIds=[...$('advisorRooms').querySelectorAll('[data-advisor-room]:checked')].map(x=>Number(x.value)),floors={};for(const id of roomIds){const value=Number($('advisorRooms').querySelector(`[data-advisor-floor="${id}"]`).value);if(value>0)floors[id]=value;}
-  return {goal:$('advisorGoal').value,from:$('advisorFrom').value,to:$('advisorTo').value,roomIds,floors,excluded,...Object.fromEntries(['min','max','maxStep','threshold','cooldownHours'].map(k=>[k,Number($('advisor-'+k).value)]))};
+  return {goal:$('advisorGoal').value,from:$('advisorFrom').value,to:$('advisorTo').value,roomIds,floors,...Object.fromEntries(['min','max','maxStep','threshold','cooldownHours'].map(k=>[k,Number($('advisor-'+k).value)]))};
  }
  function render(){
   const state=getState(),prop=getProperty(),period=scope(),sig=JSON.stringify([period,state.rooms.map(r=>r.id)]);
   monitor.reset();
   if(context===prop&&revision===state.revision&&scopeKey===sig)return;
   scopeKey=sig;context=prop;revision=state.revision;draft=null;$('advisorResults').hidden=true;
-  const s={goal:'balanced',from:today(),to:day(Date.parse(today())+29*86400000),roomIds:state.config.roomIds?.length?state.config.roomIds:state.rooms.map(r=>r.id),floors:{},excluded:[],min:70,max:250,maxStep:20,threshold:5,cooldownHours:24,...state.config.advisor};
+  const s={goal:'balanced',from:today(),to:day(Date.parse(today())+29*86400000),roomIds:state.config.roomIds?.length?state.config.roomIds:state.rooms.map(r=>r.id),floors:{},min:70,max:250,maxStep:20,threshold:5,cooldownHours:24,...state.config.advisor};
   s.from=period.from<today()?today():period.from;s.to=period.to;
   s.roomIds=period.room?[Number(period.room)]:state.rooms.map(r=>r.id);
   $('periodText').textContent=s.to<s.from?'미래 날짜를 선택하세요':s.from.slice(5)+' ~ '+s.to.slice(5);
   for(const [id,value] of [['advisorGoal',s.goal],['advisorFrom',s.from],['advisorTo',s.to],...['min','max','maxStep','threshold','cooldownHours'].map(k=>['advisor-'+k,s[k]])])$(id).value=value;
-  excluded=s.excluded.map(x=>({...x}));drawExcluded();
+
   $('advisorRooms').innerHTML=state.rooms.map(r=>`<div class="advisor-room"><label><input type="checkbox" data-advisor-room value="${r.id}" ${s.roomIds.includes(r.id)?'checked':''}><span>${esc(r.name)}</span></label><label><span>최저금액 · ${esc(state.currency||'통화 확인 필요')}</span><input data-advisor-floor="${r.id}" type="number" min="0" max="100000000" step="any" placeholder="선택" aria-label="${esc(r.name)} 최저금액" value="${s.floors[r.id]||''}"></label></div>`).join('');
   $('advisorLegacyWarning').hidden=state.config.mode!=='auto';updateFooter();
  }
- function drawExcluded(){$('advisorExcluded').innerHTML=excluded.map((r,i)=>`<button type="button" data-exclude-index="${i}" aria-label="${r.from}부터 ${r.to} 제외 기간 삭제">${r.from} ~ ${r.to} ×</button>`).join('');}
- $('advisorAddExcluded').onclick=()=>{const from=$('advisorExcludeFrom').value,to=$('advisorExcludeTo').value;if(!from||!to||to<from){$('advisorStatus').textContent='제외 기간의 시작일·종료일을 확인해주세요.';return;}invalidate();excluded.push({from,to});drawExcluded();};
- $('advisorExcluded').onclick=e=>{const b=e.target.closest('[data-exclude-index]');if(b){invalidate();excluded.splice(Number(b.dataset.excludeIndex),1);drawExcluded();}};
  function updateFooter(){const expired=draft&&Date.now()>Date.parse(draft.expires_at);$('applyAdvisor').hidden=!draft;$('applyAdvisor').disabled=!selected.size||expired;$('applyAdvisor').textContent=expired?'제안 만료 · 다시 요청해주세요':`선택 ${selected.size}건 적용`;$('requestAdvisor').textContent=$('runChoice').value==='daily'?'매일 자동 조정 시작':draft?'다시 제안 요청':'AI에 맡기기 · 미리보기';}
  function show(v){draft=v;selected=new Set(v.proposals.filter(x=>x.status==='change'&&Math.abs(x.target-x.current)*100<=15*x.current).map(x=>x.key));filter='change';page=0;$('advisorResults').hidden=false;
   $('advisorStrategy').textContent=v.strategy.summary;

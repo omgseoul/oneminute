@@ -16,7 +16,9 @@ test('proposal protects special dates, manual changes, limits, missing data and 
  s=state();s.days[0].multiplier=150;assert.match(build().reason,/수동/);
  s=state();p.maxStep=5;assert.equal(build().target,95);p.maxStep=20;
  s.days[0].available=null;assert.equal(build().status,'hold');s=state();s.days[0].closed=true;assert.equal(build().status,'protected');
- s=state();p.excluded=[{from,to:from}];assert.match(build().reason,/제외/);p.excluded=[];
+ s=state();s.config.seasons=[{from,to:from}];assert.match(build().reason,/특별 기간/);assert.equal(build().target,100);
+ s.config.seasons[0].policy='flex';assert.equal(build().status,'protected');
+ s=state();
  s.history=[{status:'applied',updated_at:new Date().toISOString(),detail:{selected_keys:['1:'+from]}}];assert.match(build().reason,/재조정/);
  s=state();p.floors={1:300000};assert.match(build().reason,/충돌/);
 });

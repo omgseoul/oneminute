@@ -1,3 +1,4 @@
+require('./rate-watch-db.cjs');
 const {PGlite}=require('@electric-sql/pglite'),fs=require('fs'),assert=require('node:assert/strict');
 (async()=>{const db=new PGlite(),p='00000000-0000-0000-0000-000000000001';try{
 await db.exec(`create role anon;create role authenticated;create role service_role;create schema omg_private;create table properties(id uuid primary key);insert into properties values('${p}');create function omg_private.guest_actor(uuid) returns jsonb language sql as $$select '{"kind":"owner"}'::jsonb$$;create function omg_private.can_manage_shared_property(uuid,uuid,text) returns boolean language sql as $$select true$$;`);

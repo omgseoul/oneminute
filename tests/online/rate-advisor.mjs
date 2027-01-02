@@ -1,3 +1,4 @@
+import './rate-watch.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {advisorSettings,buildAdvisorProposal,createRateAdvisor,advisorSummary,validateStrategy} from '../../supabase/functions/beds24/rate-advisor.mjs';
 import {createRates} from '../../supabase/functions/beds24/rates.mjs';

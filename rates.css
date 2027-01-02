@@ -80,3 +80,52 @@
 .rate-filter>#refresh svg{width:24px;height:24px}
 #baseReference{min-height:18px;margin:6px 0;font-size:11px}
 #baseReference.error{color:#b24350}
+
+/* AI pricing shares the range, tabs, cards and navigation of the other rate views. */
+#rulesPanel .watch-line,#rulesPanel .watch-head,.review-total,#rulesPanel .review-entry{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:38px;margin:0;font-size:12px
+}
+#rulesPanel .watch-head{color:#687e98;font-size:11px}
+#rulesPanel .watch-head button,#rulesPanel .watch-line button{padding:5px 8px;flex:none}
+#rulesPanel .watch-line select{width:auto}
+#rulesPanel summary{font-weight:650;font-size:13px;cursor:pointer;padding:7px 0}
+#rulesPanel details[open]>summary{color:#256ab8}
+#rulesPanel .section-head{align-items:center}
+#watchSettings,#priceConditions,#reviewDetail{border-top:1px solid #e2e9f1;margin-top:9px;padding-top:5px}
+#watchRooms{margin:10px 0}
+#watchSettings .advisor-check{margin:6px 0;display:flex}
+#watchReport .surge-band{padding:5px 10px;border-radius:10px;margin-top:6px;background:#f0f6ff}
+.surge-band summary span{float:right;color:#a34e08}
+.surge-bars{display:flex;gap:4px;overflow:auto;padding:6px 0}
+.surge-bars div{display:flex;flex-direction:column;justify-content:end;align-items:center;gap:4px;min-width:37px;font-size:11px;color:#245a92}
+.surge-bars i{border-radius:4px;background:#3582ca;width:21px}
+#saveWatch{width:100%}
+#rulesPanel #dailyState .watch-line{color:#13716b;background:#e6f6f4;padding:6px;border-radius:10px}
+#rulesPanel .review-switch{display:flex;gap:4px;margin:10px 0}
+#rulesPanel .review-switch button{flex:1;font-size:11px;padding:9px 2px}
+.review-switch button[aria-pressed=true]{background:#286ab6;color:#fff}
+.review-total,#rulesPanel .review-entry{border-bottom:1px solid #e7eef5;padding:6px 0}
+#rulesPanel .review-entry input{width:16px;min-height:16px;flex:none;margin:0}
+.review-entry span{flex:1;overflow-wrap:anywhere}
+.review-entry small{color:#62798f;display:block;font-weight:400}
+.review-entry b{text-align:right;max-width:43%}
+.review-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px;text-align:center;font-size:11px}
+#reviewView .review-month button,#reviewView .review-matrix button{border:0;padding:5px 1px;border-radius:5px;font-size:12px;min-width:0;line-height:1.45}
+#reviewView .review-month small{display:block;font-size:10px}
+#reviewView .focused{box-shadow:inset 0 0 0 2px #225ea4}
+#reviewView .raise{background:#e1eeff;color:#165da5}
+#reviewView .lower{background:#dcf4ee;color:#087060}
+#reviewView .lock{background:#fff2da;color:#935b13}
+#reviewView .same{background:#eef2f7;color:#536b81}
+#reviewView .both{background:linear-gradient(125deg,#e1eeff 50%,#dcf4ee 50%)}
+.review-matrix{overflow:auto;max-width:100%;margin-top:10px}
+.review-matrix>div{display:grid;gap:3px;font-size:11px;text-align:center}
+.review-matrix strong,.review-matrix b:first-child{position:sticky;left:0;background:white;overflow-wrap:anywhere;text-align:left}
+.review-matrix strong{padding:6px 0}
+#rulesPanel #advisorResults{scroll-margin-top:80px;min-width:0}
+#rulesPanel .advisor-actions button{font-size:12px}
+#rulesPanel .card{min-width:0}
+
+#rulesPanel .advisor-actions{bottom:calc(var(--oms-bottom-height,56px) + 5px);padding-block:8px;background:#f4f7fc;z-index:4}
+#rulesPanel{padding-bottom:calc(var(--oms-bottom-height,56px) + 5px)}
+#rulesPanel summary,#rulesPanel button,#rulesPanel input{scroll-margin-bottom:134px}

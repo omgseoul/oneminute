@@ -177,15 +177,13 @@ public final class CalendarRefresh extends JobService {
         }
         Instant start = today.atStartOfDay(zone).toInstant(), end = today.plusDays(1).atStartOfDay(zone).toInstant();
         events.sort(Comparator.comparing(item -> time(item, "start_at", Instant.MAX)));
-        tasks.removeIf(item -> !item.optBoolean("active", true) || present(item, "owner_completed_at")
-                || present(item, "completed_at") || contains(item.optJSONArray("completion_employee_ids"), person)
-                || ("any".equals(item.optString("completion_mode")) && item.optInt("completed_count") > 0)
-                || (item.optInt("target_count")>0 && item.optInt("completed_count")>=item.optInt("target_count")));
+        tasks.removeIf(item -> !item.optBoolean("active", true));
+        for (JSONObject item : tasks) normalizeCompletion(item, owner ? "" : person);
         tasks.sort(Comparator.<JSONObject>comparingInt(item -> overdue(item, now) ? 0 : 1)
                 .thenComparingInt(CalendarRefresh::priority).thenComparing(item -> time(item, "due_at", Instant.MAX)));
         List<JSONObject> todayEvents = new ArrayList<>(events), overdue = new ArrayList<>(tasks);
         todayEvents.removeIf(item -> !time(item, "start_at", Instant.MAX).isBefore(end) || !time(item, "end_at", Instant.MIN).isAfter(start));
-        overdue.removeIf(item -> !overdue(item, now) || (owner && !TaskWidgetFilters.privateItem(item)));
+        overdue.removeIf(item -> item.optBoolean("widget_completed") || !overdue(item, now) || (owner && !TaskWidgetFilters.privateItem(item)));
         synchronized (CalendarRefresh.class) {
             if (!token.equals(prefs.getString("token", ""))) return;
             prefs.edit().putString("widget_events", widgetData(events, false).toString())
@@ -221,12 +219,29 @@ public final class CalendarRefresh extends JobService {
         String value = item.optString("priority");
         return "urgent".equals(value) ? 0 : "important".equals(value) ? 1 : 2;
     }
-    private static JSONArray widgetData(List<JSONObject> items, boolean task) throws Exception {
+    static void normalizeCompletion(JSONObject item, String person) throws Exception {
+        boolean complete = present(item, "owner_completed_at") || present(item, "completed_at")
+                || (!person.isEmpty() && contains(item.optJSONArray("completion_employee_ids"), person))
+                || ("any".equals(item.optString("completion_mode")) && item.optInt("completed_count") > 0)
+                || (item.optInt("target_count") > 0 && item.optInt("completed_count") >= item.optInt("target_count"));
+        Instant completed = time(item, "owner_completed_at", Instant.EPOCH);
+        if (completed.equals(Instant.EPOCH)) {
+            for (JSONObject entry : rows(item.optJSONArray("completions"))) {
+                if (!person.isEmpty() && !"any".equals(item.optString("completion_mode"))
+                        && !person.equals(entry.optString("employee_id"))) continue;
+                Instant at = time(entry, "completed_at", Instant.EPOCH);
+                if (at.isAfter(completed)) completed = at;
+            }
+            if (completed.equals(Instant.EPOCH)) completed = time(item, "completed_at", Instant.EPOCH);
+        }
+        item.put("widget_completed", complete).put("widget_completed_at", completed.toString());
+    }
+    static JSONArray widgetData(List<JSONObject> items, boolean task) throws Exception {
         JSONArray result = new JSONArray();
         for (JSONObject item : items) {
             JSONObject row = new JSONObject().put("title", item.optString("title"));
             if (item.has("id")) row.put("id", item.get("id"));
-            for (String field : task ? new String[]{"due_at", "priority", "timing", "photo_required", "private_owner_id", "task_scope", "property_id", "property_name", "can_manage"} : new String[]{"start_at", "end_at", "all_day"}) {
+            for (String field : task ? new String[]{"widget_completed", "widget_completed_at", "created_at", "due_at", "priority", "timing", "photo_required", "private_owner_id", "task_scope", "property_id", "property_name", "can_manage"} : new String[]{"start_at", "end_at", "all_day"}) {
                 if (item.has(field)) row.put(field, item.get(field));
             }
             result.put(row);

@@ -4,6 +4,8 @@
   const mode=new URLSearchParams(location.search).get('app');
   if(mode!=='calendar-todo'&&(!bridge||mode!=='todo'))return;
   document.documentElement.classList.add('widget-todo');
+  const completedOnly=new URLSearchParams(location.search).get('task_view')==='completed';
+  if(completedOnly){document.documentElement.classList.add('widget-completed');document.getElementById('title').textContent='완료한 To do';document.title='완료한 To do';}
   const style=document.createElement('style');
   style.textContent='html.widget-todo.omg-brand::after{content:"할 일을 여는 중…";background:none;animation:none;width:auto;height:auto;font-size:14px;color:#758094}';
   document.head.append(style);
@@ -16,7 +18,7 @@
     return false;
   }
   window.OMSWidgetNavigation={
-    privateOnly:false,back,changed(){bridge?.refreshWidgets?.();},
+    privateOnly:false,completedOnly,back,changed(){bridge?.refreshWidgets?.();},
     ready(session,items,open){
       bridge?.setSession(session.accessToken,session.sessionKind,session.ownerId||session.employeeId||'',session.propertyId||'',session.timezone||'Asia/Seoul');
       if(consumed)return;consumed=true;

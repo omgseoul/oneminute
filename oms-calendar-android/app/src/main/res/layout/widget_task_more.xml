@@ -1,0 +1,1 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_completed_more" android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center" android:text="더보기 ›" android:contentDescription="완료한 To do 더보기" android:textSize="12sp" android:textColor="#426A91"/>

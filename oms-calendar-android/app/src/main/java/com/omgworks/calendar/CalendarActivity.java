@@ -92,10 +92,11 @@ public final class CalendarActivity extends Activity {
     }
     static String taskUrl(Intent intent) {
         Uri.Builder url = Uri.parse(ORIGIN + "/mission.html").buildUpon().appendQueryParameter("app", "todo");
+        if ("completed".equals(intent.getStringExtra("task_view"))) url.appendQueryParameter("task_view", "completed");
         String scope=intent.getStringExtra("task_scope");
         if ("personal".equals(scope)||"business".equals(scope)) url.appendQueryParameter("task_scope",scope);
         String property=intent.getStringExtra("task_property");
-        if(property!=null&&UUID.matcher(property).matches())url.appendQueryParameter("task_property",property);
+        if(property!=null&&(UUID.matcher(property).matches()||"all".equals(property)))url.appendQueryParameter("task_property",property);
         if(intent.hasExtra("task_roles"))url.appendQueryParameter("task_roles",String.valueOf(intent.getIntExtra("task_roles",3)&3));
         String id = intent.getStringExtra("task_id");
         if (id != null && UUID.matcher(id).matches()) url.appendQueryParameter("task", id);

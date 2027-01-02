@@ -7,6 +7,7 @@ on:
       - 'mission-widget.js'
       - 'mission.html'
       - 'tests/mission-widget.cjs'
+      - 'tests/todo-completed-order.cjs'
       - 'tests/android-signing-authorization.mjs'
       - 'supabase/functions/android-signing/**'
       - '.github/workflows/build-oms-calendar.yml'
@@ -17,6 +18,7 @@ on:
       - 'mission-widget.js'
       - 'mission.html'
       - 'tests/mission-widget.cjs'
+      - 'tests/todo-completed-order.cjs'
       - 'tests/android-signing-authorization.mjs'
       - 'supabase/functions/android-signing/**'
       - '.github/workflows/build-oms-calendar.yml'
@@ -44,6 +46,7 @@ jobs:
         env: {NODE_PATH: '${{ github.workspace }}/tests/attendance-nfc/node_modules'}
         run: |
           node tests/mission-widget.cjs
+          node tests/todo-completed-order.cjs
           node tests/todo-scope.cjs
           node tests/todo-scope-db.cjs
           node tests/android-signing-authorization.mjs

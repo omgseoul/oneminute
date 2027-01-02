@@ -26,16 +26,18 @@ public final class TaskWidgetService extends RemoteViewsService {
             now = ZonedDateTime.now(ZoneId.of(CalendarRefresh.preferences(context).getString("zone", "Asia/Seoul")));
             epoch = WidgetTasks.epoch(context);
             items = CalendarRefresh.preferences(context).contains("token")
-                    ? widget<0?CalendarWidgets.sortedTasks(CalendarRefresh.preferences(context), now):CalendarWidgets.filteredTasks(CalendarRefresh.preferences(context), now,widget) : new ArrayList<>();
+                    ? CalendarWidgets.taskCollection(CalendarRefresh.preferences(context), now, widget) : new ArrayList<>();
         }
         @Override public void onDestroy() { items.clear(); }
         @Override public int getCount() { return items.size(); }
         @Override public RemoteViews getViewAt(int position) {
             if (position < 0 || position >= items.size()) return null;
-            return CalendarWidgets.taskRow(context, items.get(position), now, epoch);
+            JSONObject item = items.get(position);
+            return item.has("widget_row_kind") ? CalendarWidgets.taskSectionRow(context, item, epoch)
+                    : CalendarWidgets.taskRow(context, item, now, epoch);
         }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 1; }
+        @Override public int getViewTypeCount() { return 3; }
         @Override public long getItemId(int position) {
             // FNV-1a keeps IDs stable across removals, refreshes and duplicate titles.
             long hash = 0xcbf29ce484222325L;

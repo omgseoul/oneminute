@@ -96,13 +96,18 @@ public final class CalendarWidgets {
             if (!TASK_ACTION.equals(intent.getAction())) return;
             String id = intent.getStringExtra("task_id"), epoch = intent.getStringExtra("session_epoch");
             if (!WidgetTasks.current(context, epoch)) return;
+            if ("more_completed".equals(intent.getStringExtra("operation"))) {
+                int widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
+                if (widget >= 0) context.startActivity(completedTaskIntent(context, widget));
+                return;
+            }
             JSONObject item = WidgetTasks.find(CalendarRefresh.preferences(context), id);
             if (item == null) return;
-            if ("complete".equals(intent.getStringExtra("operation")) && !item.optBoolean("photo_required")) {
+            if ("complete".equals(intent.getStringExtra("operation")) && !item.optBoolean("photo_required") && !item.optBoolean("widget_completed")) {
                 WidgetTasks.enqueue(context, id, epoch);
             } else {
                 context.startActivity(CalendarActivity.taskIntent(context, id, false).putExtra("task_scope",TaskWidgetFilters.itemScope(item)).putExtra("task_property",item.optString("property_id")));
-                if ("complete".equals(intent.getStringExtra("operation")))
+                if ("complete".equals(intent.getStringExtra("operation")) && item.optBoolean("photo_required") && !item.optBoolean("widget_completed"))
                     WidgetTasks.toast(context, "완료 사진이 필요한 항목입니다. 상세 화면에서 완료해주세요.");
             }
         }
@@ -230,7 +235,7 @@ public final class CalendarWidgets {
             Intent adapter = new Intent(context, TaskWidgetService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).setData(android.net.Uri.parse("oms-tasks://widget/" + id));
             views.setRemoteAdapter(R.id.widget_task_list, adapter);
             views.setEmptyView(R.id.widget_task_list, R.id.widget_task_empty);
-            Intent action = new Intent(context, Tasks.class).setAction(TASK_ACTION).setData(android.net.Uri.parse("oms-tasks://action/" + id));
+            Intent action = new Intent(context, Tasks.class).setAction(TASK_ACTION).setData(android.net.Uri.parse("oms-tasks://action/" + id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
             views.setPendingIntentTemplate(R.id.widget_task_list, PendingIntent.getBroadcast(context, id, action,
                     PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
         } else if (!prefs.contains("token")) {
@@ -251,6 +256,14 @@ public final class CalendarWidgets {
 
     static List<JSONObject> filteredTasks(SharedPreferences prefs, ZonedDateTime now, int id) {
         List<JSONObject> rows=sortedTasks(prefs,now);rows.removeIf(item->!TaskWidgetFilters.matches(prefs,id,item));return rows;
+    }
+    static Intent completedTaskIntent(Context context, int id) {
+        SharedPreferences prefs = CalendarRefresh.preferences(context);
+        return CalendarActivity.taskIntent(context, "", false)
+                .setData(android.net.Uri.parse("oms-calendar://todo/completed/" + id))
+                .putExtra("task_view", "completed").putExtra("task_scope", TaskWidgetFilters.scope(prefs, id))
+                .putExtra("task_property", TaskWidgetFilters.property(prefs, id).isEmpty() ? "all" : TaskWidgetFilters.property(prefs, id))
+                .putExtra("task_roles", TaskWidgetFilters.roles(prefs, id));
     }
     private static PendingIntent openTask(Context context,int id,boolean create) {
         SharedPreferences prefs=CalendarRefresh.preferences(context);
@@ -280,12 +293,45 @@ public final class CalendarWidgets {
     static List<JSONObject> sortedTasks(SharedPreferences prefs, ZonedDateTime now) {
         List<JSONObject> list = load(prefs, "widget_tasks");
         java.util.Set<String> pending = WidgetTasks.pending(prefs);
-        list.removeIf(item -> pending.contains(item.optString("id")));
+        list.removeIf(item -> item.optBoolean("widget_completed") || pending.contains(item.optString("id")));
         list.sort(Comparator.<JSONObject>comparingInt(item -> due(item).isBefore(now.toInstant()) ? 0 : 1)
                 .thenComparingInt(CalendarRefresh::priority).thenComparing(CalendarWidgets::due));
         return list;
     }
 
+    static List<JSONObject> taskCollection(SharedPreferences prefs, ZonedDateTime now, int widget) {
+        List<JSONObject> result = widget < 0 ? sortedTasks(prefs, now) : filteredTasks(prefs, now, widget);
+        List<JSONObject> completed = new ArrayList<>();
+        java.util.Set<String> pending = WidgetTasks.pending(prefs);
+        for (JSONObject item : load(prefs, "widget_tasks")) {
+            if (widget >= 0 && !TaskWidgetFilters.matches(prefs, widget, item)) continue;
+            if (pending.contains(item.optString("id"))) {
+                try { item.put("widget_processing", true); } catch (org.json.JSONException ignored) {}
+                result.add(item);
+            } else if (item.optBoolean("widget_completed")) completed.add(item);
+        }
+        completed.sort(Comparator.<JSONObject, Instant>comparing(item -> CalendarRefresh.time(item, "widget_completed_at", Instant.EPOCH)).reversed()
+                .thenComparing(item -> CalendarRefresh.time(item, "created_at", Instant.EPOCH), Comparator.reverseOrder())
+                .thenComparing(item -> item.optString("id")));
+        if (!completed.isEmpty()) {
+            result.add(taskSection("completed_header"));
+            result.addAll(completed.subList(0, Math.min(3, completed.size())));
+            result.add(taskSection("completed_more"));
+        }
+        return result;
+    }
+    private static JSONObject taskSection(String kind) {
+        JSONObject row = new JSONObject();
+        try { row.put("id", "section:" + kind).put("widget_row_kind", kind); } catch (org.json.JSONException ignored) {}
+        return row;
+    }
+    static RemoteViews taskSectionRow(Context context, JSONObject item, String epoch) {
+        boolean more = "completed_more".equals(item.optString("widget_row_kind"));
+        RemoteViews row = layout(context, more ? R.layout.widget_task_more : R.layout.widget_task_section);
+        if (more) row.setOnClickFillInIntent(R.id.widget_completed_more,
+                new Intent().putExtra("operation", "more_completed").putExtra("session_epoch", epoch));
+        return row;
+    }
     private static Instant due(JSONObject item) {
         return CalendarRefresh.time(item, "due_at", Instant.MAX);
     }
@@ -414,9 +460,18 @@ public final class CalendarWidgets {
         Intent open = new Intent().putExtra("operation", "open").putExtra("task_id", id).putExtra("session_epoch", epoch);
         Intent complete = new Intent().putExtra("operation", "complete").putExtra("task_id", id).putExtra("session_epoch", epoch);
         row.setOnClickFillInIntent(R.id.widget_task_open, open);
-        row.setOnClickFillInIntent(R.id.widget_complete, complete);
+        boolean done = item.optBoolean("widget_completed"), processing = item.optBoolean("widget_processing");
+        row.setInt(R.id.widget_task_title, "setPaintFlags", android.graphics.Paint.ANTI_ALIAS_FLAG | (done ? android.graphics.Paint.STRIKE_THRU_TEXT_FLAG : 0));
+        row.setTextColor(R.id.widget_task_title, done || processing ? 0xff7D8794 : 0xff17243A);
+        row.setImageViewResource(R.id.widget_checkbox, done ? R.drawable.widget_checkbox_done : R.drawable.widget_checkbox);
+        if (done || processing) {
+            row.setViewVisibility(R.id.widget_priority, View.GONE);
+            row.setTextViewText(R.id.widget_task_due, processing ? "처리 중" : "완료");
+            row.setTextColor(R.id.widget_task_due, 0xff7D8794);
+        }
+        row.setOnClickFillInIntent(R.id.widget_complete, done || processing ? open : complete);
         row.setContentDescription(R.id.widget_task_open, (priority < 2 ? priority == 0 ? "긴급 · " : "중요 · " : "") + title + " 상세 열기");
-        row.setContentDescription(R.id.widget_complete, title + " 완료");
+        row.setContentDescription(R.id.widget_complete, title + (processing ? " 완료 처리 중" : done ? " 완료됨 · 상세 열기" : " 완료"));
         return row;
     }
 

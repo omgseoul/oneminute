@@ -78,9 +78,8 @@ public class CalendarWidgetsTest {
         assertTrue(WidgetTasks.pending(CalendarRefresh.preferences(context)).contains(id(1)));
         WidgetTasks.process(context,(name,body)->{assertEquals("calendar_private_items_action",name);assertEquals(id(1),body.getJSONObject("p_item").getString("id"));return new JSONObject().put("ok",true);});
         assertTrue(WidgetTasks.pending(CalendarRefresh.preferences(context)).isEmpty());assertTrue(WidgetTasks.find(CalendarRefresh.preferences(context),id(1)).getBoolean("widget_completed"));
-        assertEquals(3,factory().getCount());
-        assertEquals("최근 완료",text(apply(factory().getViewAt(0)),R.id.widget_completed_heading));
-        View completed=apply(factory().getViewAt(1));assertEquals("완료",text(completed,R.id.widget_task_due));
+        assertEquals(2,factory().getCount());
+        View completed=apply(factory().getViewAt(0));assertEquals("완료",text(completed,R.id.widget_task_due));
         assertTrue((((TextView)completed.findViewById(R.id.widget_task_title)).getPaintFlags()&android.graphics.Paint.STRIKE_THRU_TEXT_FLAG)!=0);
         assertFalse(WidgetTasks.enqueue(context,id(1),epoch));
     }
@@ -113,13 +112,13 @@ public class CalendarWidgetsTest {
                 task(3,"최근 3","","normal").put("widget_completed",true).put("widget_completed_at","2026-11-21T00:00:00Z"),
                 task(4,"최근 2","","normal").put("widget_completed",true).put("widget_completed_at","2026-11-22T00:00:00Z"),
                 task(5,"최근 1","","normal").put("widget_completed",true).put("widget_completed_at","2026-11-23T00:00:00Z"));
-        TaskWidgetService.Factory f=factory();assertEquals(6,f.getCount());assertEquals(3,f.getViewTypeCount());
+        TaskWidgetService.Factory f=factory();assertEquals(5,f.getCount());assertEquals(3,f.getViewTypeCount());
         assertEquals("진행 중",text(apply(f.getViewAt(0)),R.id.widget_task_title));
-        for(int n=1;n<=3;n++)assertEquals("최근 "+n,text(apply(f.getViewAt(n+1)),R.id.widget_task_title));
-        assertEquals("더보기 ›",text(apply(f.getViewAt(5)),R.id.widget_completed_more));
+        for(int n=1;n<=3;n++)assertEquals("최근 "+n,text(apply(f.getViewAt(n)),R.id.widget_task_title));
+        assertEquals("더보기 ›",text(apply(f.getViewAt(4)),R.id.widget_completed_more));
         java.util.Set<Long> ids=new java.util.HashSet<>();for(int n=0;n<f.getCount();n++)assertTrue(ids.add(f.getItemId(n)));
         assertEquals(1,CalendarWidgets.sortedTasks(CalendarRefresh.preferences(context),now).size());
-        long firstCompleted=f.getItemId(2);f.onDataSetChanged();assertEquals(firstCompleted,f.getItemId(2));
+        long firstCompleted=f.getItemId(1);f.onDataSetChanged();assertEquals(firstCompleted,f.getItemId(1));
     }
     @Test public void completedFiltersAndMorePreserveWidgetSelection() throws Exception {
         android.content.SharedPreferences p=CalendarRefresh.preferences(context);
@@ -130,8 +129,8 @@ public class CalendarWidgetsTest {
         JSONObject personal=task(3,"개인","","normal").put("task_scope","personal").put("widget_completed",true);
         JSONObject staff=task(4,"직원","","normal").put("property_id",id(90)).put("widget_completed",true);staff.remove("private_owner_id");
         tasks(mine,elsewhere,personal,staff);
-        TaskWidgetService.Factory f=new TaskWidgetService.Factory(context,42);f.onCreate();assertEquals(3,f.getCount());
-        assertEquals("이 지점 관리자 완료",text(apply(f.getViewAt(1)),R.id.widget_task_title));
+        TaskWidgetService.Factory f=new TaskWidgetService.Factory(context,42);f.onCreate();assertEquals(2,f.getCount());
+        assertEquals("이 지점 관리자 완료",text(apply(f.getViewAt(0)),R.id.widget_task_title));
         Intent tap=new Intent(context,CalendarWidgets.Tasks.class).setAction(CalendarWidgets.TASK_ACTION)
                 .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID,42).putExtra("session_epoch",WidgetTasks.epoch(context)).putExtra("operation","more_completed");
         new CalendarWidgets.Tasks().onReceive(context,tap);
@@ -172,7 +171,7 @@ public class CalendarWidgetsTest {
         TaskWidgetService.Factory f=factory();assertEquals(2,f.getCount());
         assertEquals("남은 작업",text(apply(f.getViewAt(0)),R.id.widget_task_title));assertEquals("처리 중",text(apply(f.getViewAt(1)),R.id.widget_task_due));
         WidgetTasks.process(context,(name,body)->new JSONObject().put("ok",true));
-        assertEquals("남은 작업",text(apply(factory().getViewAt(0)),R.id.widget_task_title));assertEquals(4,factory().getCount());
+        assertEquals("남은 작업",text(apply(factory().getViewAt(0)),R.id.widget_task_title));assertEquals(3,factory().getCount());
     }
     @Test public void resizingReplacesCalendarAndPreservesSelectedMonth() {
         View root=apply(remote(false,300));
@@ -277,8 +276,8 @@ public class CalendarWidgetsTest {
         JSONObject item=task(1,"공동 업무","","normal");item.remove("private_owner_id");tasks(item);
         assertTrue(WidgetTasks.enqueue(context,id(1),WidgetTasks.epoch(context)));
         WidgetTasks.process(context,(name,body)->{assertEquals("complete_mission",name);assertEquals(id(1),body.getString("p_mission_id"));return new JSONObject().put("ok",true);});
-        assertEquals(3,factory().getCount());
-        assertEquals("완료",text(apply(factory().getViewAt(1)),R.id.widget_task_due));
+        assertEquals(2,factory().getCount());
+        assertEquals("완료",text(apply(factory().getViewAt(0)),R.id.widget_task_due));
     }
     @Test @Config(sdk=35,qualifiers="xhdpi") @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
     public void dropdownHeaderKeepsFullTitleAndArrowsAtLargerFontScales() throws Exception {

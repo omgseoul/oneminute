@@ -314,7 +314,6 @@ public final class CalendarWidgets {
                 .thenComparing(item -> CalendarRefresh.time(item, "created_at", Instant.EPOCH), Comparator.reverseOrder())
                 .thenComparing(item -> item.optString("id")));
         if (!completed.isEmpty()) {
-            result.add(taskSection("completed_header"));
             result.addAll(completed.subList(0, Math.min(3, completed.size())));
             result.add(taskSection("completed_more"));
         }

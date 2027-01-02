@@ -11,7 +11,7 @@ import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Persist completion work before hiding a row; a stopped job can safely resume it. */
+/** Persist completion work before moving a row; a stopped job can safely resume it. */
 final class WidgetTasks {
     static final String PENDING = "widget_pending_completions", EPOCH = "widget_session_epoch";
     private WidgetTasks() {}
@@ -39,7 +39,7 @@ final class WidgetTasks {
         synchronized (CalendarRefresh.class) {
             SharedPreferences p = CalendarRefresh.preferences(c);
             JSONObject item = find(p, id);
-            if (!current(c, epoch) || item == null || item.optBoolean("photo_required")) return false;
+            if (!current(c, epoch) || item == null || item.optBoolean("photo_required") || item.optBoolean("widget_completed")) return false;
             Set<String> pending = pending(p);
             if (!pending.add(id)) return false;
             if (!p.edit().putStringSet(PENDING, pending).commit()) return false;
@@ -71,16 +71,19 @@ final class WidgetTasks {
                 }
                 JSONObject result = caller.call(name, body);
                 success = result.optBoolean("ok") || "already_completed".equals(result.optString("code"));
-            } catch (Exception ignored) { /* Roll back the optimistic hide on failure. */ }
+            } catch (Exception ignored) { /* Return the pending row to the active list on failure. */ }
             synchronized (CalendarRefresh.class) {
                 if (!current(c, epoch)) return;
                 Set<String> pending = pending(p); pending.remove(id);
                 SharedPreferences.Editor edit = p.edit().putStringSet(PENDING, pending);
                 if (success) {
-                    JSONArray remaining = new JSONArray();
-                    for (JSONObject row : CalendarRefresh.rows(new JSONArray(p.getString("widget_tasks", "[]"))))
-                        if (!id.equals(row.optString("id"))) remaining.put(row);
-                    edit.putString("widget_tasks", remaining.toString());
+                    JSONArray retained = new JSONArray();
+                    for (JSONObject row : CalendarRefresh.rows(new JSONArray(p.getString("widget_tasks", "[]")))) {
+                        if (id.equals(row.optString("id"))) row.put("widget_completed", true)
+                                .put("widget_completed_at", java.time.Instant.now().toString());
+                        retained.put(row);
+                    }
+                    edit.putString("widget_tasks", retained.toString());
                 }
                 edit.commit();
                 CalendarWidgets.refresh(c, true);

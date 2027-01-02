@@ -21,5 +21,11 @@ function setup(url='https://omgworks24.com/mission.html?app=todo&scope=mine&task
  dom.window.close();
  const absent=setup();absent.w.OMSWidgetNavigation.ready(session,[],()=>assert.fail());assert(absent.w.document.getElementById('message').textContent.includes('볼 수 없습니다'));absent.dom.window.close();
  for(const [url,native]of [['https://omgworks24.com/mission.html',true],['https://omgworks24.com/mission.html?app=todo',false]]){const env=setup(url,native);assert(!env.w.OMSWidgetNavigation);env.dom.window.close();}
+ const completed=setup('https://omgworks24.com/mission.html?app=todo&task_view=completed&task_scope=personal&task_roles=1');
+ assert(completed.w.OMSWidgetNavigation.completedOnly);assert(completed.w.document.documentElement.classList.contains('widget-completed'));
+ assert.equal(completed.w.document.getElementById('title').textContent,'완료한 To do');
+ completed.w.OMSWidgetNavigation.ready(session,[item],()=>assert.fail('more opens the list, not a task'));
+ assert(completed.w.location.search.includes('task_scope=personal'));assert(completed.w.location.search.includes('task_roles=1'));
+ completed.w.document.querySelector('.back').click();assert(completed.calls.some(c=>c[0]==='exit'));completed.dom.window.close();
  console.log('PASS widget task deep link, one-shot opening, detail/list/launcher back, modal precedence, unavailable target, refresh and ordinary browser isolation');
 })().catch(e=>{console.error(e);process.exitCode=1});

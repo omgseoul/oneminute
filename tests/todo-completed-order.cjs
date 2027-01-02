@@ -2,7 +2,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{JSDOM}=require
 const html=fs.readFileSync('mission.html','utf8'),dom=new JSDOM(html,{url:'https://oms.test/mission.html',runScripts:'outside-only'}),w=dom.window;
 w.setInterval=()=>0;
 for(const file of ['worker-tasks.js','property-selector.js','select-picker.js'])w.eval(fs.readFileSync(file,'utf8'));
-const script=[...w.document.scripts].findLast(s=>!s.src).textContent.split('(async()=>{session=')[0];
+const script=[...w.document.scripts].findLast(s=>!s.src).textContent.split('(async()=>{window.omgWorkConfig')[0];
 w.eval(script+`;window.run=code=>eval(code);session={employeeId:'a',employeeName:'직원 A',propertyId:'home',timezone:'Asia/Seoul'};config={employees:[]};isOwner=true;`);
 const run=code=>w.run(code),titles=()=>[...w.document.querySelectorAll('#section-completed h3')].map(n=>n.textContent);
 const rows=[
@@ -29,4 +29,15 @@ assert.deepEqual(titles(),['방금 완료','오래된 완료','완료시각 없�
 assert.equal(run(`completionTimestamp({owner_completed_at:'2026-12-03T10:00:00Z',completions:[{completed_at:'2026-12-03T23:00:00Z'}]})`),Date.parse('2026-12-03T10:00:00Z'),'owner completion takes precedence');
 assert.equal(run(`completionTimestamp({completed_at:'not-a-date'})`),0);
 assert(run(`compareCompleted({id:'b'},{id:'a'})`)>0,'missing timestamps have deterministic tie break');
-dom.window.close();console.log('PASS completed latest-first, compact/expanded rendering, completion reload, personal/business, employee filtering, timestamps and missing-date fallback');
+dom.window.close();
+const history=new JSDOM(html,{url:'https://oms.test/mission.html?app=todo&task_view=completed&task_scope=personal',runScripts:'outside-only'}),h=history.window;
+h.setInterval=()=>0;h.OMSWidgetNavigation={completedOnly:true};
+for(const file of ['worker-tasks.js','property-selector.js','select-picker.js'])h.eval(fs.readFileSync(file,'utf8'));
+h.eval(script+`;window.run=code=>eval(code);session={ownerId:'owner',propertyId:'home'};config={employees:[]};isOwner=true;todoScope='personal';`);
+h.run(`missions=${JSON.stringify(rows.map(x=>({...x,task_scope:'personal',private_owner_id:'owner'})).concat([{id:'business',title:'사업 완료',task_scope:'business',owner_completed_at:'2026-12-04'}]))};render();`);
+assert.equal(h.document.querySelectorAll('#sections .section').length,1,'dedicated screen shows only completions');
+assert.equal(h.document.querySelectorAll('#section-completed .mission').length,4,'all recent and older completions visible');
+assert(!h.document.querySelector('#sections .toggle'),'history is not collapsed');
+assert(!h.document.querySelector('#section-today'),'no active sections');
+h.run('missions=[];render();');assert.match(h.document.querySelector('#sections .empty').textContent,/완료된 할 일이 없습니다/);
+h.close();console.log('PASS completed latest-first, compact/expanded rendering, completion reload, personal/business, employee filtering, timestamps and missing-date fallback');

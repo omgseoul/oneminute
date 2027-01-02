@@ -1,4 +1,4 @@
-import {dayMs,iso} from './rate-model.mjs';
+import {isSpecialDate,dayMs,iso} from './rate-model.mjs';
 const hour=3600000, spans=[1/6,1,6,24,168];
 export const offset=(date,n)=>iso(Date.parse(date)+n*dayMs);
 const median=xs=>{
@@ -97,9 +97,9 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
   const current=Math.round((row.multiplier??100)*10000)/10000,base=row.prices?.price1;
   const out={room_id:id,date,current,base,target:current,reason:'유지'};
   results.push(out);
-  const season=(config.seasons||[]).find(s=>s.from<=date&&date<=s.to);
-  if(!base||row.closed||!(row.available>0)||season?.policy==='fixed'||(options.excluded||[]).some(x=>x.from<=date&&date<=x.to)){
-   out.reason='고정·제외·판매 불가';continue;
+  if(isSpecialDate(config,date)){out.reason='특별 기간 · 현재 요금 보호';continue;}
+  if(!base||row.closed||!(row.available>0)){
+   out.reason='판매 불가';continue;
   }
   if((current!==100&&(row.managed_multiplier==null||Math.abs(row.managed_multiplier-current)>.01))||(old&&Math.abs(current-old.target)>.01)){
    out.reason='수동 요금 보호';continue;
@@ -111,7 +111,7 @@ export function watchPlan({scan,prior,rows,bookings,rooms,options,config,now=Dat
    const fresh=same.filter(b=>Number(b.roomId)===r.id).length;
    return fresh!==online.filter(b=>Number(b.r)===r.id).length||fresh>Number(r.qty);
   })){out.reason='예약 자료 불일치';continue;}
-  const lower=Math.max(config.min||10,season?.policy==='floor'?season.multiplier:0,Math.ceil((options.floors[id]||0)/base*100));
+  const lower=Math.max(config.min||10,Math.ceil((options.floors[id]||0)/base*100));
   const cap=Math.min(options.cap,config.max||1000);
   const anchor=old?.anchor??current;
   const latest=Math.max(0,...own.map(b=>Date.parse(b.bookingTime)||0));

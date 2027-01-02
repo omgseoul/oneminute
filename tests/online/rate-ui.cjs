@@ -191,7 +191,7 @@ const {chromium}=require('playwright'),fs=require('fs'),http=require('http'),pat
     await page.setViewportSize({width:390,height:844});await page.locator('[data-tab=calendar]').click();await page.locator('#room').selectOption('');await page.locator('[data-tab=occupancy]').click();
     await custom('2026-12-01','2026-12-31');await clickLoad('[data-range=month]');
     await page.locator('[data-tab=rules]').click();await page.locator('#legacyRateRules>summary').click();await page.locator('#specialDates>summary').click();await page.locator('#addSeason').click();await page.locator('#addSeason').click();assert.equal(await page.locator('[data-season-index]').count(),1);await page.locator('#addRule').click();await clickLoad('#saveRules');
-    assert.equal(config.seasons[0].policy,'floor');assert.equal(config.seasons[0].multiplier,200);assert.equal(config.rules[0].adjust,-10);
+    assert.deepEqual(Object.keys(config.seasons[0]).sort(),['from','name','to']);assert.equal(config.rules[0].adjust,-10);
     await page.screenshot({path:'/tmp/oms-rates-rules.png',fullPage:true});await page.locator('[data-tab=calendar]').click();
     await custom('2027-01-01','2027-12-31');assert.equal(await page.locator('#rateCalendar .month-card').count(),12);assert(!/%/.test(await page.locator('#rateCalendar').textContent()),'rate month overview shows prices, not occupancy');
     await page.locator('#rateCalendar [data-month="2027-06"]').click();await ready();await period('2027-06-01','2027-06-30');

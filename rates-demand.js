@@ -6,22 +6,47 @@ const name=(rooms,id)=>esc(rooms.find(x=>x.id===id)?.name||id);
 const pct=n=>n==null?'—':Math.round(n)+'%';
 const big=x=>x.status==='change'&&Math.abs(x.target-x.current)*100>15*x.current;
 export function createMonitor({api,task,getState,getProperty,read,dirty,today,update}){
- let state=null,seq=0,context='',changed=false;
- const modeLabel={off:'꺼짐',watch:'감지 중',auto:'자동 반영'};
+ let state=null,seq=0,context='',changed=false,saveTimer;
+ const toggle=$('watchToggle');
+ function setToggle(mode){
+  const on=mode==='auto',pending=mode==null;
+  toggle.setAttribute('aria-checked',String(on));
+  toggle.setAttribute('aria-disabled',String(pending));
+  toggle.querySelector('span').textContent=pending?'…':on?'ON':'OFF';
+  $('watchSettings').querySelector('.watch-body').inert=pending;
+ }
+ function countRooms(){
+  const rooms=$('watchRooms');
+  $('watchCount').textContent=rooms.querySelectorAll('input:checked').length+' / '+rooms.querySelectorAll('input').length;
+ }
+ function hideHelp(){
+  for(const help of document.querySelectorAll('.watch-help')){
+   help.setAttribute('aria-expanded','false');
+   $(help.getAttribute('aria-controls')).hidden=true;
+  }
+ }
+ for(const help of document.querySelectorAll('.watch-help'))help.onclick=()=>{
+  const note=$(help.getAttribute('aria-controls')),show=note.hidden;
+  hideHelp();note.hidden=!show;help.setAttribute('aria-expanded',String(show));
+ };
+ $('watchSettings').ontoggle=()=>{if(!$('watchSettings').open)hideHelp();};
  function render(v){
   const o=v.options||{},report=v.report||{},signals=report.signals||[],rooms=getState().rooms;
   const daily=o.daily?.to>=today()?o.daily:null;
-  $('watchBadge').textContent=v.error?'확인 필요':modeLabel[o.mode||'off'];
-  $('watchMode').value=o.mode||'off';$('watchCap').value=o.cap||250;
+  setToggle(o.mode||'off');
+  $('watchUpdates').hidden=o.mode!=='auto'&&!v.error;
+  $('watchCap').value=o.cap||250;
   $('watchCross').checked=!!o.cross;
-  $('watchRooms').innerHTML='<b>감시할 객실 유형</b>'+rooms.map(r=>`<label class="advisor-check"><input type="checkbox" data-watch-room value="${r.id}" ${(!o.roomIds||o.roomIds.includes(r.id))?'checked':''}>${esc(r.name)}</label>`).join('');
-  $('watchLimits').textContent=o.mode&&o.mode!=='off'?'저장된 최저금액 '+(Object.entries(o.floors||{}).map(([id,n])=>(rooms.find(r=>r.id===Number(id))?.name||id)+' '+money(n)).join(', ')||'없음')+' · 제외 기간 '+((o.excluded||[]).map(x=>x.from+' ~ '+x.to).join(', ')||'없음'):'';
+  $('watchRooms').innerHTML=rooms.map(r=>`<label class="advisor-check"><input type="checkbox" data-watch-room value="${r.id}" ${(!o.roomIds||o.roomIds.includes(r.id))?'checked':''}>${esc(r.name)}</label>`).join('');
+  countRooms();
+  const floors=Object.entries(o.floors||{}).map(([id,n])=>(rooms.find(r=>r.id===Number(id))?.name||id)+' '+money(n));
+  $('watchLimits').textContent=(floors.length?'저장된 최저금액 '+floors.join(', ')+' · ':'')+'아래 객실별 최저 요금도 함께 보호합니다.';
   const checked=v.checked?new Date(v.checked).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'첫 분석 대기 중';
   const panel=$('watchReport');
-  panel.innerHTML=o.mode&&o.mode!=='off'?`<p class="note">${esc(checked)} · ${report.to?'~ '+esc(report.to):'예약 수신 시 갱신'}</p>`:'';
+  panel.innerHTML=o.mode==='auto'?`<p class="note">${esc(checked)} · ${report.to?'~ '+esc(report.to):'예약 수신 시 갱신'}</p>`:'';
   if(v.error)panel.innerHTML+='<p class="history-warning">'+esc(v.error)+'</p>';
   if(o.mode==='auto'&&report.applied)panel.innerHTML+=`<b>최근 실행 · ${report.applied}건 반영 확인</b>`;
-  if(signals.length){
+  if(o.mode==='auto'&&signals.length){
    const bands=new Map();
    for(const s of signals){const k=s.from||s.date;if(!bands.has(k))bands.set(k,[]);bands.get(k).push(s);}
    const bandHTML=Array.from(bands.values()).map(list=>{
@@ -36,7 +61,7 @@ export function createMonitor({api,task,getState,getProperty,read,dirty,today,up
     ${prices.filter(y=>y.date===x.date).map(y=>`<p class="note">${name(rooms,y.room_id)} · ${y.base?money(y.base*y.current/100)+' → '+money(y.base*y.target/100):'자료 없음'} · ${esc(y.reason)}</p>`).join('')}</details>`).join('')}</details>`;
    });
    panel.innerHTML+=bandHTML.slice(0,3).join('')+(bandHTML.length>3?'<details><summary>외 '+(bandHTML.length-3)+'개 더 보기</summary>'+bandHTML.slice(3).join('')+'</details>':'');
-  }else if(v.checked&&!v.error&&o.mode!=='off')panel.innerHTML+='<b>현재 집중된 날짜가 없습니다.</b>';
+  }else if(v.checked&&!v.error&&o.mode==='auto')panel.innerHTML+='<b>현재 집중된 날짜가 없습니다.</b>';
   $('dailyState').innerHTML=(daily?`<div class="watch-line"><span>매일 오전 9시 · ${date(daily.from)} ~ ${date(daily.to)}</span><button id="stopDaily">중지</button></div>`:'')+(v.lastDaily?`<p class="note">${v.lastDaily} · 자동 반영 ${v.nightly?.applied||0}건 · 보류 ${v.nightly?.held||0}건</p>`:'');
   if($('stopDaily'))$('stopDaily').onclick=()=>save('daily',false);
   state=v;changed=false;update();
@@ -44,11 +69,11 @@ export function createMonitor({api,task,getState,getProperty,read,dirty,today,up
  async function enter(force=false){
   if(!getState())return;
   if(changed&&!force)return;
-  const prop=getProperty(),num=++seq;
+  const prop=getProperty(),num=++seq;setToggle(null);
   try{
    const v=await api('watch',{});
    if(getProperty()===prop&&num===seq&&!changed&&v.options&&getState())render(v);
-  }catch{if(num===seq){$('watchBadge').textContent='조회 실패';$('watchReport').textContent='감시 상태를 새로고침해주세요.';}}
+  }catch{if(num===seq){state=null;setToggle(null);$('watchUpdates').hidden=false;$('watchReport').textContent='감시 상태를 새로고침해주세요.';}}
  }
  function reset(){
   if(context===getProperty()){
@@ -56,46 +81,68 @@ export function createMonitor({api,task,getState,getProperty,read,dirty,today,up
    return;
   }
   context=getProperty();seq++;changed=false;state=null;
-  $('watchSettings').open=false;$('watchMode').value='off';$('watchCap').value=250;$('watchCross').checked=false;
-  $('watchBadge').textContent='확인 중';$('runChoice').value='once';
+  clearTimeout(saveTimer);$('saveWatch').textContent='감시 설정 저장';
+  $('watchSettings').open=false;$('watchCap').value=250;$('watchCross').checked=false;
+  setToggle(null);$('watchUpdates').hidden=true;$('runChoice').value='once';$('watchCount').textContent='';
   for(const id of ['dailyState','watchRooms','watchReport','watchLimits'])$(id).replaceChildren();
   if(!$('rulesPanel').hidden)enter();
  }
- function save(kind,enabled){
+ function save(kind,enabled,settingsOnly=false){
   return task(async()=>{
-   if(!state)throw Error('감시 상태를 먼저 새로고침해주세요.');
-   const isWatch=kind==='surge',mode=$('watchMode').value,stop=isWatch?mode==='off':!enabled;
+   if(!state||!getState()||context!==getProperty())throw Error('감시 상태를 먼저 새로고침해주세요.');
+   const isWatch=kind==='surge',mode=isWatch?(enabled?'auto':'off'):undefined,stop=!enabled&&!settingsOnly;
    if(!stop&&dirty())throw Error('특별 기간 또는 기존 규칙을 먼저 저장하세요.');
-   const settings=stop?{}:read(isWatch);
+   const settings=stop?{}:isWatch?{roomIds:[],floors:{}}:read();
+   const cap=Number($('watchCap').value);
    if(isWatch&&!stop){
+    const invalid=(msg,field)=>{$('watchSettings').open=true;if(field)field.focus();throw Error(msg);};
+    if(!Number.isInteger(cap)||cap<100||cap>1000)invalid('급등 최고 배율은 100~1000 사이 정수로 입력하세요.',$('watchCap'));
     settings.roomIds=[...$('watchRooms').querySelectorAll(':checked')].map(x=>Number(x.value));
-    settings.floors={};
+    if(!settings.roomIds.length){$('watchTargets').open=true;invalid('대상 객실을 선택해주세요.');}
     for(const id of settings.roomIds){
-     const value=Number($('advisorRooms').querySelector('[data-advisor-floor="'+id+'"]').value);
-     if(value>0)settings.floors[id]=value;
+     const input=$('advisorRooms').querySelector('[data-advisor-floor="'+id+'"]');
+     const value=Number(input.value);
+     if(!input.validity.valid||!Number.isFinite(value)||value<0)throw Error('객실별 최저 요금을 확인하세요.');
+     // A change to this switch alone must never remove an existing price floor.
+     const floor=Math.max(value,state.options.floors?.[id]||0);
+     if(floor)settings.floors[id]=floor;
     }
    }
-   const cap=Number($('watchCap').value);
-   if(isWatch&&!stop&&state.options?.mode&&state.options.mode!=='off'&&(
-     Object.entries(state.options.floors||{}).some(([id,n])=>settings.roomIds.includes(+id)&&n>(settings.floors[id]||0))||
-     (state.options.excluded||[]).some(x=>!settings.excluded.some(y=>y.from<=x.from&&x.to<=y.to))
-   )&&!confirm('저장된 최저금액 또는 제외 기간 일부가 해제됩니다. 현재 화면의 조건으로 변경할까요?'))return;
-   const auto=!stop&&(!isWatch||mode==='auto');
-   if(auto){
-    const what=isWatch?'조회 기간에 관계없이 예약 쏠림을 감시하고 인상 및 복귀합니다. 최고 배율 '+Math.min(cap,getState().config.max||1000)+'%.':
+   if(enabled){
+    const what=isWatch?'예약률 급증 시 요금을 자동 인상하고 수요가 줄면 복귀합니다. 최고 배율 '+Math.min(cap,getState().config.max||1000)+'%.':
      settings.from+' ~ '+settings.to+' 매일 오전 9시(한국) AI 계산 후 현재가 대비 ±15% 이내만 자동 반영합니다.';
     if(!confirm($('rateProperty').textContent.trim()+' · '+settings.roomIds.length+'개 유형\n'+what+'\nBeds24 실제 판매가를 자동 변경할까요?'))return;
    }
    seq++;
-   const v=await api('watch_save',{kind,enabled,mode,cap,cross:$('watchCross').checked,settings,version:state.version,revision:getState().revision,confirm:auto});
-   if(kind==='daily')$('runChoice').value='once';
-   render(v);$('watchSettings').open=false;
-   $('advisorStatus').textContent=stop?'자동 실행을 중지했습니다.':'설정을 저장했습니다.';
+   const req={kind,enabled,mode,settings,version:state.version,revision:getState().revision,confirm:enabled};
+   if(isWatch&&!stop)Object.assign(req,{cap,cross:$('watchCross').checked});
+   let v;
+   try{v=await api('watch_save',req);}
+   catch(e){
+    if(e.name==='TimeoutError'||/다시 조회|새로고침/.test(e.message)){changed=false;await enter(true);}
+    throw e;
+   }
+   if(!isWatch)$('runChoice').value='once';
+   render(v);
+   if(isWatch){
+    $('rateStatus').classList.remove('error');
+    $('rateStatus').textContent='';
+    if(settingsOnly){
+     clearTimeout(saveTimer);
+     $('saveWatch').textContent='저장 완료';
+     saveTimer=setTimeout(()=>{$('saveWatch').textContent='감시 설정 저장';},1600);
+    }else $('watchSettings').open=false;
+   }else $('advisorStatus').textContent=stop?'자동 실행을 중지했습니다.':'설정을 저장했습니다.';
   });
  }
- $('watchSettings').oninput=()=>{changed=true;};
+ $('watchSettings').oninput=()=>{changed=true;$('saveWatch').textContent='감시 설정 저장';countRooms();};
  $('watchReload').onclick=()=>{changed=false;enter(true);};
- $('saveWatch').onclick=()=>save('surge');
+ toggle.onclick=()=>{
+  if(toggle.getAttribute('aria-disabled')==='true'||!state)return;
+  save('surge',state.options.mode!=='auto');
+ };
+ $('saveWatch').onclick=()=>save('surge',state?.options.mode==='auto',true);
+ setToggle(null);
  return {reset,enter,saveDaily:()=>save('daily',true)};
 }
 

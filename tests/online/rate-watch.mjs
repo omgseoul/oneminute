@@ -32,7 +32,7 @@ test('one party, missing stock, stale bookings, manual settings and caps',()=>{
  for(const edit of [
   p=>p.bookings.pop(),p=>p.rows[0].available=0,p=>p.rows[0].multiplier=120,
   p=>p.config.seasons=[{from:night,to:night,policy:'fixed'}],p=>p.options.floors[1]=170000,
-  p=>p.options.excluded=[{from:night,to:night}],p=>p.bookings.forEach(b=>b.masterId=1)]){
+  p=>p.config.seasons=[{from:night,to:night}],p=>p.config.seasons=[{from:night,to:night,policy:'flex'}],p=>p.bookings.forEach(b=>b.masterId=1)]){
   const p=props();edit(p);assert.deepEqual(plan(p),[]);
  }
  const p=props();p.options.cap=135;assert.deepEqual(plan(p),[135]);
@@ -49,6 +49,7 @@ test('a repeated scan cannot compound. Require new sales at the increased price;
  p.bookings[0].price=150000;assert.equal(watchPlan(p).changes[0].target,180);
  p.now+=25*3600000;p.scan=scanDemand({sales:sales(6)},rooms,offset(today,1),p.now);
  assert.equal(watchPlan(p).changes[0].target,140);
+ p.config.seasons=[{from:night,to:night}];assert.equal(watchPlan(p).changes.length,0,'special date stops unwind');
 });
 
 import {createWatch} from '../../supabase/functions/beds24/rate-watch-worker.mjs';

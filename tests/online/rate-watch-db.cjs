@@ -19,8 +19,10 @@ await run('rate_control','cache',{rooms,currency:'KRW',days:[]});
 const revision=(await run('rate_control','get',{from:night,to:out})).revision;
 assert.equal(await watch('claim'),null);
 let changeStock=0,writes=0,prices=Array.from({length:4},(_,i)=>({from:offset(night,i),numAvail:5,price1:100000,multiplier:1}));
+let forceDaily=false;
 const rates=createRates({
- rpc:(fn,{p_action,p_property,p_data})=>run(fn,p_action,p_data,p_property),
+ rpc:(fn,{p_action,p_property,p_data})=>run(fn,p_action,p_data,p_property).then(job=>
+    forceDaily&&fn==='oms_rate_watch'&&p_action==='claim'&&job?{...job,daily:true}:job),
  credentials:async()=>({secret:{},beds_property_id:11,omsProperty:p}),
  api:async(path,_,body,opts)=>{
   if(body){
@@ -75,5 +77,35 @@ await watch('finish',k);
 const stopped=await rates.run('rates_watch_save',{property_id:p,revision,version:5,mode:'off',kind:'surge'});
 assert.equal(stopped.options.mode,'off');assert.equal(stopped.options.cap,250);await db.exec('delete from omg_private.online_bookings');
 assert.equal(await watch('claim'),null);
+// One atomic master switch, rolling calendar, preview-only read, daily run and stop.
+// Force the daily flag in the fixture only so CI never depends on the Korean wall clock.
+const {monthEnd}=await import('../../supabase/functions/beds24/rate-pilot.mjs');
+const pilot={roomIds:[1],policy:'target',targets:[90,80,65,50],profile:'normal',min:70,max:250,floors:{}};
+const control=(version,enabled,settings,confirm=false)=>rates.run('rates_watch_save',{property_id:p,revision,version,kind:'pilot',enabled,settings,confirm});
+await assert.rejects(()=>control(6,true,pilot),/확인/);
+const off=await control(6,false,pilot);
+assert.equal(off.options.daily,undefined);assert.equal(await watch('claim'),null);
+const on=await control(7,true,pilot,true);
+assert.equal(on.options.mode,'auto');assert.equal(on.options.daily.rolling,true);
+assert.equal(on.options.pilot.profile,'normal');
+await assert.rejects(()=>save('off',8),/새로고침/);
+bookings.length=0;
+prices=Array.from({length:1+(Date.parse(monthEnd(today(),3))-Date.parse(today()))/86400000},(_,i)=>({from:offset(today(),i),numAvail:10,price1:100000,multiplier:1}));
+const draft=await rates.run('rates_propose',{property_id:p,revision,settings:pilot});
+assert.equal(draft.months.length,4);assert.equal(draft.proposals.length,prices.length);
+assert.equal(draft.settings.to,monthEnd(today(),3));assert.equal(writes,1);
+assert.equal(draft.months[3].target,50);assert.equal(draft.proposals.at(-1).target,98);
+forceDaily=true;
+await rates.watch();
+forceDaily=false;
+const active=await watch('get');
+assert.equal(active.error,null,active.error);
+assert.equal(active.nightly.applied,prices.length);assert.equal(writes,2);
+assert.equal(prices.at(-1).multiplier,.98);
+const paused=await control(8,false);
+assert.equal(paused.options.mode,'off');assert.equal(paused.options.daily,undefined);assert.equal(paused.options.pilot.profile,'normal');
+assert.equal(await watch('claim'),null);
+await assert.rejects(()=>rates.run('rates_apply',{property_id:p,id:draft.id,keys:[draft.proposals[0].key]}),/자동설정/);
+assert.equal(writes,2);
 console.log('Rate watch database and simulated Beds24: permissions, queue, duplicate events, lease invalidation, 4-night surge, verified writes, replay, cancellation, pause passed');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

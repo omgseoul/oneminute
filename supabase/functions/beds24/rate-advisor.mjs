@@ -8,7 +8,7 @@ export function advisorSettings(input,rooms){
  if(!Array.isArray(s.roomIds)||!s.roomIds.length||s.roomIds.length>100||s.roomIds.some(id=>!Number.isSafeInteger(id)||!rooms.some(r=>r.id===id)))throw Error('대상 객실을 선택해주세요.');
  s.roomIds=[...new Set(s.roomIds)];if(s.roomIds.length*dates(s.from,s.to).length>6000)throw Error('제안 범위가 큽니다. 객실 또는 기간을 나눠주세요.');
  if(!s.floors||typeof s.floors!=='object'||Array.isArray(s.floors)||Object.entries(s.floors).some(([id,v])=>!s.roomIds.includes(Number(id))||!Number.isFinite(v)||v<0||v>100000000))throw Error('객실별 최저금액을 확인해주세요.');
- if(s.excluded!=null&&(!Array.isArray(s.excluded)||s.excluded.length))throw Error('화면을 새로고침한 뒤 특별 기간에 등록하세요.');
+ if(s.excluded!=null&&(!Array.isArray(s.excluded)||s.excluded.length))throw Error('화면을 새로고침한 뒤 자동조정 제외 기간에 등록하세요.');
  delete s.excluded;
  return s;
 }
@@ -41,7 +41,7 @@ export function buildAdvisorProposal(state,s,strategy,asOf=today(),now=Date.now(
   const r=byKey.get(id+':'+date),current=r?.multiplier??100,price=r?.prices?.price1,occ=r?occupancy([r]):null,lead=Math.round((Date.parse(date)-Date.parse(asOf))/dayMs);
   const item={key:id+':'+date,room_id:id,date,field:'multiplier',before:r?.multiplier==null?null:r.multiplier/100,after:current/100,current,target:current,base_price:price??null,before_price:price==null?null:price*current/100,after_price:price==null?null:price*current/100,occupancy:occ,lead,updated_at:r?.updated_at||null,status:'hold',reason:''};
   const hold=(reason,status='hold')=>({...item,reason,status});
-  if(isSpecialDate(state.config,date))return hold('특별 기간 · 현재 요금 보호','protected');
+  if(isSpecialDate(state.config,date))return hold('자동조정 제외 기간 · 현재 요금 보호','protected');
   if(!r||occ==null||price==null||price<=0)return hold('예약률 또는 기본 요금 자료 부족');
   if(r.closed||r.available<=0)return hold('판매 중단 또는 잔여 객실 없음','protected');
   if(current!==100&&(r.managed_multiplier==null||Math.abs(current-r.managed_multiplier)>.01))return hold('기존 수동 배율 보호','protected');

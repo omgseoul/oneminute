@@ -8,12 +8,12 @@ export function validateConfig(input){const c={...defaultConfig(),...input};if(!
  c.rules=c.rules.map(r=>{if(![r.daysFrom,r.daysTo,r.occFrom,r.occTo,r.adjust].every(Number.isFinite)||r.daysFrom<0||r.daysTo>365||r.daysFrom>r.daysTo||r.occFrom<0||r.occTo>100||r.occFrom>=r.occTo||r.adjust< -90||r.adjust>900)throw Error('자동 규칙의 기간·예약률·조정률을 확인해주세요.');if(r.from||r.to)dates(r.from,r.to);return {...r,name:String(r.name||'예약률 규칙').slice(0,60)};});
  for(let i=0;i<c.rules.length;i++)for(let j=0;j<i;j++){const a=c.rules[i],b=c.rules[j];if(Math.max(a.daysFrom,b.daysFrom)<=Math.min(a.daysTo,b.daysTo)&&Math.max(a.occFrom,b.occFrom)<Math.min(a.occTo,b.occTo)&&(!a.from||!b.from||a.from<=b.to&&b.from<=a.to))throw Error('자동 규칙의 기간과 예약률 구간이 겹칩니다. 구간을 나눠주세요.');}
  // Special periods are locks. Older floor/flex/fixed entries protect the actual selling price too.
- c.seasons=c.seasons.map(s=>{dates(s.from,s.to);return {name:String(s.name||'특별 기간').slice(0,60),from:s.from,to:s.to};});
- for(let i=0;i<c.seasons.length;i++)for(let j=0;j<i;j++)if(c.seasons[i].from<=c.seasons[j].to&&c.seasons[j].from<=c.seasons[i].to)throw Error('특별 기간이 겹칩니다. 날짜를 나눠주세요.');return c;
+ c.seasons=c.seasons.map(s=>{dates(s.from,s.to);return {name:String(s.name||'자동조정 제외 기간').slice(0,60),from:s.from,to:s.to};});
+ for(let i=0;i<c.seasons.length;i++)for(let j=0;j<i;j++)if(c.seasons[i].from<=c.seasons[j].to&&c.seasons[j].from<=c.seasons[i].to)throw Error('자동조정 제외 기간이 겹칩니다. 날짜를 나눠주세요.');return c;
 }
 export const isSpecialDate=(config,date)=>(config.seasons||[]).some(s=>s.from<=date&&date<=s.to);
 export function recommend(c,date,occupancy,asOf=today()) {
- if(isSpecialDate(c,date))return {multiplier:null,reason:'특별 기간 · 현재 요금 보호',protected:true};
+ if(isSpecialDate(c,date))return {multiplier:null,reason:'자동조정 제외 기간 · 현재 요금 보호',protected:true};
  if(occupancy==null)return {multiplier:null,reason:'예약률 미확인 · 변경 보류'};
  const lead=Math.round((Date.parse(date)-Date.parse(asOf))/dayMs);
  const rule=c.rules.find(r=>lead>=r.daysFrom&&lead<=r.daysTo&&occupancy>=r.occFrom&&(occupancy<r.occTo||r.occTo===100&&occupancy<=100)&&(!r.from||date>=r.from&&date<=r.to));

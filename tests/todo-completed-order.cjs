@@ -39,5 +39,10 @@ assert.equal(h.document.querySelectorAll('#sections .section').length,1,'dedicat
 assert.equal(h.document.querySelectorAll('#section-completed .mission').length,4,'all recent and older completions visible');
 assert(!h.document.querySelector('#sections .toggle'),'history is not collapsed');
 assert(!h.document.querySelector('#section-today'),'no active sections');
+h.history.replaceState(null,'','?app=todo&task_view=completed&task_property=all');
+h.run(`window.restored=[];restoreTaskProperty({properties:[{property_id:'a'},{property_id:'b'}],setSelectedIds:(ids,notify)=>{window.restored=ids;window.notified=notify;}});`);
+assert.deepEqual(Array.from(h.restored),['a','b'],'all branches overrides a previous single-branch selection');assert.equal(h.notified,false);
+h.history.replaceState(null,'','?app=todo&task_view=completed&task_property=b');
+h.run(`restoreTaskProperty({properties:[{property_id:'a'},{property_id:'b'}],setSelectedIds:ids=>window.restored=ids});`);assert.deepEqual(Array.from(h.restored),['b']);
 h.run('missions=[];render();');assert.match(h.document.querySelector('#sections .empty').textContent,/완료된 할 일이 없습니다/);
 h.close();console.log('PASS completed latest-first, compact/expanded rendering, completion reload, personal/business, employee filtering, timestamps and missing-date fallback');

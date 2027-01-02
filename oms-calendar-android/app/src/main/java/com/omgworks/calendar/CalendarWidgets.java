@@ -262,7 +262,7 @@ public final class CalendarWidgets {
         return CalendarActivity.taskIntent(context, "", false)
                 .setData(android.net.Uri.parse("oms-calendar://todo/completed/" + id))
                 .putExtra("task_view", "completed").putExtra("task_scope", TaskWidgetFilters.scope(prefs, id))
-                .putExtra("task_property", TaskWidgetFilters.property(prefs, id))
+                .putExtra("task_property", TaskWidgetFilters.property(prefs, id).isEmpty() ? "all" : TaskWidgetFilters.property(prefs, id))
                 .putExtra("task_roles", TaskWidgetFilters.roles(prefs, id));
     }
     private static PendingIntent openTask(Context context,int id,boolean create) {

@@ -138,6 +138,8 @@ public class CalendarWidgetsTest {
         Intent launch=Shadows.shadowOf((android.app.Application)context).getNextStartedActivity();assertNotNull(launch);
         String url=CalendarActivity.taskUrl(launch);assertTrue(url.contains("task_view=completed"));assertTrue(url.contains("task_property="+id(90)));
         assertTrue(url.contains("task_scope=business"));assertTrue(url.contains("task_roles=1"));assertFalse(url.contains("task="));
+        p.edit().remove(TaskWidgetFilters.key(p,42,"property")).commit();
+        assertTrue(CalendarActivity.taskUrl(CalendarWidgets.completedTaskIntent(context,42)).contains("task_property=all"));
         CalendarRefresh.clear(context);new CalendarWidgets.Tasks().onReceive(context,tap);
         assertNull(Shadows.shadowOf((android.app.Application)context).getNextStartedActivity());assertEquals(0,factory().getCount());
     }
